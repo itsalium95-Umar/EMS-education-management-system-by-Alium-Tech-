@@ -24,7 +24,7 @@ jobs:
       - name: Set up Android SDK & Accept Licenses
         uses: android-actions/setup-android@v3
         with:
-          packages: 'tools platform-tools'
+          packages: 'platform-tools'
 
       - name: Update Android SDK (Platform 35 & Build Tools)
         run: |
@@ -41,7 +41,6 @@ jobs:
         env:
           GRADLE_OPTS: "-Xmx4g -Dorg.gradle.daemon=false -Dkotlin.daemon.jvm.options=-Xmx2g"
         run: |
-          # خودکار طریقے سے اصل android/app یا root پروجیکٹ فولڈر تلاش کرے
           if [ -f "android/settings.gradle.kts" ] || [ -f "android/settings.gradle" ]; then
             cd android
           elif [ ! -f "settings.gradle.kts" ] && [ ! -f "settings.gradle" ]; then
@@ -51,7 +50,6 @@ jobs:
 
           echo "Building inside: $(pwd)"
 
-          # gradlew موجود ہو تو executable بنائیں، ورنہ سسٹم gradle استعمال کریں
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
             ./gradlew assembleDebug -x test -x lint -x lintDebug -x lintVitalRelease --no-daemon --stacktrace
