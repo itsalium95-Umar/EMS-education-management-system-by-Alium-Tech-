@@ -5,14 +5,12 @@ import android.content.Intent
 import android.graphics.*
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
-import android.print.PrintAttributes
-import android.print.PrintManager
-import android.print.pdf.PrintedPdfDocument
 import androidx.core.content.FileProvider
 import com.ems.education.model.*
 import org.json.JSONArray
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 
 object EmsPdfGenerator {
     private const val A4_WIDTH = 595
@@ -112,7 +110,7 @@ object EmsPdfGenerator {
                     y = drawHeader(canvas, branding, "STUDENT FULL RECORD", student.name)
                 }
                 canvas.drawText(
-                    "${rc.examTitle} (${rc.termDate}) — ${rc.totalObtained}/${rc.totalMax} (${String.format("%.1f", rc.percentage)}%) | Grade ${rc.grade}",
+                    "${rc.examTitle} (${rc.termDate}) — ${rc.totalObtained}/${rc.totalMax} (${String.format(Locale.US, "%.1f", rc.percentage)}%) | Grade ${rc.grade}",
                     40f, y + 14f, textPaint(10.5f, true, Color.rgb(15, 23, 42))
                 )
                 y += 22f
@@ -186,7 +184,7 @@ object EmsPdfGenerator {
 
         y += 16f
         canvas.drawText(
-            "Total: ${reportCard.totalObtained}/${reportCard.totalMax}   |   Percentage: ${String.format("%.1f", reportCard.percentage)}%   |   Grade: ${reportCard.grade}",
+            "Total: ${reportCard.totalObtained}/${reportCard.totalMax}   |   Percentage: ${String.format(Locale.US, "%.1f", reportCard.percentage)}%   |   Grade: ${reportCard.grade}",
             40f, y + 14f, textPaint(12f, true, Color.rgb(2, 132, 199))
         )
         canvas.drawText("Remarks: ${reportCard.remarks}", 40f, y + 34f, textPaint(10f, false, Color.rgb(51, 65, 85)))

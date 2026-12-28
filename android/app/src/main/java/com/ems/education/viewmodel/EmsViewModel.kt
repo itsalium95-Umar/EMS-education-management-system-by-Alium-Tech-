@@ -40,22 +40,25 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
+    private data class AlertSnapshotA(
+        val students: List<StudentEntity>,
+        val fees: List<FeePaymentEntity>,
+        val schedule: List<ExamScheduleEntity>,
+        val attendance: List<AttendanceEntity>
+    )
+
     val alerts: StateFlow<List<OfflineAlert>> = combine(
-        students, fees, schedule, attendance, staff, payroll, notifPrefs
-    ) { arr ->
-        @Suppress("UNCHECKED_CAST")
-        val stList = arr[0] as List<StudentEntity>
-        @Suppress("UNCHECKED_CAST")
-        val feeList = arr[1] as List<FeePaymentEntity>
-        @Suppress("UNCHECKED_CAST")
-        val schList = arr[2] as List<ExamScheduleEntity>
-        @Suppress("UNCHECKED_CAST")
-        val attList = arr[3] as List<AttendanceEntity>
-        @Suppress("UNCHECKED_CAST")
-        val staffList = arr[4] as List<StaffEntity>
-        @Suppress("UNCHECKED_CAST")
-        val payList = arr[5] as List<PayrollEntity>
-        val prefs = arr[6] as NotificationPreferences
+        combine(students, fees, schedule, attendance) { st, fe, sch, att ->
+            AlertSnapshotA(st, fe, sch, att)
+        },
+        staff,
+        payroll,
+        notifPrefs
+    ) { snap, staffList, payList, prefs ->
+        val stList = snap.students
+        val feeList = snap.fees
+        val schList = snap.schedule
+        val attList = snap.attendance
 
         val today = AcademicLevels.todayIso()
         val month = AcademicLevels.currentMonthIso()

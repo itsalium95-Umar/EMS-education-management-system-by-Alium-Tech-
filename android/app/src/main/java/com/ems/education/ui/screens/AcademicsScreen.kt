@@ -87,6 +87,8 @@ fun AcademicsScreen(
 
         if (subTab != 2) {
             item {
+                var classMenuOpen by remember { mutableStateOf(false) }
+                var groupMenuOpen by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         EducationSystem.entries.forEach { sys ->
@@ -101,7 +103,42 @@ fun AcademicsScreen(
                             )
                         }
                     }
-                    Text("Class: $classLevel · Group: $groupName", fontSize = 12.sp, color = p.muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { classMenuOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(classLevel, maxLines = 1)
+                            }
+                            DropdownMenu(expanded = classMenuOpen, onDismissRequest = { classMenuOpen = false }) {
+                                AcademicLevels.classesFor(system).forEach { cls ->
+                                    DropdownMenuItem(
+                                        text = { Text(cls) },
+                                        onClick = {
+                                            classLevel = cls
+                                            val groups = AcademicLevels.groupsFor(system, cls)
+                                            if (groupName !in groups) groupName = groups.first()
+                                            classMenuOpen = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { groupMenuOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(groupName, maxLines = 1)
+                            }
+                            DropdownMenu(expanded = groupMenuOpen, onDismissRequest = { groupMenuOpen = false }) {
+                                AcademicLevels.groupsFor(system, classLevel).forEach { grp ->
+                                    DropdownMenuItem(
+                                        text = { Text(grp) },
+                                        onClick = {
+                                            groupName = grp
+                                            groupMenuOpen = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -25,21 +25,35 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      - name: Prepare Gradle Wrapper
+        working-directory: android
+        run: |
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            gradle wrapper --gradle-version 8.9 --no-daemon
+          fi
+          chmod +x gradlew
+
       - name: Run Unit Tests & Lint
         working-directory: android
-        run: gradle testDebugUnitTest lintDebug --no-daemon
+        run: ./gradlew testDebugUnitTest lintDebug --no-daemon
 
       - name: Build Debug APK
         working-directory: android
-        run: |
-          gradle assembleDebug --no-daemon
-          mkdir -p ../build-artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk ../build-artifacts/EMS-debug.apk
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMS-Debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Decode Release Keystore (If Configured)
         id: keystore
@@ -58,15 +72,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          gradle assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk ../build-artifacts/EMS.apk
+        run: ./gradlew assembleRelease --no-daemon
 
-      - name: Upload APK Artifacts
+      - name: Upload Release APK Artifact (If Built)
+        if: steps.keystore.outputs.has_keystore == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: EMS-APK
-          path: build-artifacts/*.apk
+          name: EMS-Release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -74,7 +87,8 @@ jobs:
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
           name: EMS ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
-          files: build-artifacts/*.apk
+          files: |
+            android/app/build/outputs/apk/debug/app-debug.apk
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
