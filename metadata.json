@@ -1,0 +1,6 @@
+{
+  "name": "EMS — Education Management System",
+  "description": "100% offline Education Management System with Liquid Glass UI, PACTA & Cambridge O/A-Level support, Attendance, Fees, Staff Payroll, A4 PDF Reports, and Backup/Restore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

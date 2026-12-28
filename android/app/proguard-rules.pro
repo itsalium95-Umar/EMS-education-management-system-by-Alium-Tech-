@@ -1,0 +1,2 @@
+-keep class com.ems.education.model.** { *; }
+-keep class com.ems.education.data.** { *; }
