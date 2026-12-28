@@ -25,6 +25,7 @@ import com.ems.education.model.*
 import com.ems.education.pdf.EmsPdfGenerator
 import com.ems.education.ui.theme.LocalGlassPalette
 import com.ems.education.ui.theme.crystalGlass
+import com.ems.education.ui.theme.toneGradientSurface
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.YearMonth
@@ -102,13 +103,13 @@ fun AcademicsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 116.dp),
+        contentPadding = PaddingValues(bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Sub-Tab Switcher
         item {
             Row(
-                modifier = Modifier.fillMaxWidth().crystalGlass(p, 18.dp).padding(6.dp),
+                modifier = Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 listOf("Paper / Test", "Attendance", "Report Card", "Subjects").forEachIndexed { idx, label ->
@@ -116,19 +117,23 @@ fun AcademicsScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (sel) p.accent else p.glassStrong)
+                            .defaultMinSize(minHeight = 44.dp)
+                            .then(
+                                if (sel) Modifier.toneGradientSurface(p, 15.dp)
+                                else Modifier.crystalGlass(p, 15.dp, strong = true)
+                            )
                             .clickable { onChangeSubTab(idx) }
-                            .padding(horizontal = 4.dp),
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = label,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
+                            letterSpacing = (-0.2).sp,
                             fontWeight = FontWeight.Bold,
                             color = if (sel) p.accentInk else p.text,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -142,28 +147,47 @@ fun AcademicsScreen(
                 var classMenuOpen by remember { mutableStateOf(false) }
                 var groupMenuOpen by remember { mutableStateOf(false) }
                 Column(
-                    modifier = Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         EducationSystem.entries.forEach { sys ->
-                            FilterChip(
-                                selected = system == sys,
-                                onClick = {
-                                    system = sys
-                                    classLevel = AcademicLevels.classesFor(sys).first()
-                                    groupName = AcademicLevels.groupsFor(sys, classLevel).first()
-                                },
-                                label = { Text(sys.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            )
+                            val sel = system == sys
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 42.dp)
+                                    .then(
+                                        if (sel) Modifier.toneGradientSurface(p, 14.dp)
+                                        else Modifier.crystalGlass(p, 14.dp, strong = true)
+                                    )
+                                    .clickable {
+                                        system = sys
+                                        classLevel = AcademicLevels.classesFor(sys).first()
+                                        groupName = AcademicLevels.groupsFor(sys, classLevel).first()
+                                    }
+                                    .padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (sys == EducationSystem.PACTA) "PACTA (KG-12)" else "Cambridge O/A",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (sel) p.accentInk else p.text,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Box(modifier = Modifier.weight(1f)) {
                             OutlinedButton(
                                 onClick = { classMenuOpen = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
+                                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp)
                             ) {
                                 Text(classLevel, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -184,8 +208,9 @@ fun AcademicsScreen(
                         Box(modifier = Modifier.weight(1f)) {
                             OutlinedButton(
                                 onClick = { groupMenuOpen = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
+                                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp)
                             ) {
                                 Text(groupName, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -222,7 +247,7 @@ fun AcademicsScreen(
                     val completedCount = scopedList.count { it.status == "Completed" }
 
                     Column(
-                        modifier = Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp),
+                        modifier = Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         // Summary Strip
@@ -243,16 +268,30 @@ fun AcademicsScreen(
 
                         // Scope Switch
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            FilterChip(
-                                selected = !paperAllClasses,
-                                onClick = { paperAllClasses = false },
-                                label = { Text("This Class ($classLevel)", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            )
-                            FilterChip(
-                                selected = paperAllClasses,
-                                onClick = { paperAllClasses = true },
-                                label = { Text("All Classes (${schedule.size})", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            )
+                            listOf(false to "This Class ($classLevel)", true to "All Classes (${schedule.size})").forEach { (isAll, lbl) ->
+                                val sel = paperAllClasses == isAll
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 42.dp)
+                                        .then(
+                                            if (sel) Modifier.toneGradientSurface(p, 14.dp)
+                                            else Modifier.crystalGlass(p, 14.dp, strong = true)
+                                        )
+                                        .clickable { paperAllClasses = isAll }
+                                        .padding(horizontal = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = lbl,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (sel) p.accentInk else p.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
 
                         // Search Bar
@@ -280,32 +319,41 @@ fun AcademicsScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = { editingPaper = null; showPaperForm = true },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
+                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp)
                             ) {
                                 Text("Add Paper / Test", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (visibleSchedule.isNotEmpty()) {
                                 OutlinedButton(
                                     onClick = {
-                                        val lbl = if (paperAllClasses) "All Classes" else "$classLevel ($groupName)"
-                                        val pdf = EmsPdfGenerator.generateDateSheet(context, branding, visibleSchedule, lbl)
-                                        EmsPdfGenerator.openPdfPreview(context, pdf)
+                                        runCatching {
+                                            val lbl = if (paperAllClasses) "All Classes" else "$classLevel ($groupName)"
+                                            val pdf = EmsPdfGenerator.generateDateSheet(context, branding, visibleSchedule, lbl)
+                                            EmsPdfGenerator.openPdfPreview(context, pdf)
+                                        }
                                     },
-                                    shape = RoundedCornerShape(12.dp)
+                                    modifier = Modifier.defaultMinSize(minHeight = 44.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp)
                                 ) {
-                                    Text("Date Sheet PDF", fontSize = 12.sp, maxLines = 1)
+                                    Text("Date Sheet", fontSize = 12.sp, maxLines = 1)
                                 }
                                 OutlinedButton(
                                     onClick = {
-                                        val lines = visibleSchedule.joinToString("\n") {
-                                            "• ${it.date} (${it.time}) - ${it.subjectName} [${it.classLevel}] | ${it.examType} (${it.totalMarks}M)"
+                                        runCatching {
+                                            val lines = visibleSchedule.joinToString("\n") {
+                                                "• ${it.date} (${it.time}) - ${it.subjectName} [${it.classLevel}] | ${it.examType} (${it.totalMarks}M)"
+                                            }
+                                            val msg = "${branding.name.ifBlank { "EMS" }} Date Sheet:\n$lines"
+                                            val url = "https://wa.me/?text=${Uri.encode(msg)}"
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                                         }
-                                        val msg = "${branding.name.ifBlank { "EMS" }} Date Sheet:\n$lines"
-                                        val url = "https://wa.me/?text=${Uri.encode(msg)}"
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                                     },
-                                    shape = RoundedCornerShape(12.dp)
+                                    modifier = Modifier.defaultMinSize(minHeight = 44.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp)
                                 ) {
                                     Text("Share", fontSize = 12.sp, maxLines = 1)
                                 }
@@ -317,7 +365,7 @@ fun AcademicsScreen(
                 if (visibleSchedule.isEmpty()) {
                     item {
                         Column(
-                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(24.dp),
+                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -342,7 +390,7 @@ fun AcademicsScreen(
                         }
 
                         Column(
-                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp),
+                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
@@ -351,27 +399,15 @@ fun AcademicsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(statusColor.copy(alpha = 0.16f))
-                                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                                    ) {
-                                        Text(
-                                            text = if (isToday && item.status == "Scheduled") "TODAY" else item.status,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = statusColor
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(p.glassStrong)
-                                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                                    ) {
-                                        Text(item.examType, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.muted, maxLines = 1)
-                                    }
+                                    Text(
+                                        text = if (isToday && item.status == "Scheduled") "TODAY" else item.status.uppercase(),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = statusColor,
+                                        maxLines = 1
+                                    )
+                                    Text("·", fontSize = 11.sp, color = p.muted)
+                                    Text(item.examType, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Text(
                                     text = "${item.classLevel} (${item.groupName})",
@@ -416,10 +452,10 @@ fun AcademicsScreen(
                                 Button(
                                     onClick = { marksEntryPaper = item },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.height(34.dp)
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.defaultMinSize(minHeight = 38.dp)
                                 ) {
-                                    Text("Marks (${classStudents.size})", fontSize = 11.sp, maxLines = 1)
+                                    Text("Marks (${classStudents.size})", fontSize = 11.5.sp, maxLines = 1, softWrap = false)
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -427,17 +463,25 @@ fun AcademicsScreen(
                                         onUpsertSchedule(item.copy(status = nextStatus))
                                     },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.height(34.dp)
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.defaultMinSize(minHeight = 38.dp)
                                 ) {
-                                    Text(if (item.status == "Completed") "Reopen" else "Done", fontSize = 11.sp, maxLines = 1)
+                                    Text(if (item.status == "Completed") "Reopen" else "Done", fontSize = 11.5.sp, maxLines = 1, softWrap = false)
                                 }
                                 Spacer(Modifier.weight(1f))
-                                TextButton(onClick = { editingPaper = item; showPaperForm = true }) {
-                                    Text("Edit", fontSize = 12.sp)
+                                TextButton(
+                                    onClick = { editingPaper = item; showPaperForm = true },
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    modifier = Modifier.defaultMinSize(minHeight = 38.dp)
+                                ) {
+                                    Text("Edit", fontSize = 12.sp, maxLines = 1)
                                 }
-                                TextButton(onClick = { onDeleteSchedule(item.id) }) {
-                                    Text("Delete", fontSize = 12.sp, color = p.bad)
+                                TextButton(
+                                    onClick = { onDeleteSchedule(item.id) },
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    modifier = Modifier.defaultMinSize(minHeight = 38.dp)
+                                ) {
+                                    Text("Delete", fontSize = 12.sp, color = p.bad, maxLines = 1)
                                 }
                             }
                         }
@@ -448,7 +492,7 @@ fun AcademicsScreen(
             // 1: Daily & Monthly 7-Column Calendar Attendance
             1 -> {
                 item {
-                    Column(Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Attendance Date: $attDate", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text)
                         val daysInMonth = currentYm.lengthOfMonth()
                         val rows = (1..daysInMonth).chunked(7)
@@ -460,8 +504,8 @@ fun AcademicsScreen(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(36.dp)
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .height(38.dp)
+                                            .clip(RoundedCornerShape(10.dp))
                                             .background(if (sel) p.accent else p.glassStrong)
                                             .clickable { attDate = iso },
                                         contentAlignment = Alignment.Center
@@ -477,7 +521,7 @@ fun AcademicsScreen(
                 if (matchingStudents.isEmpty()) {
                     item {
                         Box(
-                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(24.dp),
+                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(24.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("No students in $classLevel ($groupName).", fontSize = 13.sp, color = p.muted)
@@ -487,25 +531,51 @@ fun AcademicsScreen(
                     items(matchingStudents, key = { it.id }) { stu ->
                         val status = attendance.firstOrNull { it.date == attDate && it.studentId == stu.id }?.status
                         Row(
-                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 16.dp).padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                stu.name,
-                                modifier = Modifier.weight(1f),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = p.text,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    stu.name,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = p.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    "Roll #${stu.rollNo.ifBlank { "-" }}",
+                                    fontSize = 11.5.sp,
+                                    color = p.muted,
+                                    maxLines = 1
+                                )
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("P", "A", "L").forEach { code ->
-                                    FilterChip(
-                                        selected = status == code,
-                                        onClick = { onSetAttendance(AttendanceEntity("${attDate}_${stu.id}", attDate, stu.id, code)) },
-                                        label = { Text(code, fontSize = 12.sp) }
-                                    )
+                                    val selected = status == code
+                                    val activeColor = when (code) {
+                                        "P" -> p.good
+                                        "A" -> p.bad
+                                        else -> p.warn
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .then(
+                                                if (selected) Modifier.clip(RoundedCornerShape(12.dp)).background(activeColor)
+                                                else Modifier.crystalGlass(p, 12.dp, strong = true)
+                                            )
+                                            .clickable { onSetAttendance(AttendanceEntity("${attDate}_${stu.id}", attDate, stu.id, code)) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = code,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) p.accentInk else p.text
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -527,7 +597,7 @@ fun AcademicsScreen(
                         }
                     }
 
-                    Column(Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Report Card Builder", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
                         if (students.isEmpty()) {
                             Text("Enroll students first.", color = p.muted, fontSize = 13.sp)
@@ -594,10 +664,12 @@ fun AcademicsScreen(
                                             createdAt = System.currentTimeMillis()
                                         )
                                         onSaveReportCard(card)
-                                        val pdf = EmsPdfGenerator.generateReportCard(context, branding, st, card)
-                                        EmsPdfGenerator.sharePdf(context, pdf, "${st.name} Report Card")
+                                        runCatching {
+                                            val pdf = EmsPdfGenerator.generateReportCard(context, branding, st, card)
+                                            EmsPdfGenerator.sharePdf(context, pdf, "${st.name} Report Card")
+                                        }
                                     },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Text("Save & Share Report Card PDF")
@@ -613,14 +685,14 @@ fun AcademicsScreen(
                 item {
                     Button(
                         onClick = { editingSubject = null; showAddSubj = true },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) { Text("Add Subject for $classLevel ($groupName)") }
                 }
                 if (matchingSubjects.isEmpty()) {
                     item {
                         Box(
-                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(24.dp),
+                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(24.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("No subjects configured for $classLevel ($groupName).", fontSize = 13.sp, color = p.muted)
@@ -629,15 +701,15 @@ fun AcademicsScreen(
                 } else {
                     items(matchingSubjects, key = { it.id }) { sub ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 18.dp).padding(16.dp),
+                            modifier = Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(sub.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("Max Marks: ${sub.maxMarks}", fontSize = 12.sp, color = p.muted)
                             }
-                            TextButton(onClick = { editingSubject = sub; showAddSubj = true }) { Text("Edit", fontSize = 12.sp) }
-                            TextButton(onClick = { onDeleteSubject(sub.id) }) { Text("Delete", fontSize = 12.sp, color = p.bad) }
+                            TextButton(onClick = { editingSubject = sub; showAddSubj = true }, modifier = Modifier.defaultMinSize(minHeight = 40.dp)) { Text("Edit", fontSize = 12.sp) }
+                            TextButton(onClick = { onDeleteSubject(sub.id) }, modifier = Modifier.defaultMinSize(minHeight = 40.dp)) { Text("Delete", fontSize = 12.sp, color = p.bad) }
                         }
                     }
                 }
@@ -651,30 +723,36 @@ fun AcademicsScreen(
         var maxM by remember(editingSubject) { mutableStateOf(editingSubject?.maxMarks?.toString() ?: "100") }
         AlertDialog(
             onDismissRequest = { showAddSubj = false },
-            title = { Text(if (editingSubject == null) "Add Subject ($classLevel)" else "Edit Subject") },
+            title = { Text(if (editingSubject == null) "Add Subject ($classLevel)" else "Edit Subject", fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = sName, onValueChange = { sName = it }, label = { Text("Subject Name *") }, singleLine = true, shape = RoundedCornerShape(12.dp))
-                    OutlinedTextField(value = maxM, onValueChange = { maxM = it }, label = { Text("Max Marks") }, singleLine = true, shape = RoundedCornerShape(12.dp))
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = sName, onValueChange = { sName = it }, label = { Text("Subject Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                    OutlinedTextField(value = maxM, onValueChange = { maxM = it }, label = { Text("Max Marks") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    if (sName.isBlank()) return@Button
-                    onUpsertSubject(
-                        SubjectEntity(
-                            id = editingSubject?.id ?: AcademicLevels.newId("sub"),
-                            name = sName.trim(),
-                            system = editingSubject?.system ?: system.name,
-                            classLevel = editingSubject?.classLevel ?: classLevel,
-                            groupName = editingSubject?.groupName ?: groupName,
-                            maxMarks = (maxM.toIntOrNull() ?: 100).coerceAtLeast(1)
+                Button(
+                    onClick = {
+                        if (sName.isBlank()) return@Button
+                        onUpsertSubject(
+                            SubjectEntity(
+                                id = editingSubject?.id ?: AcademicLevels.newId("sub"),
+                                name = sName.trim(),
+                                system = editingSubject?.system ?: system.name,
+                                classLevel = editingSubject?.classLevel ?: classLevel,
+                                groupName = editingSubject?.groupName ?: groupName,
+                                maxMarks = (maxM.toIntOrNull() ?: 100).coerceAtLeast(1)
+                            )
                         )
-                    )
-                    showAddSubj = false
-                }) { Text("Save") }
+                        showAddSubj = false
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                ) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { showAddSubj = false }) { Text("Cancel") } }
+            dismissButton = {
+                TextButton(onClick = { showAddSubj = false }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) { Text("Cancel") }
+            }
         )
     }
 
@@ -740,63 +818,69 @@ fun AcademicsScreen(
                         }
                     }
 
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Paper / Term Title *") }, singleLine = true, shape = RoundedCornerShape(12.dp))
-                    OutlinedTextField(value = subjectName, onValueChange = { subjectName = it; subjectId = "" }, label = { Text("Subject Name *") }, singleLine = true, shape = RoundedCornerShape(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Date") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                        OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Time") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Paper / Term Title *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                    OutlinedTextField(value = subjectName, onValueChange = { subjectName = it; subjectId = "" }, label = { Text("Subject Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Date") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp))
+                        OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Time") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = duration, onValueChange = { duration = it }, label = { Text("Duration") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                        OutlinedTextField(value = room, onValueChange = { room = it }, label = { Text("Room / Hall") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(value = duration, onValueChange = { duration = it }, label = { Text("Duration") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp))
+                        OutlinedTextField(value = room, onValueChange = { room = it }, label = { Text("Room / Hall") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = totalMarks, onValueChange = { totalMarks = it }, label = { Text("Total Marks") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                        OutlinedTextField(value = passingMarks, onValueChange = { passingMarks = it }, label = { Text("Pass Marks") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(value = totalMarks, onValueChange = { totalMarks = it }, label = { Text("Total Marks") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp))
+                        OutlinedTextField(value = passingMarks, onValueChange = { passingMarks = it }, label = { Text("Pass Marks") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp))
                     }
-                    OutlinedTextField(value = syllabus, onValueChange = { syllabus = it }, label = { Text("Syllabus / Chapters") }, shape = RoundedCornerShape(12.dp))
+                    OutlinedTextField(value = syllabus, onValueChange = { syllabus = it }, label = { Text("Syllabus / Chapters") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
 
                     Text("Status", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.muted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PAPER_STATUSES.forEach { st ->
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(PAPER_STATUSES) { st ->
                             FilterChip(
                                 selected = status == st,
                                 onClick = { status = st },
-                                label = { Text(st, fontSize = 11.sp, maxLines = 1) }
+                                label = { Text(st, fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
                             )
                         }
                     }
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    if (subjectName.isBlank()) return@Button
-                    val tot = (totalMarks.toIntOrNull() ?: 100).coerceAtLeast(1)
-                    val pass = (passingMarks.toIntOrNull() ?: 40).coerceIn(0, tot)
-                    onUpsertSchedule(
-                        ExamScheduleEntity(
-                            id = editing?.id ?: AcademicLevels.newId("sch"),
-                            title = title.trim().ifBlank { examType },
-                            examType = examType,
-                            system = editing?.system ?: system.name,
-                            classLevel = editing?.classLevel ?: classLevel,
-                            groupName = editing?.groupName ?: groupName,
-                            subjectId = subjectId,
-                            subjectName = subjectName.trim(),
-                            date = date.trim().ifBlank { today },
-                            time = time.trim().ifBlank { "09:00 AM" },
-                            duration = duration.trim().ifBlank { "2 Hours" },
-                            room = room.trim(),
-                            totalMarks = tot,
-                            passingMarks = pass,
-                            syllabus = syllabus.trim(),
-                            status = status
+                Button(
+                    onClick = {
+                        if (subjectName.isBlank()) return@Button
+                        val tot = (totalMarks.toIntOrNull() ?: 100).coerceAtLeast(1)
+                        val pass = (passingMarks.toIntOrNull() ?: 40).coerceIn(0, tot)
+                        onUpsertSchedule(
+                            ExamScheduleEntity(
+                                id = editing?.id ?: AcademicLevels.newId("sch"),
+                                title = title.trim().ifBlank { examType },
+                                examType = examType,
+                                system = editing?.system ?: system.name,
+                                classLevel = editing?.classLevel ?: classLevel,
+                                groupName = editing?.groupName ?: groupName,
+                                subjectId = subjectId,
+                                subjectName = subjectName.trim(),
+                                date = date.trim().ifBlank { today },
+                                time = time.trim().ifBlank { "09:00 AM" },
+                                duration = duration.trim().ifBlank { "2 Hours" },
+                                room = room.trim(),
+                                totalMarks = tot,
+                                passingMarks = pass,
+                                syllabus = syllabus.trim(),
+                                status = status
+                            )
                         )
-                    )
-                    showPaperForm = false
-                }) { Text("Save Paper") }
+                        showPaperForm = false
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                ) { Text("Save Paper") }
             },
-            dismissButton = { TextButton(onClick = { showPaperForm = false }) { Text("Cancel") } }
+            dismissButton = {
+                TextButton(onClick = { showPaperForm = false }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) { Text("Cancel") }
+            }
         )
     }
 
@@ -886,47 +970,55 @@ fun AcademicsScreen(
             },
             confirmButton = {
                 if (enrolled.isNotEmpty()) {
-                    Button(onClick = {
-                        val results = mutableListOf<Triple<StudentEntity, Int, Boolean>>()
-                        enrolled.forEach { st ->
-                            val obt = (scoreMap[st.id]?.toIntOrNull() ?: 0).coerceIn(0, paper.totalMarks)
-                            val pct = if (paper.totalMarks > 0) (obt.toDouble() / paper.totalMarks) * 100.0 else 0.0
-                            val (grade, remarks) = AcademicLevels.calculateGrade(pct)
-                            val arr = JSONArray().apply {
-                                put(JSONObject().apply {
-                                    put("subjectId", paper.subjectId.ifBlank { paper.subjectName })
-                                    put("subjectName", paper.subjectName)
-                                    put("maxMarks", paper.totalMarks)
-                                    put("obtainedMarks", obt)
-                                })
-                            }
-                            onSaveReportCard(
-                                ReportCardEntity(
-                                    id = AcademicLevels.newId("rc"),
-                                    studentId = st.id,
-                                    examTitle = paper.title,
-                                    termDate = paper.date,
-                                    scoresJson = arr.toString(),
-                                    totalMax = paper.totalMarks,
-                                    totalObtained = obt,
-                                    percentage = pct,
-                                    grade = grade,
-                                    remarks = remarks,
-                                    createdAt = System.currentTimeMillis()
+                    Button(
+                        onClick = {
+                            val results = mutableListOf<Triple<StudentEntity, Int, Boolean>>()
+                            enrolled.forEach { st ->
+                                val obt = (scoreMap[st.id]?.toIntOrNull() ?: 0).coerceIn(0, paper.totalMarks)
+                                val pct = if (paper.totalMarks > 0) (obt.toDouble() / paper.totalMarks) * 100.0 else 0.0
+                                val (grade, remarks) = AcademicLevels.calculateGrade(pct)
+                                val arr = JSONArray().apply {
+                                    put(JSONObject().apply {
+                                        put("subjectId", paper.subjectId.ifBlank { paper.subjectName })
+                                        put("subjectName", paper.subjectName)
+                                        put("maxMarks", paper.totalMarks)
+                                        put("obtainedMarks", obt)
+                                    })
+                                }
+                                onSaveReportCard(
+                                    ReportCardEntity(
+                                        id = AcademicLevels.newId("rc"),
+                                        studentId = st.id,
+                                        examTitle = paper.title,
+                                        termDate = paper.date,
+                                        scoresJson = arr.toString(),
+                                        totalMax = paper.totalMarks,
+                                        totalObtained = obt,
+                                        percentage = pct,
+                                        grade = grade,
+                                        remarks = remarks,
+                                        createdAt = System.currentTimeMillis()
+                                    )
                                 )
-                            )
-                            results += Triple(st, obt, obt >= paper.passingMarks)
-                        }
-                        if (paper.status == "Scheduled") {
-                            onUpsertSchedule(paper.copy(status = "Completed"))
-                        }
-                        val pdf = EmsPdfGenerator.generateTestResultSheet(context, branding, paper, results)
-                        marksEntryPaper = null
-                        EmsPdfGenerator.openPdfPreview(context, pdf)
-                    }) { Text("Save & Result PDF") }
+                                results += Triple(st, obt, obt >= paper.passingMarks)
+                            }
+                            if (paper.status == "Scheduled") {
+                                onUpsertSchedule(paper.copy(status = "Completed"))
+                            }
+                            marksEntryPaper = null
+                            runCatching {
+                                val pdf = EmsPdfGenerator.generateTestResultSheet(context, branding, paper, results)
+                                EmsPdfGenerator.openPdfPreview(context, pdf)
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                    ) { Text("Save & Result PDF") }
                 }
             },
-            dismissButton = { TextButton(onClick = { marksEntryPaper = null }) { Text("Close") } }
+            dismissButton = {
+                TextButton(onClick = { marksEntryPaper = null }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) { Text("Close") }
+            }
         )
     }
 }

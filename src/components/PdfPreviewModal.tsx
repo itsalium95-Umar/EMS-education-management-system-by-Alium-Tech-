@@ -109,30 +109,29 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ pdf, onClose }
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-2 border-t border-[var(--border)] p-3">
+        <div className="grid grid-cols-3 gap-2 border-t border-[var(--border)] p-3 pb-[max(14px,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={handleDownload}
-            className="glass-card pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] px-3 text-xs font-semibold text-[var(--text)] whitespace-nowrap shrink-0"
+            className="glass-card pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[14px] px-2 text-[11.5px] font-semibold text-[var(--text)] whitespace-nowrap sm:px-3 sm:text-xs"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4 shrink-0" />
             <span>Save PDF</span>
           </button>
           <button
             type="button"
             onClick={handlePrint}
-            className="glass-card pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] px-3 text-xs font-semibold text-[var(--text)] whitespace-nowrap shrink-0"
+            className="glass-card pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[14px] px-2 text-[11.5px] font-semibold text-[var(--text)] whitespace-nowrap sm:px-3 sm:text-xs"
           >
-            <Printer className="h-4 w-4" />
+            <Printer className="h-4 w-4 shrink-0" />
             <span>Print</span>
           </button>
           <button
             type="button"
             onClick={handleWhatsAppShare}
-            className="pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] px-3 text-xs font-bold whitespace-nowrap shrink-0"
-            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+            className="glass-cta pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[14px] px-2 text-[11.5px] font-bold whitespace-nowrap sm:px-3 sm:text-xs"
           >
-            <Share2 className="h-4 w-4" />
+            <Share2 className="h-4 w-4 shrink-0" />
             <span>WhatsApp</span>
           </button>
         </div>

@@ -450,9 +450,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   };
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       {/* 4 Sub-Tabs */}
-      <div className="glass-card grid grid-cols-4 gap-1 rounded-[18px] p-1.5">
+      <div className="glass-card grid grid-cols-4 gap-1 rounded-[22px] p-1.5">
         {(
           [
             { id: 'schedule', label: 'Schedule' },
@@ -465,12 +465,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             key={tab.id}
             type="button"
             onClick={() => onChangeSubTab(tab.id)}
-            className="pressable min-h-[40px] rounded-[13px] px-1 text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors sm:text-xs"
-            style={
-              activeSubTab === tab.id
-                ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-                : { color: 'var(--muted)' }
-            }
+            className={`pressable flex min-h-[44px] items-center justify-center rounded-[16px] px-1 text-[10.5px] font-bold leading-none tracking-tight whitespace-nowrap shrink-0 transition-all sm:text-xs ${
+              activeSubTab === tab.id ? 'glass-cta' : 'text-[var(--muted)] hover:text-[var(--text)]'
+            }`}
           >
             {tab.label}
           </button>
@@ -479,31 +476,30 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
       {/* Live System / Class / Group Selector (used for Schedule, Attendance, Subjects) */}
       {activeSubTab !== 'reportCard' && (
-        <div className="glass-card space-y-2.5 rounded-[20px] p-3.5">
-          <div className="grid grid-cols-2 gap-2">
+        <div className="glass-card space-y-3 rounded-[22px] p-4">
+          <div className="grid grid-cols-2 gap-2.5">
             {(['PACTA', 'CAMBRIDGE'] as const).map((sys) => (
               <button
                 key={sys}
                 type="button"
                 onClick={() => handleSystemChange(sys)}
-                className="pressable min-h-[40px] rounded-[13px] border border-[var(--border)] text-xs font-bold"
-                style={
+                className={`pressable min-h-[42px] rounded-[14px] px-2 text-xs font-bold whitespace-nowrap ${
                   system === sys
-                    ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
-                    : { background: 'var(--glass-strong)', color: 'var(--text)' }
-                }
+                    ? 'glass-cta'
+                    : 'glass-strong border border-[var(--border)] text-[var(--text)]'
+                }`}
               >
                 {sys === 'PACTA' ? 'PACTA (KG–12)' : 'Cambridge O/A'}
               </button>
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <select
               aria-label="Class Level"
               value={classLevel}
               onChange={(e) => handleClassChange(e.target.value)}
-              className="glass-input !mb-0"
+              className="glass-input"
             >
               {getClassesForSystem(system).map((c) => (
                 <option key={c} value={c}>
@@ -515,7 +511,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               aria-label="Class Group"
               value={group}
               onChange={(e) => setGroup(e.target.value)}
-              className="glass-input !mb-0"
+              className="glass-input"
             >
               {getGroupsForClass(system, classLevel).map((g) => (
                 <option key={g} value={g}>
@@ -529,15 +525,15 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
       {/* ==================== 1. PAPER / TEST SCHEDULE ==================== */}
       {activeSubTab === 'schedule' && (
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {/* Scope, Search & Status Filter */}
-          <div className="glass-card space-y-2.5 rounded-[20px] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="glass-card space-y-3 rounded-[22px] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="min-w-0">
-                <h2 className="text-[15px] font-bold text-[var(--text)]">
+                <h2 className="text-[15px] font-bold leading-snug text-[var(--text)]">
                   Paper &amp; Test Center
                 </h2>
-                <p className="text-[12px] text-[var(--muted)]">
+                <p className="mt-0.5 text-[12px] text-[var(--muted)]">
                   {schedScope === 'all'
                     ? `All Classes (${matchingSchedule.length} papers)`
                     : `${classLevel} · ${group} (${matchingSchedule.length} papers)`}
@@ -549,12 +545,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     key={sc}
                     type="button"
                     onClick={() => setSchedScope(sc)}
-                    className="pressable min-h-[34px] rounded-[10px] border border-[var(--border)] px-2.5 text-[11px] font-bold"
-                    style={
+                    className={`pressable min-h-[38px] rounded-[11px] px-3 text-[11px] font-bold whitespace-nowrap ${
                       schedScope === sc
-                        ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
-                        : { background: 'var(--glass-strong)', color: 'var(--text)' }
-                    }
+                        ? 'glass-cta'
+                        : 'glass-strong border border-[var(--border)] text-[var(--text)]'
+                    }`}
                   >
                     {sc === 'class' ? 'This Class' : 'All Classes'}
                   </button>
@@ -569,34 +564,32 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 value={schedSearch}
                 onChange={(e) => setSchedSearch(e.target.value)}
                 placeholder="Search subject, test title, or syllabus..."
-                className="glass-input !mb-0 pl-10"
+                className="glass-input pl-10"
               />
             </div>
 
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {(['All', 'Scheduled', 'Completed', 'Postponed'] as const).map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setSchedStatusFilter(st)}
-                  className="pressable min-h-[36px] rounded-[11px] border border-[var(--border)] px-1 text-[11px] font-semibold"
-                  style={
+                  className={`pressable min-h-[40px] rounded-[12px] px-2 text-xs font-semibold whitespace-nowrap ${
                     schedStatusFilter === st
-                      ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
-                      : { background: 'var(--glass-strong)', color: 'var(--text)' }
-                  }
+                      ? 'glass-cta'
+                      : 'glass-strong border border-[var(--border)] text-[var(--text)]'
+                  }`}
                 >
                   {st}
                 </button>
               ))}
             </div>
 
-            <div className="flex flex-wrap gap-2 pt-0.5">
+            <div className="flex flex-wrap gap-2.5 pt-0.5">
               <button
                 type="button"
                 onClick={openAddScheduleModal}
-                className="pressable flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-3 text-[12px] font-bold"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                className="glass-cta pressable flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[14px] px-4 text-xs font-bold whitespace-nowrap"
               >
                 <Plus className="h-4 w-4" />
                 <span>Add Paper / Test</span>
@@ -617,7 +610,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                         })
                       )
                     }
-                    className="glass-strong pressable flex min-h-[42px] items-center gap-1.5 rounded-[12px] px-3 text-[12px] font-bold text-[var(--text)]"
+                    className="glass-strong pressable flex min-h-[44px] items-center gap-1.5 rounded-[14px] px-4 text-xs font-bold text-[var(--text)] whitespace-nowrap"
                   >
                     <Printer className="h-4 w-4 text-[var(--accent)]" />
                     <span>Date Sheet PDF</span>
@@ -638,7 +631,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       ].join('\n');
                       openWhatsAppText('', summary);
                     }}
-                    className="glass-strong pressable flex min-h-[42px] items-center gap-1.5 rounded-[12px] px-3 text-[12px] font-bold text-[var(--good)]"
+                    className="glass-strong pressable flex min-h-[44px] items-center gap-1.5 rounded-[14px] px-4 text-xs font-bold text-[var(--good)] whitespace-nowrap"
                   >
                     <MessageCircle className="h-4 w-4" />
                     <span>Share</span>
@@ -681,24 +674,22 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                         : 'var(--accent)';
 
                 return (
-                  <div key={item.id} className="glass-card space-y-2.5 rounded-[20px] p-4">
+                  <div key={item.id} className="glass-card space-y-2.5 rounded-[22px] p-4">
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className="rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
-                            style={{ background: 'var(--glass-strong)', color: badgeColor, border: '1px solid var(--border)' }}
-                          >
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                          <span className="font-bold uppercase tracking-wide" style={{ color: badgeColor }}>
                             {badgeText}
                           </span>
-                          <span className="text-[11px] font-semibold text-[var(--muted)]">
+                          <span aria-hidden="true" className="text-[var(--muted)]">·</span>
+                          <span className="text-[var(--muted)]">
                             {item.examType || 'Exam'} · {item.classLevel} ({item.group})
                           </span>
                         </div>
-                        <h3 className="mt-1.5 truncate text-[15px] font-bold text-[var(--text)]">
+                        <h3 className="mt-1 truncate text-[15px] font-bold text-[var(--text)]">
                           {item.subjectName} — {item.title}
                         </h3>
-                        <p className="font-mono-data mt-1 text-[12px] text-[var(--accent)]">
+                        <p className="font-mono-data mt-1 text-[12px] text-[var(--tone-1)]">
                           {item.date} · {item.time}
                           {item.duration ? ` (${item.duration})` : ''}
                           {item.room ? ` · ${item.room}` : ''}
@@ -710,12 +701,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2.5">
+                    <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
                       <button
                         type="button"
                         onClick={() => openMarksSheet(item)}
-                        className="pressable flex min-h-[36px] items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-bold"
-                        style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                        className="glass-cta pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-bold whitespace-nowrap"
                       >
                         <ClipboardCheck className="h-3.5 w-3.5" />
                         <span>Enter Marks &amp; Result PDF</span>
@@ -729,18 +719,18 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                             status: status === 'Completed' ? 'Scheduled' : 'Completed',
                           })
                         }
-                        className="glass-strong pressable flex min-h-[36px] items-center gap-1 rounded-[11px] px-2.5 text-[11px] font-semibold text-[var(--text)]"
+                        className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-semibold text-[var(--text)] whitespace-nowrap"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 text-[var(--good)]" />
                         <span>{status === 'Completed' ? 'Reopen' : 'Done'}</span>
                       </button>
 
-                      <div className="ml-auto flex items-center gap-1.5">
+                      <div className="ml-auto flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => openEditScheduleModal(item)}
                           aria-label="Edit paper"
-                          className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--text)]"
+                          className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
@@ -748,7 +738,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                           type="button"
                           onClick={() => onDeleteSchedule(item.id)}
                           aria-label="Delete paper"
-                          className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--bad)]"
+                          className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--bad)]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -766,11 +756,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       {activeSubTab === 'attendance' && (
         <div className="space-y-3.5">
           {/* Daily Marking */}
-          <div className="glass-card space-y-3 rounded-[20px] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="glass-card space-y-3 rounded-[22px] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div>
-                <h2 className="text-sm font-bold text-[var(--text)]">Daily Attendance</h2>
-                <p className="text-xs text-[var(--muted)]">
+                <h2 className="text-[15px] font-bold text-[var(--text)]">Daily Attendance</h2>
+                <p className="mt-0.5 text-xs text-[var(--muted)]">
                   {classLevel} ({group}) · {matchingStudents.length} students
                 </p>
               </div>
@@ -779,28 +769,28 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 aria-label="Attendance Date"
                 value={attDate}
                 onChange={(e) => setAttDate(e.target.value)}
-                className="glass-input !mb-0 !w-auto font-mono-data text-xs"
+                className="glass-input w-auto font-mono-data text-xs"
               />
             </div>
 
             {matchingStudents.length === 0 ? (
-              <div className="glass-strong rounded-[14px] p-5 text-center text-xs text-[var(--muted)]">
+              <div className="glass-strong rounded-[16px] p-5 text-center text-xs text-[var(--muted)]">
                 No students enrolled in {classLevel} ({group}) yet.
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {matchingStudents.map((stu) => {
                   const status = attendanceMapForDay.get(stu.id);
                   return (
                     <div
                       key={stu.id}
-                      className="glass-strong flex items-center justify-between gap-2 rounded-[14px] px-3 py-2.5"
+                      className="glass-strong flex items-center justify-between gap-3 rounded-[16px] px-3.5 py-2.5"
                     >
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-bold text-[var(--text)]">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-bold text-[var(--text)]">
                           {stu.name}
                         </div>
-                        <div className="text-[11px] text-[var(--muted)]">
+                        <div className="mt-0.5 text-[11px] text-[var(--muted)]">
                           Roll #{stu.rollNo || 'N/A'}
                         </div>
                       </div>
@@ -825,7 +815,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                                   status: code,
                                 })
                               }
-                              className="pressable h-9 w-9 rounded-[10px] border text-xs font-extrabold transition-colors"
+                              className="pressable h-10 w-10 rounded-[12px] border text-xs font-extrabold transition-colors"
                               style={
                                 active
                                   ? {
@@ -950,15 +940,15 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       {/* ==================== 3. REPORT CARD (PDF GENERATION) ==================== */}
       {activeSubTab === 'reportCard' && (
         <div className="space-y-3.5">
-          <form onSubmit={handleSaveAndExportReportCard} className="glass-card space-y-3 rounded-[20px] p-4">
-            <h2 className="text-sm font-bold text-[var(--text)]">Generate A4 Report Card</h2>
+          <form onSubmit={handleSaveAndExportReportCard} className="glass-card space-y-3.5 rounded-[22px] p-4">
+            <h2 className="text-[15px] font-bold text-[var(--text)]">Generate A4 Report Card</h2>
 
             <div>
-              <label className="mb-1 block text-xs text-[var(--muted)]">Select Student *</label>
+              <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Select Student *</label>
               <select
                 value={rcStudentId}
                 onChange={(e) => setRcStudentId(e.target.value)}
-                className="glass-input !mb-0"
+                className="glass-input"
                 required
               >
                 <option value="">Choose student...</option>
@@ -970,31 +960,31 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               </select>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Exam / Term Title</label>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Exam / Term Title</label>
                 <input
                   type="text"
                   value={rcExamTitle}
                   onChange={(e) => setRcExamTitle(e.target.value)}
-                  className="glass-input !mb-0"
+                  className="glass-input"
                   required
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Result Date</label>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Result Date</label>
                 <input
                   type="date"
                   value={rcTermDate}
                   onChange={(e) => setRcTermDate(e.target.value)}
-                  className="glass-input !mb-0"
+                  className="glass-input"
                   required
                 />
               </div>
             </div>
 
             {selectedRcStudent && rcScores.length === 0 ? (
-              <div className="glass-strong rounded-[14px] p-4 text-center text-xs text-[var(--muted)]">
+              <div className="glass-strong rounded-[16px] p-4 text-center text-xs text-[var(--muted)]">
                 No subjects configured for <strong>{selectedRcStudent.system} · {selectedRcStudent.classLevel} ({selectedRcStudent.group})</strong>.
                 <button
                   type="button"
@@ -1004,7 +994,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     setGroup(selectedRcStudent.group);
                     onChangeSubTab('subjects');
                   }}
-                  className="mt-2 block w-full font-bold text-[var(--accent)]"
+                  className="mt-2.5 block w-full font-bold text-[var(--accent)]"
                 >
                   Open Subjects Manager to Add Subjects
                 </button>
@@ -1012,20 +1002,20 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             ) : null}
 
             {rcScores.length > 0 && (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="text-xs font-semibold text-[var(--muted)]">
                   Auto-loaded Subjects ({rcScores.length})
                 </div>
                 {rcScores.map((item, idx) => (
                   <div
                     key={item.subjectId}
-                    className="glass-strong flex items-center justify-between gap-3 rounded-[14px] px-3 py-2"
+                    className="glass-strong flex items-center justify-between gap-3 rounded-[16px] px-3.5 py-2.5"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="truncate text-xs font-bold text-[var(--text)]">
                         {item.subjectName}
                       </div>
-                      <div className="tabular-nums text-[11px] text-[var(--muted)]">
+                      <div className="tabular-nums mt-0.5 text-[11px] text-[var(--muted)]">
                         Max Marks: {item.maxMarks}
                       </div>
                     </div>
@@ -1041,27 +1031,27 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                           prev.map((row, i) => (i === idx ? { ...row, obtainedMarks: val } : row))
                         );
                       }}
-                      className="glass-input !mb-0 !w-24 text-right font-mono-data"
+                      className="glass-input w-24 text-right font-mono-data"
                     />
                   </div>
                 ))}
 
-                <div className="glass-strong grid grid-cols-3 gap-2 rounded-[14px] p-3 text-center text-xs">
+                <div className="glass-strong grid grid-cols-3 gap-2 rounded-[16px] p-3.5 text-center text-xs">
                   <div>
                     <div className="text-[11px] text-[var(--muted)]">Total</div>
-                    <div className="tabular-nums font-extrabold text-[var(--text)]">
+                    <div className="tabular-nums mt-0.5 font-extrabold text-[var(--text)]">
                       {rcTotals.totalObtained}/{rcTotals.totalMax}
                     </div>
                   </div>
                   <div>
                     <div className="text-[11px] text-[var(--muted)]">Percentage</div>
-                    <div className="tabular-nums font-extrabold text-[var(--accent)]">
+                    <div className="tabular-nums mt-0.5 font-extrabold text-[var(--accent)]">
                       {rcTotals.percentage.toFixed(1)}%
                     </div>
                   </div>
                   <div>
                     <div className="text-[11px] text-[var(--muted)]">Grade</div>
-                    <div className="font-extrabold text-[var(--good)]">{rcTotals.grade}</div>
+                    <div className="mt-0.5 font-extrabold text-[var(--good)]">{rcTotals.grade}</div>
                   </div>
                 </div>
               </div>
@@ -1071,11 +1061,10 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
             <button
               type="submit"
-              className="pressable flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] text-xs font-bold"
-              style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+              className="glass-cta pressable flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] text-xs font-bold"
             >
               <FileText className="h-4 w-4" />
-              <span>Save & Generate Report Card PDF</span>
+              <span>Save &amp; Generate Report Card PDF</span>
             </button>
           </form>
 
@@ -1137,19 +1126,18 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
       {/* ==================== 4. SUBJECTS MANAGER ==================== */}
       {activeSubTab === 'subjects' && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold text-[var(--text)]">Subjects Manager</h2>
-              <p className="text-xs text-[var(--muted)]">
+        <div className="space-y-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-bold text-[var(--text)]">Subjects Manager</h2>
+              <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
                 {system} · {classLevel} ({group})
               </p>
             </div>
             <button
               type="button"
               onClick={openAddSubject}
-              className="pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-bold"
-              style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+              className="glass-cta pressable flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-[12px] px-4 text-xs font-bold whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
               <span>Add Subject</span>
@@ -1157,31 +1145,31 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
           </div>
 
           {matchingSubjects.length === 0 ? (
-            <div className="glass-card rounded-[20px] px-4 py-10 text-center">
+            <div className="glass-card rounded-[22px] px-4 py-10 text-center">
               <p className="text-sm font-semibold text-[var(--text)]">No Subjects Configured</p>
-              <p className="mt-1 text-xs text-[var(--muted)]">
-                Add subjects for {classLevel} ({group}). They auto-load into Date Sheet & Report Cards.
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
+                Add subjects for {classLevel} ({group}). They auto-load into Date Sheet &amp; Report Cards.
               </p>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {matchingSubjects.map((sub) => (
                 <div
                   key={sub.id}
-                  className="glass-card flex items-center justify-between gap-3 rounded-[18px] p-3.5"
+                  className="glass-card flex items-center justify-between gap-3 rounded-[20px] p-4"
                 >
-                  <div>
-                    <h3 className="text-sm font-bold text-[var(--text)]">{sub.name}</h3>
-                    <p className="tabular-nums text-xs text-[var(--muted)]">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-sm font-bold text-[var(--text)]">{sub.name}</h3>
+                    <p className="tabular-nums mt-0.5 text-xs text-[var(--muted)]">
                       Max Marks: {sub.maxMarks}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-2">
                     <button
                       type="button"
                       onClick={() => openEditSubject(sub)}
                       aria-label={`Edit ${sub.name}`}
-                      className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--text)]"
+                      className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
                     >
                       <Edit3 className="h-4 w-4" />
                     </button>
@@ -1189,7 +1177,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       type="button"
                       onClick={() => onDeleteSubject(sub.id)}
                       aria-label={`Delete ${sub.name}`}
-                      className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--bad)]"
+                      className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--bad)]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1211,47 +1199,47 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
         >
           <form
             onSubmit={handleSaveSubject}
-            className="glass-strong w-full max-w-md rounded-t-[24px] p-4 sm:rounded-[24px]"
+            className="glass-strong w-full max-w-md rounded-t-[24px] p-4 pb-[max(20px,env(safe-area-inset-bottom))] sm:rounded-[24px] sm:p-5"
           >
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--text)]">
+            <div className="mb-3.5 flex items-center justify-between gap-3">
+              <h3 className="truncate text-[15px] font-bold text-[var(--text)]">
                 {editingSubjId ? 'Edit Subject' : 'Add Subject'} ({classLevel} · {group})
               </h3>
               <button
                 type="button"
                 onClick={() => setSubjModalOpen(false)}
-                className="glass-card grid h-9 w-9 place-items-center rounded-[10px] text-[var(--text)]"
+                aria-label="Close subject modal"
+                className="glass-card grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-[var(--text)]"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Subject Name *</label>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Subject Name *</label>
                 <input
                   type="text"
                   value={subjName}
                   onChange={(e) => setSubjName(e.target.value)}
                   placeholder="e.g. Mathematics"
-                  className="glass-input !mb-0"
+                  className="glass-input"
                   required
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Max Marks</label>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Max Marks</label>
                 <input
                   type="number"
                   min="1"
                   value={subjMaxMarks}
                   onChange={(e) => setSubjMaxMarks(e.target.value)}
-                  className="glass-input !mb-0"
+                  className="glass-input"
                   required
                 />
               </div>
               <button
                 type="submit"
-                className="pressable min-h-[44px] w-full rounded-[14px] text-xs font-bold"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                className="glass-cta pressable min-h-[46px] w-full rounded-[14px] text-xs font-bold"
               >
                 Save Subject
               </button>
@@ -1290,10 +1278,10 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               </button>
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+            <div className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4">
               <div>
-                <label className="mb-1.5 block text-[12px] text-[var(--muted)]">Exam / Test Type</label>
-                <div className="flex flex-wrap gap-1.5">
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Exam / Test Type</label>
+                <div className="flex flex-wrap gap-2">
                   {(['Weekly Test', 'Monthly Test', 'Mid-Term', 'Final Term', 'Pre-Board'] as const).map(
                     (type) => (
                       <button
@@ -1303,12 +1291,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                           setSchedExamType(type);
                           if (!editingSchedId) setSchedTitle(type);
                         }}
-                        className="pressable min-h-[34px] rounded-[10px] border border-[var(--border)] px-2.5 text-[11px] font-semibold"
-                        style={
+                        className={`pressable min-h-[38px] rounded-[11px] px-3 text-[11.5px] font-semibold whitespace-nowrap ${
                           schedExamType === type
-                            ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
-                            : { background: 'var(--glass)', color: 'var(--text)' }
-                        }
+                            ? 'glass-cta'
+                            : 'glass-strong border border-[var(--border)] text-[var(--text)]'
+                        }`}
                       >
                         {type}
                       </button>
@@ -1318,20 +1305,20 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-[12px] text-[var(--muted)]">Paper / Test Title</label>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Paper / Test Title</label>
                 <input
                   type="text"
                   value={schedTitle}
                   onChange={(e) => setSchedTitle(e.target.value)}
                   placeholder="e.g. Unit 1–3 Test"
-                  className="glass-input !mb-0"
+                  className="glass-input"
                   required
                 />
               </div>
 
               {matchingSubjects.length > 0 ? (
                 <div>
-                  <label className="mb-1 block text-[12px] text-[var(--muted)]">
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">
                     Subject (auto-fills Max Marks)
                   </label>
                   <select
@@ -1345,7 +1332,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                         setSchedPassingMarks(String(Math.round(sub.maxMarks * 0.4)));
                       }
                     }}
-                    className="glass-input !mb-0"
+                    className="glass-input"
                   >
                     {matchingSubjects.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -1359,115 +1346,114 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
               {(!schedSubjectId || matchingSubjects.length === 0) && (
                 <div>
-                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Subject Name *</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Subject Name *</label>
                   <input
                     type="text"
                     value={schedCustomSubject}
                     onChange={(e) => setSchedCustomSubject(e.target.value)}
                     placeholder="e.g. Chemistry"
-                    className="glass-input !mb-0"
+                    className="glass-input"
                     required
                   />
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Exam Date</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Exam Date</label>
                   <input
                     type="date"
                     value={schedDate}
                     onChange={(e) => setSchedDate(e.target.value)}
-                    className="glass-input !mb-0"
+                    className="glass-input"
                     required
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Start Time</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Start Time</label>
                   <input
                     type="text"
                     value={schedTime}
                     onChange={(e) => setSchedTime(e.target.value)}
                     placeholder="09:00 AM"
-                    className="glass-input !mb-0"
+                    className="glass-input"
                     required
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Duration</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Duration</label>
                   <input
                     type="text"
                     value={schedDuration}
                     onChange={(e) => setSchedDuration(e.target.value)}
                     placeholder="e.g. 2 Hours"
-                    className="glass-input !mb-0"
+                    className="glass-input"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Room / Hall</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Room / Hall</label>
                   <input
                     type="text"
                     value={schedRoom}
                     onChange={(e) => setSchedRoom(e.target.value)}
                     placeholder="e.g. Hall A"
-                    className="glass-input !mb-0"
+                    className="glass-input"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Total Marks</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Total Marks</label>
                   <input
                     type="number"
                     min="1"
                     value={schedTotalMarks}
                     onChange={(e) => setSchedTotalMarks(e.target.value)}
-                    className="glass-input !mb-0"
+                    className="glass-input"
                     required
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Passing Marks</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Passing Marks</label>
                   <input
                     type="number"
                     min="0"
                     value={schedPassingMarks}
                     onChange={(e) => setSchedPassingMarks(e.target.value)}
-                    className="glass-input !mb-0"
+                    className="glass-input"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-[12px] text-[var(--muted)]">Syllabus / Topics (Optional)</label>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Syllabus / Topics (Optional)</label>
                 <input
                   type="text"
                   value={schedSyllabus}
                   onChange={(e) => setSchedSyllabus(e.target.value)}
                   placeholder="e.g. Chapters 1–4, Numericals"
-                  className="glass-input !mb-0"
+                  className="glass-input"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-[12px] text-[var(--muted)]">Status</label>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Status</label>
                 <div className="grid grid-cols-3 gap-2">
                   {(['Scheduled', 'Completed', 'Postponed'] as const).map((st) => (
                     <button
                       key={st}
                       type="button"
                       onClick={() => setSchedStatus(st)}
-                      className="pressable min-h-[38px] rounded-[11px] border border-[var(--border)] text-[11px] font-bold"
-                      style={
+                      className={`pressable min-h-[40px] rounded-[12px] text-[11.5px] font-bold whitespace-nowrap ${
                         schedStatus === st
-                          ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
-                          : { background: 'var(--glass)', color: 'var(--text)' }
-                      }
+                          ? 'glass-cta'
+                          : 'glass-strong border border-[var(--border)] text-[var(--text)]'
+                      }`}
                     >
                       {st}
                     </button>
@@ -1476,11 +1462,10 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               </div>
             </div>
 
-            <div className="border-t border-[var(--border)] p-4">
+            <div className="border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
               <button
                 type="submit"
-                className="pressable min-h-[46px] w-full rounded-[14px] text-[13px] font-bold"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                className="glass-cta pressable min-h-[46px] w-full rounded-[14px] text-xs font-bold"
               >
                 Save Paper / Test Schedule
               </button>
@@ -1501,25 +1486,26 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             onSubmit={handleSaveMarksSheet}
             className="glass-strong flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
           >
-            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
-              <div className="min-w-0">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3.5">
+              <div className="min-w-0 flex-1">
                 <h3 className="truncate text-[15px] font-bold text-[var(--text)]">
                   Enter Marks — {marksPaper.subjectName}
                 </h3>
-                <p className="truncate text-[11px] text-[var(--muted)]">
+                <p className="mt-0.5 truncate text-[11.5px] text-[var(--muted)]">
                   {marksPaper.title} · {marksPaper.classLevel} ({marksPaper.group}) · Max {marksPaper.totalMarks ?? 100}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setMarksPaper(null)}
-                className="glass-card grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-[var(--text)]"
+                aria-label="Close marks modal"
+                className="glass-card grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-[var(--text)]"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+            <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4">
               {(() => {
                 const enrolled = db.students.filter(
                   (s) =>
@@ -1531,7 +1517,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 const passM = marksPaper.passingMarks ?? Math.round(maxM * 0.4);
                 if (enrolled.length === 0) {
                   return (
-                    <div className="glass-card rounded-[16px] p-6 text-center text-[12px] text-[var(--muted)]">
+                    <div className="glass-card rounded-[18px] p-6 text-center text-xs text-[var(--muted)]">
                       No students enrolled in {marksPaper.classLevel} ({marksPaper.group}) yet.
                     </div>
                   );
@@ -1542,11 +1528,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   return (
                     <div
                       key={stu.id}
-                      className="glass-card flex items-center justify-between gap-3 rounded-[14px] px-3.5 py-2.5"
+                      className="glass-card flex items-center justify-between gap-3 rounded-[16px] px-3.5 py-2.5"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13px] font-bold text-[var(--text)]">{stu.name}</div>
-                        <div className="text-[11px] text-[var(--muted)]">
+                        <div className="mt-0.5 text-[11px] text-[var(--muted)]">
                           Roll #{stu.rollNo || 'N/A'} ·{' '}
                           <span style={{ color: passed ? 'var(--good)' : 'var(--bad)' }}>
                             {passed ? 'Pass' : 'Below Pass'}
@@ -1563,7 +1549,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                           const val = Math.min(maxM, Math.max(0, Number(e.target.value) || 0));
                           setMarksDraft((prev) => ({ ...prev, [stu.id]: val }));
                         }}
-                        className="glass-input !mb-0 !w-24 text-right font-mono-data"
+                        className="glass-input w-24 text-right font-mono-data"
                       />
                     </div>
                   );
@@ -1571,7 +1557,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               })()}
             </div>
 
-            <div className="border-t border-[var(--border)] p-4">
+            <div className="border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
               <button
                 type="submit"
                 disabled={
@@ -1582,8 +1568,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       s.group === marksPaper.group
                   ).length === 0
                 }
-                className="pressable min-h-[46px] w-full rounded-[14px] text-[13px] font-bold disabled:opacity-40"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                className="glass-cta pressable min-h-[46px] w-full rounded-[14px] text-xs font-bold disabled:opacity-40"
               >
                 Save Marks &amp; Export Result Sheet PDF
               </button>

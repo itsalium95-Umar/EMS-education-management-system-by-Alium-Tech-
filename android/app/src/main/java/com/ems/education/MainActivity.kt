@@ -1,6 +1,7 @@
 package com.ems.education
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,13 +37,14 @@ import com.ems.education.ui.screens.*
 import com.ems.education.ui.theme.EmsLiquidGlassTheme
 import com.ems.education.ui.theme.LocalGlassPalette
 import com.ems.education.ui.theme.crystalGlass
+import com.ems.education.ui.theme.toneGradientSurface
 import com.ems.education.viewmodel.EmsViewModel
 import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        runCatching { enableEdgeToEdge() }
         setContent {
             val vm: EmsViewModel = viewModel()
             val skin by vm.themeSkin.collectAsState()
@@ -62,7 +65,13 @@ class MainActivity : ComponentActivity() {
             val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
             LaunchedEffect(Unit) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    val granted = ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (!granted) {
+                        runCatching { permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                    }
                 }
             }
 
@@ -85,20 +94,27 @@ class MainActivity : ComponentActivity() {
             EmsLiquidGlassTheme(skin = skin) {
                 val p = LocalGlassPalette.current
                 Box(modifier = Modifier.fillMaxSize().background(p.bg)) {
-                    // Ambient radial glows matching CSS --bg-glow
+                    // 3-Tone Ambient radial glows matching CSS --bg-glow
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(p.bgGlowTopLeft, androidx.compose.ui.graphics.Color.Transparent),
-                                center = Offset(size.width * 0.2f, 0f),
+                                center = Offset(size.width * 0.18f, 0f),
                                 radius = size.width * 0.85f
                             )
                         )
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(p.bgGlowTopRight, androidx.compose.ui.graphics.Color.Transparent),
-                                center = Offset(size.width * 0.85f, size.height * 0.15f),
-                                radius = size.width * 0.7f
+                                center = Offset(size.width * 0.86f, size.height * 0.14f),
+                                radius = size.width * 0.72f
+                            )
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(p.bgGlowBottom, androidx.compose.ui.graphics.Color.Transparent),
+                                center = Offset(size.width * 0.5f, size.height * 0.96f),
+                                radius = size.width * 0.8f
                             )
                         )
                     }
@@ -109,11 +125,11 @@ class MainActivity : ComponentActivity() {
                             .statusBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        // Clean Top Header (No Skin Switcher Here)
+                        // Clean Top Header Capsule (No Skin Switcher Here)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .crystalGlass(p, 20.dp)
+                                .crystalGlass(p, 24.dp, strong = true)
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -132,7 +148,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 } else if (branding.name.isBlank() || branding.name.trim().equals("EMS", ignoreCase = true)) {
                                     Image(
-                                        painter = painterResource(id = R.mipmap.ic_launcher),
+                                        painter = painterResource(id = R.drawable.ems_brand_logo),
                                         contentDescription = "EMS Logo",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
@@ -141,8 +157,7 @@ class MainActivity : ComponentActivity() {
                                     Box(
                                         modifier = Modifier
                                             .size(44.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(p.accent),
+                                            .toneGradientSurface(p, 14.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -161,28 +176,38 @@ class MainActivity : ComponentActivity() {
 
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(44.dp)
                                     .crystalGlass(p, 14.dp)
                                     .clickable { showNotifications = true },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = p.text)
+                                if (alerts.isNotEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(4.dp)
+                                            .size(8.dp)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background(p.accent)
+                                    )
+                                }
                             }
                         }
 
                         statusBanner?.let { msg ->
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(10.dp))
                             Row(
-                                modifier = Modifier.fillMaxWidth().crystalGlass(p, 14.dp).padding(12.dp),
+                                modifier = Modifier.fillMaxWidth().crystalGlass(p, 16.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(msg, fontSize = 12.sp, color = p.accent, modifier = Modifier.weight(1f))
-                                TextButton(onClick = vm::clearBanner) { Text("OK") }
+                                Text(msg, fontSize = 12.sp, lineHeight = 16.sp, color = p.accent, modifier = Modifier.weight(1f))
+                                TextButton(onClick = vm::clearBanner) { Text("OK", fontWeight = FontWeight.Bold) }
                             }
                         }
 
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
 
                         Box(modifier = Modifier.weight(1f)) {
                             when (activeTab) {
@@ -277,16 +302,16 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // 5-Tab Floating Liquid Glass Bottom Dock
+                    // 5-Tab Floating Liquid Glass Capsule Bottom Dock
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
                             .fillMaxWidth()
-                            .crystalGlass(p, 24.dp, strong = true)
+                            .crystalGlass(p, 26.dp, strong = true)
                             .padding(6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         val tabs = listOf(
                             "Home" to Icons.Default.Home,
@@ -300,18 +325,31 @@ class MainActivity : ComponentActivity() {
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(if (selected) p.accent else androidx.compose.ui.graphics.Color.Transparent)
+                                    .defaultMinSize(minHeight = 54.dp)
+                                    .then(
+                                        if (selected) Modifier.toneGradientSurface(p, 20.dp)
+                                        else Modifier.clip(RoundedCornerShape(20.dp))
+                                    )
                                     .clickable {
                                         activeTab = idx
                                         if (idx == 1) studentsFeeMode = false
                                     }
-                                    .padding(vertical = 8.dp, horizontal = 2.dp),
+                                    .padding(vertical = 7.dp, horizontal = 1.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(icon, contentDescription = label, tint = if (selected) p.accentInk else p.muted, modifier = Modifier.size(18.dp))
-                                Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (selected) p.accentInk else p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Icon(icon, contentDescription = label, tint = if (selected) p.accentInk else p.muted, modifier = Modifier.size(19.dp))
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = label,
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 11.sp,
+                                    letterSpacing = (-0.2).sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) p.accentInk else p.muted,
+                                    softWrap = false,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }

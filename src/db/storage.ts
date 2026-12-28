@@ -58,15 +58,30 @@ function openDB(): Promise<IDBDatabase> {
   });
 }
 
+const VALID_THEMES: ReadonlySet<ThemeSkin> = new Set<ThemeSkin>([
+  'amoled',
+  'navy',
+  'daylight',
+  'emerald',
+  'twilight',
+  'amber',
+]);
+
+function normalizeTheme(candidate: unknown): ThemeSkin {
+  return typeof candidate === 'string' && VALID_THEMES.has(candidate as ThemeSkin)
+    ? (candidate as ThemeSkin)
+    : 'amoled';
+}
+
 function sanitizeDatabase(raw: Partial<EMSDatabase> | null | undefined): EMSDatabase {
-  const savedTheme = (localStorage.getItem(THEME_CACHE_KEY) as ThemeSkin) || 'amoled';
+  const savedTheme = normalizeTheme(localStorage.getItem(THEME_CACHE_KEY));
   const base = createEmptyDatabase(savedTheme);
   if (!raw || typeof raw !== 'object') return base;
 
   return {
     version: 1,
     settings: {
-      theme: raw.settings?.theme || base.settings.theme,
+      theme: raw.settings?.theme ? normalizeTheme(raw.settings.theme) : base.settings.theme,
       defaultSystem: raw.settings?.defaultSystem || base.settings.defaultSystem,
       branding: {
         name: raw.settings?.branding?.name ?? base.settings.branding.name,

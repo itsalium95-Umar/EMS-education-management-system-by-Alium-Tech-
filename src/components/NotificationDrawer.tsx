@@ -71,22 +71,21 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+        <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 pb-[max(18px,env(safe-area-inset-bottom))]">
           {permissionStatus !== 'granted' && (
-            <div className="glass-card flex items-center justify-between gap-3 rounded-[16px] p-3">
+            <div className="glass-card flex items-center justify-between gap-3 rounded-[20px] p-3.5">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[var(--text)]">
                   Device Notification Permission
                 </p>
-                <p className="text-[11px] text-[var(--muted)]">
+                <p className="mt-0.5 text-[11px] leading-snug text-[var(--muted)]">
                   Allow offline browser alerts for fees, attendance & tests.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onEnableDeviceAlerts}
-                className="pressable min-h-[38px] shrink-0 rounded-[12px] px-3 text-xs font-bold whitespace-nowrap"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                className="glass-cta pressable min-h-[40px] shrink-0 rounded-[12px] px-3.5 text-xs font-bold whitespace-nowrap"
               >
                 Enable
               </button>
@@ -94,7 +93,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           )}
 
           {alerts.length === 0 ? (
-            <div className="glass-card rounded-[18px] px-4 py-8 text-center">
+            <div className="glass-card rounded-[22px] px-4 py-8 text-center">
               <p className="text-sm font-semibold text-[var(--text)]">All Caught Up</p>
               <p className="mt-1 text-xs text-[var(--muted)]">
                 No pending fee, attendance, exam, or payroll alerts right now.
@@ -109,14 +108,14 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                   onNavigate(alert.targetTab, alert.targetSubTab);
                   onClose();
                 }}
-                className="glass-card pressable flex w-full items-start gap-3 rounded-[16px] p-3.5 text-left"
+                className="glass-card pressable flex w-full items-start gap-3 rounded-[20px] p-4 text-left"
               >
-                <div className="glass-strong grid h-9 w-9 shrink-0 place-items-center rounded-[12px]">
+                <div className="glass-strong grid h-10 w-10 shrink-0 place-items-center rounded-[12px]">
                   {iconFor(alert.category)}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-[var(--text)]">{alert.title}</p>
-                  <p className="mt-0.5 text-xs text-[var(--muted)]">{alert.detail}</p>
+                  <p className="mt-0.5 text-xs leading-snug text-[var(--muted)]">{alert.detail}</p>
                 </div>
               </button>
             ))

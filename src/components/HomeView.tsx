@@ -87,16 +87,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Live KPI Grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <button
           type="button"
           onClick={() => onNavigate('students')}
-          className="glass-card pressable rounded-[20px] p-4 text-left"
+          className="glass-card pressable flex min-h-[90px] flex-col justify-between gap-2 rounded-[22px] p-4 text-left"
         >
-          <div className="text-xs font-medium text-[var(--muted)]">Students</div>
-          <div className="tabular-nums mt-1 text-xl font-extrabold text-[var(--text)] sm:text-2xl">
+          <div className="text-[12px] font-medium leading-snug text-[var(--muted)]">Students</div>
+          <div className="tabular-nums text-[20px] font-extrabold leading-tight text-[var(--tone-1)] sm:text-2xl">
             {totalStudents}
           </div>
         </button>
@@ -104,10 +104,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('academics', 'attendance')}
-          className="glass-card pressable rounded-[20px] p-4 text-left"
+          className="glass-card pressable flex min-h-[90px] flex-col justify-between gap-2 rounded-[22px] p-4 text-left"
         >
-          <div className="text-xs font-medium text-[var(--muted)]">Attendance Today</div>
-          <div className="tabular-nums mt-1 text-xl font-extrabold text-[var(--text)] sm:text-2xl">
+          <div className="text-[12px] font-medium leading-snug text-[var(--muted)]">Attendance Today</div>
+          <div className="tabular-nums text-[20px] font-extrabold leading-tight text-[var(--tone-2)] sm:text-2xl">
             {attendancePct}%
           </div>
         </button>
@@ -115,10 +115,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <button
           type="button"
           onClick={onQuickCollectFee}
-          className="glass-card pressable rounded-[20px] p-4 text-left"
+          className="glass-card pressable flex min-h-[90px] flex-col justify-between gap-2 rounded-[22px] p-4 text-left"
         >
-          <div className="text-xs font-medium text-[var(--muted)]">Fees Collected</div>
-          <div className="tabular-nums mt-1 truncate text-xl font-extrabold text-[var(--text)] sm:text-2xl">
+          <div className="text-[12px] font-medium leading-snug text-[var(--muted)]">Fees Collected</div>
+          <div className="tabular-nums break-words text-[18px] font-extrabold leading-tight text-[var(--tone-3)] sm:text-2xl">
             Rs {monthlyCollected.toLocaleString()}
           </div>
         </button>
@@ -126,84 +126,87 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('staff')}
-          className="glass-card pressable rounded-[20px] p-4 text-left"
+          className="glass-card pressable flex min-h-[90px] flex-col justify-between gap-2 rounded-[22px] p-4 text-left"
         >
-          <div className="text-xs font-medium text-[var(--muted)]">Staff</div>
-          <div className="tabular-nums mt-1 text-xl font-extrabold text-[var(--text)] sm:text-2xl">
+          <div className="text-[12px] font-medium leading-snug text-[var(--muted)]">Staff</div>
+          <div className="tabular-nums text-[20px] font-extrabold leading-tight text-[var(--text)] sm:text-2xl">
             {totalStaff}
           </div>
         </button>
       </div>
 
-      {/* Spacious 2-Column Quick Actions */}
+      {/* Spacious Quick Actions */}
       <section>
-        <h2 className="mb-3 text-[15px] font-bold text-[var(--text)]">Quick Actions</h2>
+        <h2 className="mb-3 px-0.5 text-[15px] font-bold leading-snug text-[var(--text)]">
+          Quick Actions
+        </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {quickActions.map(({ label, Icon, onClick }) => (
-            <button
-              key={label}
-              type="button"
-              onClick={onClick}
-              className="glass-card pressable flex min-h-[96px] flex-col items-start justify-center gap-2.5 rounded-[20px] p-4 text-left"
-            >
-              <span
-                className="grid h-10 w-10 place-items-center rounded-[12px]"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+          {quickActions.map(({ label, Icon, onClick }, idx) => {
+            const toneClass = idx % 3 === 0 ? 'tone-well-1' : idx % 3 === 1 ? 'tone-well-2' : 'tone-well-3';
+            return (
+              <button
+                key={label}
+                type="button"
+                onClick={onClick}
+                className="glass-card pressable flex min-h-[102px] flex-col items-start justify-between gap-3 rounded-[22px] p-4 text-left"
               >
-                <Icon className="h-5 w-5" />
-              </span>
-              <span className="text-sm font-semibold leading-tight text-[var(--text)]">
-                {label}
-              </span>
-            </button>
-          ))}
+                <span className={`${toneClass} grid h-10 w-10 shrink-0 place-items-center rounded-[13px]`}>
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="text-[13.5px] font-semibold leading-snug text-[var(--text)] sm:text-sm">
+                  {label}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
-      {/* Live Monthly Fee Summary (Only shown when students exist) */}
+      {/* Live Monthly Fee Summary */}
       {totalStudents > 0 ? (
-        <section className="glass-card rounded-[20px] p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15px] font-bold text-[var(--text)]">Monthly Fee Overview</h2>
+        <section className="glass-card rounded-[22px] p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[15px] font-bold leading-snug text-[var(--text)]">
+              Monthly Fee Overview
+            </h2>
             <button
               type="button"
               onClick={onQuickCollectFee}
-              className="text-xs font-semibold text-[var(--accent)]"
+              className="min-h-[36px] shrink-0 rounded-[10px] px-2 text-xs font-bold text-[var(--tone-1)] whitespace-nowrap"
             >
               Open Ledger
             </button>
           </div>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-            <div>
-              <span className="text-[var(--muted)]">Expected</span>
-              <div className="tabular-nums mt-0.5 font-bold text-[var(--text)]">
+          <div className="mt-3 grid grid-cols-3 gap-3 border-t border-[var(--border)] pt-3.5 text-xs">
+            <div className="min-w-0">
+              <span className="block text-[11px] font-medium text-[var(--muted)]">Expected</span>
+              <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold leading-snug text-[var(--text)] sm:text-sm">
                 Rs {monthlyExpected.toLocaleString()}
               </div>
             </div>
-            <div>
-              <span className="text-[var(--muted)]">Collected</span>
-              <div className="tabular-nums mt-0.5 font-bold text-[var(--good)]">
+            <div className="min-w-0">
+              <span className="block text-[11px] font-medium text-[var(--muted)]">Collected</span>
+              <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold leading-snug text-[var(--good)] sm:text-sm">
                 Rs {monthlyCollected.toLocaleString()}
               </div>
             </div>
-            <div>
-              <span className="text-[var(--muted)]">Pending</span>
-              <div className="tabular-nums mt-0.5 font-bold text-[var(--warn)]">
+            <div className="min-w-0">
+              <span className="block text-[11px] font-medium text-[var(--muted)]">Pending</span>
+              <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold leading-snug text-[var(--warn)] sm:text-sm">
                 {defaultersCount} {defaultersCount === 1 ? 'Student' : 'Students'}
               </div>
             </div>
           </div>
         </section>
       ) : (
-        <section className="glass-card rounded-[20px] p-5 text-center">
-          <div
-            className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-[14px]"
-            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-          >
+        <section className="glass-card rounded-[22px] p-5 text-center sm:p-6">
+          <div className="tone-well-1 mx-auto mb-3 grid h-11 w-11 place-items-center rounded-[14px]">
             <GraduationCap className="h-5 w-5" />
           </div>
-          <h2 className="text-[15px] font-bold text-[var(--text)]">Ready for Your Institute</h2>
-          <p className="mt-1 text-xs text-[var(--muted)]">
+          <h2 className="text-[15px] font-bold leading-snug text-[var(--text)]">
+            Ready for Your Institute
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-md text-[12.5px] leading-relaxed text-[var(--muted)]">
             100% offline workspace with zero sample data. Start by adding your first student or customizing your institute branding in Settings.
           </p>
         </section>
@@ -211,29 +214,31 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Upcoming Papers / Tests */}
       {upcomingPapers.length > 0 && (
-        <section className="glass-card rounded-[20px] p-4">
-          <div className="mb-2.5 flex items-center justify-between">
-            <h2 className="text-[15px] font-bold text-[var(--text)]">Upcoming Papers</h2>
+        <section className="glass-card rounded-[22px] p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-[15px] font-bold leading-snug text-[var(--text)]">Upcoming Papers</h2>
             <button
               type="button"
               onClick={() => onNavigate('academics', 'schedule')}
-              className="text-xs font-semibold text-[var(--accent)]"
+              className="min-h-[36px] shrink-0 rounded-[10px] px-2 text-xs font-bold text-[var(--accent)] whitespace-nowrap"
             >
               View Schedule
             </button>
           </div>
           <div className="divide-y divide-[var(--border)]">
             {upcomingPapers.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-[var(--text)]">{item.subjectName}</p>
-                  <p className="truncate text-[var(--muted)]">
+              <div key={item.id} className="flex items-center justify-between gap-3 py-3 text-xs first:pt-1 last:pb-1">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-bold leading-snug text-[var(--text)]">
+                    {item.subjectName}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11.5px] leading-snug text-[var(--muted)]">
                     {item.classLevel} · {item.group} · {item.title}
                   </p>
                 </div>
-                <div className="shrink-0 text-right font-mono-data text-[var(--accent)]">
-                  <div>{item.date}</div>
-                  <div className="text-[11px] text-[var(--muted)]">{item.time}</div>
+                <div className="shrink-0 text-right font-mono-data text-[12px] text-[var(--accent)]">
+                  <div className="font-semibold">{item.date}</div>
+                  <div className="mt-0.5 text-[11px] text-[var(--muted)]">{item.time}</div>
                 </div>
               </div>
             ))}

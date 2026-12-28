@@ -179,16 +179,16 @@ export const StaffView: React.FC<StaffViewProps> = ({
   };
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       {/* Payroll Overview Card */}
-      <div className="glass-card space-y-3 rounded-[20px] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="glass-card space-y-3.5 rounded-[22px] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h2 className="text-[15px] font-bold text-[var(--text)]">
-              Staff & Payroll ({formatMonthLabel(payrollMonth)})
+            <h2 className="text-[15px] font-bold leading-snug text-[var(--text)]">
+              Staff &amp; Payroll ({formatMonthLabel(payrollMonth)})
             </h2>
-            <p className="text-xs text-[var(--muted)]">
-              Manage teachers, salaries & monthly disbursement
+            <p className="mt-0.5 text-xs text-[var(--muted)]">
+              Manage teachers, salaries &amp; monthly disbursement
             </p>
           </div>
           <input
@@ -196,26 +196,26 @@ export const StaffView: React.FC<StaffViewProps> = ({
             aria-label="Payroll Month"
             value={payrollMonth}
             onChange={(e) => setPayrollMonth(e.target.value)}
-            className="glass-input !mb-0 !w-auto font-mono-data text-xs"
+            className="glass-input w-auto font-mono-data text-xs"
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          <div className="glass-strong rounded-[14px] p-3">
-            <div className="text-[11px] text-[var(--muted)]">Total Payroll</div>
-            <div className="tabular-nums mt-0.5 text-sm font-extrabold text-[var(--text)]">
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="glass-strong rounded-[16px] p-3.5">
+            <div className="text-[11px] font-medium text-[var(--muted)]">Total Payroll</div>
+            <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--text)] sm:text-sm">
               Rs {totals.totalSalary.toLocaleString()}
             </div>
           </div>
-          <div className="glass-strong rounded-[14px] p-3">
-            <div className="text-[11px] text-[var(--muted)]">Paid ({totals.paidCount})</div>
-            <div className="tabular-nums mt-0.5 text-sm font-extrabold text-[var(--good)]">
+          <div className="glass-strong rounded-[16px] p-3.5">
+            <div className="text-[11px] font-medium text-[var(--muted)]">Paid ({totals.paidCount})</div>
+            <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--good)] sm:text-sm">
               Rs {totals.paid.toLocaleString()}
             </div>
           </div>
-          <div className="glass-strong rounded-[14px] p-3">
-            <div className="text-[11px] text-[var(--muted)]">Pending ({totals.pendingCount})</div>
-            <div className="tabular-nums mt-0.5 text-sm font-extrabold text-[var(--warn)]">
+          <div className="glass-strong rounded-[16px] p-3.5">
+            <div className="text-[11px] font-medium text-[var(--muted)]">Pending ({totals.pendingCount})</div>
+            <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--warn)] sm:text-sm">
               Rs {totals.pending.toLocaleString()}
             </div>
           </div>
@@ -232,18 +232,17 @@ export const StaffView: React.FC<StaffViewProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-3 gap-2">
           {(['all', 'Paid', 'Pending'] as const).map((st) => (
             <button
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className="pressable min-h-[38px] rounded-[12px] border border-[var(--border)] text-xs font-semibold capitalize"
-              style={
+              className={`pressable min-h-[42px] rounded-[12px] text-xs font-bold capitalize whitespace-nowrap ${
                 statusFilter === st
-                  ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
-                  : { background: 'var(--glass-strong)', color: 'var(--text)' }
-              }
+                  ? 'glass-cta'
+                  : 'glass-strong border border-[var(--border)] text-[var(--text)]'
+              }`}
             >
               {st}
             </button>
@@ -253,11 +252,11 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
       {/* Staff List */}
       {filteredStaff.length === 0 ? (
-        <div className="glass-card rounded-[20px] px-4 py-10 text-center">
+        <div className="glass-card rounded-[22px] px-4 py-10 text-center">
           <p className="text-sm font-semibold text-[var(--text)]">
             {db.staff.length === 0 ? 'No Staff Members Added Yet' : 'No Matching Staff Records'}
           </p>
-          <p className="mt-1 text-xs text-[var(--muted)]">
+          <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
             {db.staff.length === 0
               ? 'Tap the + button below to add teachers or administrative staff.'
               : 'Adjust your search query or payroll filter.'}
@@ -269,15 +268,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
             const pay = payrollMap.get(st.id);
             const isPaid = pay?.status === 'Paid';
             return (
-              <div key={st.id} className="glass-card rounded-[20px] p-4">
+              <div key={st.id} className="glass-card rounded-[22px] p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-[15px] font-bold text-[var(--text)]">{st.name}</h3>
-                    <p className="truncate text-xs text-[var(--muted)]">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-[15px] font-bold leading-snug text-[var(--text)]">{st.name}</h3>
+                    <p className="mt-0.5 truncate text-xs leading-snug text-[var(--muted)]">
                       {st.designation}
                       {st.subject ? ` · ${st.subject}` : ''}
                     </p>
-                    <p className="tabular-nums mt-1 text-xs text-[var(--muted)]">
+                    <p className="tabular-nums mt-1.5 text-xs text-[var(--muted)]">
                       Salary: <strong className="text-[var(--text)]">Rs {st.monthlySalary.toLocaleString()}</strong>
                       {st.joiningDate ? ` · Joined ${st.joiningDate}` : ''}
                     </p>
@@ -286,7 +285,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   <button
                     type="button"
                     onClick={() => togglePayrollStatus(st)}
-                    className="pressable flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-[12px] border px-3 text-xs font-bold whitespace-nowrap"
+                    className="pressable flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-[12px] border px-3.5 text-xs font-bold whitespace-nowrap"
                     style={
                       isPaid
                         ? {
@@ -315,13 +314,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   </button>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2.5">
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
                   {st.phone && (
                     <>
                       <button
                         type="button"
                         onClick={() => dialPhone(st.phone)}
-                        className="glass-strong pressable flex min-h-[36px] items-center gap-1.5 rounded-[10px] px-2.5 text-xs font-semibold text-[var(--text)]"
+                        className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)] whitespace-nowrap"
                       >
                         <Phone className="h-3.5 w-3.5 text-[var(--accent)]" />
                         <span>Call</span>
@@ -334,7 +333,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                             `Assalam-o-Alaikum ${st.name}, message from ${db.settings.branding.name || 'EMS'}.`
                           )
                         }
-                        className="glass-strong pressable flex min-h-[36px] items-center gap-1.5 rounded-[10px] px-2.5 text-xs font-semibold text-[var(--text)]"
+                        className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)] whitespace-nowrap"
                       >
                         <MessageCircle className="h-3.5 w-3.5 text-[var(--good)]" />
                         <span>WhatsApp</span>
@@ -346,7 +345,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       type="button"
                       onClick={() => openEditForm(st)}
                       aria-label={`Edit ${st.name}`}
-                      className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--text)]"
+                      className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
                     >
                       <Edit3 className="h-4 w-4" />
                     </button>
@@ -354,7 +353,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       type="button"
                       onClick={() => onDeleteStaff(st.id)}
                       aria-label={`Delete ${st.name}`}
-                      className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--bad)]"
+                      className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--bad)]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -371,12 +370,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
         type="button"
         onClick={openCreateForm}
         aria-label="Add Staff Member"
-        className="pressable fixed bottom-[96px] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-[18px] shadow-xl sm:right-[max(20px,calc(50%-340px))]"
-        style={{
-          background: 'var(--accent)',
-          color: 'var(--accent-ink)',
-          boxShadow: '0 10px 26px rgba(0,0,0,0.4)',
-        }}
+        className="glass-cta pressable fixed bottom-[102px] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-[18px] shadow-xl sm:right-[max(24px,calc(50%-424px))]"
       >
         <Plus className="h-6 w-6" />
       </button>
@@ -391,25 +385,26 @@ export const StaffView: React.FC<StaffViewProps> = ({
         >
           <form
             onSubmit={handleSaveStaff}
-            className="glass-strong flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
+            className="glass-strong flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
           >
             <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
-              <h2 className="text-sm font-bold text-[var(--text)]">
+              <h2 className="text-[15px] font-bold text-[var(--text)]">
                 {editingId ? 'Edit Staff Member' : 'Add Staff Member'}
               </h2>
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
+                aria-label="Close staff dialog"
                 className="glass-card grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Full Name *</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Full Name *</label>
                   <input
                     type="text"
                     value={name}
@@ -420,7 +415,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Designation *</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Designation *</label>
                   <input
                     type="text"
                     value={designation}
@@ -432,9 +427,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Subject / Dept</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Subject / Dept</label>
                   <input
                     type="text"
                     value={subject}
@@ -444,7 +439,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Phone Number</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Phone Number</label>
                   <input
                     type="tel"
                     value={phone}
@@ -455,9 +450,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Monthly Salary (Rs)</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Monthly Salary (Rs)</label>
                   <input
                     type="number"
                     min="0"
@@ -468,7 +463,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Joining Date</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Joining Date</label>
                   <input
                     type="date"
                     value={joiningDate}
@@ -479,7 +474,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Address</label>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Address</label>
                 <input
                   type="text"
                   value={address}
@@ -492,18 +487,17 @@ export const StaffView: React.FC<StaffViewProps> = ({
               {formError && <p className="text-xs font-semibold text-[var(--bad)]">{formError}</p>}
             </div>
 
-            <div className="flex gap-2 border-t border-[var(--border)] p-4">
+            <div className="flex gap-3 border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="glass-card pressable min-h-[44px] flex-1 rounded-[14px] text-xs font-bold text-[var(--text)]"
+                className="glass-card pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold text-[var(--text)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="pressable min-h-[44px] flex-1 rounded-[14px] text-xs font-bold"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                className="glass-cta pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold"
               >
                 {editingId ? 'Save Changes' : 'Save Staff'}
               </button>

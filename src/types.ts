@@ -1,4 +1,4 @@
-export type ThemeSkin = 'amoled' | 'navy' | 'daylight' | 'emerald';
+export type ThemeSkin = 'amoled' | 'navy' | 'daylight' | 'emerald' | 'twilight' | 'amber';
 
 export type EducationSystem = 'PACTA' | 'CAMBRIDGE';
 

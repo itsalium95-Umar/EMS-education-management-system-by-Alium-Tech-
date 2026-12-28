@@ -36,9 +36,11 @@ import { GeneratedPdf } from './utils/pdfGenerator';
 
 const THEME_BAR_COLORS: Record<ThemeSkin, string> = {
   amoled: '#000000',
-  navy: '#071226',
-  daylight: '#eef4fb',
-  emerald: '#041714',
+  navy: '#061024',
+  daylight: '#edf4fc',
+  emerald: '#031411',
+  twilight: '#0b0718',
+  amber: '#120d08',
 };
 
 export default function App() {
@@ -197,7 +199,7 @@ export default function App() {
   };
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-28 pt-3">
+    <div className="mx-auto min-h-screen w-full max-w-4xl px-4 pb-32 pt-3.5 sm:px-6 sm:pt-4">
       <TopHeader
         branding={db.settings.branding}
         alertCount={alerts.length}
@@ -205,7 +207,7 @@ export default function App() {
       />
 
       {!isOnline && (
-        <div className="glass-card mb-3 rounded-[14px] px-3.5 py-2 text-center text-xs font-semibold text-[var(--accent)]">
+        <div className="glass-card mb-3.5 rounded-[16px] px-4 py-2.5 text-center text-xs font-semibold leading-snug text-[var(--accent)]">
           Offline Mode Active — All records saved locally on this device.
         </div>
       )}

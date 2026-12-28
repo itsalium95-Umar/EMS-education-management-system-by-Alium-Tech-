@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.ems.education.model.*
 import com.ems.education.ui.theme.LocalGlassPalette
 import com.ems.education.ui.theme.crystalGlass
+import com.ems.education.ui.theme.toneGradientSurface
 
 @Composable
 fun HomeScreen(
@@ -46,18 +48,18 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 116.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    KpiCard("Students", students.size.toString(), Modifier.weight(1f)) { onNavigateTab(1) }
-                    KpiCard("Attendance Today", "$attPct%", Modifier.weight(1f)) { onOpenAcademicsSubTab(1) }
+                    KpiCard("Students", students.size.toString(), p.accent, Modifier.weight(1f)) { onNavigateTab(1) }
+                    KpiCard("Attendance Today", "$attPct%", p.tone2, Modifier.weight(1f)) { onOpenAcademicsSubTab(1) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    KpiCard("Fees Collected", "Rs $monthlyCollected", Modifier.weight(1f)) { onQuickCollectFee() }
-                    KpiCard("Staff", staff.size.toString(), Modifier.weight(1f)) { onNavigateTab(2) }
+                    KpiCard("Fees Collected", "Rs $monthlyCollected", p.tone3, Modifier.weight(1f)) { onQuickCollectFee() }
+                    KpiCard("Staff", staff.size.toString(), p.text, Modifier.weight(1f)) { onNavigateTab(2) }
                 }
             }
         }
@@ -68,23 +70,23 @@ fun HomeScreen(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.text,
-                modifier = Modifier.padding(top = 4.dp)
+                modifier = Modifier.padding(top = 2.dp)
             )
         }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    QuickActionTile("Add Student", Icons.Default.Add, Modifier.weight(1f), onQuickAddStudent)
-                    QuickActionTile("Attendance", Icons.Default.Check, Modifier.weight(1f)) { onOpenAcademicsSubTab(1) }
+                    QuickActionTile("Add Student", Icons.Default.Add, 0, Modifier.weight(1f), onQuickAddStudent)
+                    QuickActionTile("Attendance", Icons.Default.Check, 1, Modifier.weight(1f)) { onOpenAcademicsSubTab(1) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    QuickActionTile("Collect Fee", Icons.Default.AccountBalanceWallet, Modifier.weight(1f), onQuickCollectFee)
-                    QuickActionTile("Report Card", Icons.Default.Description, Modifier.weight(1f)) { onOpenAcademicsSubTab(2) }
+                    QuickActionTile("Collect Fee", Icons.Default.AccountBalanceWallet, 2, Modifier.weight(1f), onQuickCollectFee)
+                    QuickActionTile("Report Card", Icons.Default.Description, 0, Modifier.weight(1f)) { onOpenAcademicsSubTab(2) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    QuickActionTile("Add Staff", Icons.Default.PersonAdd, Modifier.weight(1f), onQuickAddStaff)
-                    QuickActionTile("Date Sheet", Icons.Default.DateRange, Modifier.weight(1f)) { onOpenAcademicsSubTab(0) }
+                    QuickActionTile("Add Staff", Icons.Default.PersonAdd, 1, Modifier.weight(1f), onQuickAddStaff)
+                    QuickActionTile("Date Sheet", Icons.Default.DateRange, 2, Modifier.weight(1f)) { onOpenAcademicsSubTab(0) }
                 }
             }
         }
@@ -94,7 +96,7 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .crystalGlass(p, 20.dp)
+                        .crystalGlass(p, 22.dp)
                         .padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -104,10 +106,11 @@ fun HomeScreen(
                         fontWeight = FontWeight.Bold,
                         color = p.text
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = "100% offline workspace with zero demo data. Add your first student or customize Institute Branding in Settings.",
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp,
                         color = p.muted,
                         textAlign = TextAlign.Center
                     )
@@ -118,42 +121,43 @@ fun HomeScreen(
 }
 
 @Composable
-private fun KpiCard(label: String, value: String, modifier: Modifier, onClick: () -> Unit) {
+private fun KpiCard(label: String, value: String, valueColor: Color, modifier: Modifier, onClick: () -> Unit) {
     val p = LocalGlassPalette.current
     Column(
         modifier = modifier
-            .crystalGlass(p, 20.dp)
+            .defaultMinSize(minHeight = 92.dp)
+            .crystalGlass(p, 22.dp)
             .clickable(onClick = onClick)
-            .padding(16.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, fontSize = 12.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(4.dp))
-        Text(value, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 12.sp, lineHeight = 15.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(6.dp))
+        Text(value, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.ExtraBold, color = valueColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun QuickActionTile(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+private fun QuickActionTile(label: String, icon: ImageVector, toneOffset: Int, modifier: Modifier, onClick: () -> Unit) {
     val p = LocalGlassPalette.current
     Column(
         modifier = modifier
-            .defaultMinSize(minHeight = 96.dp)
-            .crystalGlass(p, 20.dp)
+            .defaultMinSize(minHeight = 100.dp)
+            .crystalGlass(p, 22.dp)
             .clickable(onClick = onClick)
             .padding(16.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.Start
     ) {
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(p.accent),
+                .toneGradientSurface(p, 13.dp, toneOffset),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, contentDescription = label, tint = p.accentInk, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.height(10.dp))
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

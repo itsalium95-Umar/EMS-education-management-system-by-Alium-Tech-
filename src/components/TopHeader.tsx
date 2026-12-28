@@ -16,8 +16,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const initial = (branding.name || 'E').trim().charAt(0).toUpperCase() || 'E';
 
   return (
-    <header className="glass-card mb-4 flex items-center justify-between gap-3 rounded-[20px] px-3.5 py-3">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="glass-dock mb-4 flex items-center justify-between gap-3 rounded-[24px] px-4 py-3">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         {branding.logoDataUrl ? (
           <img
             src={branding.logoDataUrl}
@@ -32,18 +32,15 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             className="h-11 w-11 shrink-0 rounded-[14px] border border-[var(--border)] object-cover"
           />
         ) : (
-          <div
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-base font-extrabold"
-            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-          >
+          <div className="tone-well-1 grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-base font-extrabold">
             {initial}
           </div>
         )}
-        <div className="min-w-0">
-          <h1 className="truncate text-[16px] font-bold leading-tight text-[var(--text)]">
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[16px] font-bold leading-snug text-[var(--text)]">
             {branding.name || 'EMS'}
           </h1>
-          <p className="mt-0.5 truncate text-[12px] leading-tight text-[var(--muted)]">
+          <p className="mt-0.5 truncate text-[12px] leading-snug text-[var(--muted)]">
             {branding.tagline || 'Education Management System'}
           </p>
         </div>
@@ -53,14 +50,11 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         type="button"
         onClick={onOpenNotifications}
         aria-label="Open Notification Center"
-        className="glass-card pressable relative grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-[var(--text)]"
+        className="glass-strong pressable relative grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-[var(--text)]"
       >
         <Bell className="h-5 w-5" />
         {alertCount > 0 && (
-          <span
-            className="tabular-nums absolute -right-1 -top-1 grid min-h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-bold"
-            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-          >
+          <span className="glass-cta tabular-nums absolute -right-1 -top-1 grid min-h-[19px] min-w-[19px] place-items-center rounded-full px-1 text-[10px] font-bold leading-none">
             {alertCount > 99 ? '99+' : alertCount}
           </span>
         )}

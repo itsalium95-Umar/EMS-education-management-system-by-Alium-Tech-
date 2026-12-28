@@ -171,12 +171,12 @@ object EmsPdfGenerator {
         canvas.drawText("Class: ${student.classLevel} (${student.groupName}) — ${student.system}", 40f, y + 32f, textPaint(10f, false, Color.rgb(51, 65, 85)))
         y += 52f
 
-        val scores = JSONArray(reportCard.scoresJson)
+        val scores = runCatching { JSONArray(reportCard.scoresJson) }.getOrElse { JSONArray() }
         for (i in 0 until scores.length()) {
-            val obj = scores.getJSONObject(i)
-            val sName = obj.getString("subjectName")
-            val maxM = obj.getInt("maxMarks")
-            val obtM = obj.getInt("obtainedMarks")
+            val obj = scores.optJSONObject(i) ?: continue
+            val sName = obj.optString("subjectName", "Subject")
+            val maxM = obj.optInt("maxMarks", 100)
+            val obtM = obj.optInt("obtainedMarks", 0)
             canvas.drawText(sName, 44f, y + 14f, textPaint(10.5f, false, Color.rgb(15, 23, 42)))
             canvas.drawText("$obtM / $maxM", A4_WIDTH - 44f, y + 14f, textPaint(10.5f, true, Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT })
             y += 22f
@@ -294,26 +294,32 @@ object EmsPdfGenerator {
     }
 
     fun sharePdf(context: Context, file: File, summaryText: String) {
-        val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, summaryText)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, summaryText)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, "Share PDF via WhatsApp or App"))
+        } catch (_: Exception) {
         }
-        context.startActivity(Intent.createChooser(intent, "Share PDF via WhatsApp or App"))
     }
 
     fun openPdfPreview(context: Context, file: File) {
-        val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/pdf")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
         try {
-            context.startActivity(intent)
+            val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/pdf")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            try {
+                context.startActivity(intent)
+            } catch (_: Exception) {
+                sharePdf(context, file, file.name)
+            }
         } catch (_: Exception) {
-            sharePdf(context, file, file.name)
         }
     }
 
@@ -357,13 +363,24 @@ object EmsPdfGenerator {
     }
 
     private fun drawImageFile(canvas: Canvas, path: String, x: Float, y: Float, w: Float, h: Float): Boolean {
-        if (path.isBlank()) return false
-        val file = File(path)
-        if (!file.exists()) return false
-        val bmp = BitmapFactory.decodeFile(path) ?: return false
-        canvas.drawBitmap(bmp, null, RectF(x, y, x + w, y + h), null)
-        bmp.recycle()
-        return true
+        return try {
+            if (path.isBlank()) return false
+            val file = File(path)
+            if (!file.exists()) return false
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp = BitmapFactory.decodeFile(path, opts) ?: return false
+            canvas.drawBitmap(bmp, null, RectF(x, y, x + w, y + h), null)
+            bmp.recycle()
+            true
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     private fun textPaint(size: Float, bold: Boolean, color: Int): Paint = Paint().apply {

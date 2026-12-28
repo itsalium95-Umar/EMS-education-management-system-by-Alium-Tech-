@@ -23,19 +23,19 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = EmsDatabase.getInstance(application).emsDao()
     private val settings = SettingsDataStore(application)
 
-    val themeSkin = settings.themeFlow.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeSkin.AMOLED)
-    val defaultSystem = settings.defaultSystemFlow.stateIn(viewModelScope, SharingStarted.Eagerly, EducationSystem.PACTA)
-    val branding = settings.brandingFlow.stateIn(viewModelScope, SharingStarted.Eagerly, InstituteBranding())
-    val notifPrefs = settings.notificationPrefsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, NotificationPreferences())
+    val themeSkin = settings.themeFlow.catch { emit(ThemeSkin.AMOLED) }.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeSkin.AMOLED)
+    val defaultSystem = settings.defaultSystemFlow.catch { emit(EducationSystem.PACTA) }.stateIn(viewModelScope, SharingStarted.Eagerly, EducationSystem.PACTA)
+    val branding = settings.brandingFlow.catch { emit(InstituteBranding()) }.stateIn(viewModelScope, SharingStarted.Eagerly, InstituteBranding())
+    val notifPrefs = settings.notificationPrefsFlow.catch { emit(NotificationPreferences()) }.stateIn(viewModelScope, SharingStarted.Eagerly, NotificationPreferences())
 
-    val students = dao.observeStudents().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val fees = dao.observeFees().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val staff = dao.observeStaff().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val payroll = dao.observePayroll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val subjects = dao.observeSubjects().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val schedule = dao.observeSchedule().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val attendance = dao.observeAttendance().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val reportCards = dao.observeReportCards().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val students = dao.observeStudents().catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val fees = dao.observeFees().catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val staff = dao.observeStaff().catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val payroll = dao.observePayroll().catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val subjects = dao.observeSubjects().catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val schedule = dao.observeSchedule().catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val attendance = dao.observeAttendance().catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val reportCards = dao.observeReportCards().catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
@@ -55,85 +55,117 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
         payroll,
         notifPrefs
     ) { snap, staffList, payList, prefs ->
-        val stList = snap.students
-        val feeList = snap.fees
-        val schList = snap.schedule
-        val attList = snap.attendance
+        runCatching {
+            val stList = snap.students
+            val feeList = snap.fees
+            val schList = snap.schedule
+            val attList = snap.attendance
 
-        val today = AcademicLevels.todayIso()
-        val month = AcademicLevels.currentMonthIso()
-        val out = mutableListOf<OfflineAlert>()
+            val today = AcademicLevels.todayIso()
+            val month = AcademicLevels.currentMonthIso()
+            val out = mutableListOf<OfflineAlert>()
 
-        if (prefs.feeDueEnabled && stList.isNotEmpty()) {
-            val paid = feeList.filter { it.month == month }.map { it.studentId }.toSet()
-            val due = stList.count { it.monthlyFee > 0 && it.id !in paid }
-            if (due > 0) out += OfflineAlert("fee", "$due Monthly Fee(s) Pending", "Tap to view Fee Ledger for $month", 1)
-        }
-        if (prefs.paperAlertEnabled) {
-            val papers = schList.filter { it.date >= today }.take(3)
-            papers.forEach {
-                out += OfflineAlert("sch_${it.id}", "Upcoming: ${it.subjectName}", "${it.date} ${it.time} · ${it.classLevel}", 3)
+            if (prefs.feeDueEnabled && stList.isNotEmpty()) {
+                val paid = feeList.filter { it.month == month }.map { it.studentId }.toSet()
+                val due = stList.count { it.monthlyFee > 0 && it.id !in paid }
+                if (due > 0) out += OfflineAlert("fee", "$due Monthly Fee(s) Pending", "Tap to view Fee Ledger for $month", 1)
             }
-        }
-        if (prefs.dailyAttendanceEnabled && stList.isNotEmpty()) {
-            val marked = attList.filter { it.date == today }.map { it.studentId }.toSet()
-            val unmarked = stList.count { it.id !in marked }
-            if (unmarked > 0) out += OfflineAlert("att", "Daily Attendance Reminder", "$unmarked student(s) unmarked for $today", 3)
-        }
-        if (prefs.staffPayrollEnabled && staffList.isNotEmpty()) {
-            val paid = payList.filter { it.month == month && it.status == "Paid" }.map { it.staffId }.toSet()
-            val unpaid = staffList.count { it.id !in paid }
-            if (unpaid > 0) out += OfflineAlert("pay", "Staff Payroll Pending ($unpaid)", "Tap to manage salaries for $month", 2)
-        }
-        out
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            if (prefs.paperAlertEnabled) {
+                val papers = schList.filter { it.date >= today }.take(3)
+                papers.forEach {
+                    out += OfflineAlert("sch_${it.id}", "Upcoming: ${it.subjectName}", "${it.date} ${it.time} · ${it.classLevel}", 3)
+                }
+            }
+            if (prefs.dailyAttendanceEnabled && stList.isNotEmpty()) {
+                val marked = attList.filter { it.date == today }.map { it.studentId }.toSet()
+                val unmarked = stList.count { it.id !in marked }
+                if (unmarked > 0) out += OfflineAlert("att", "Daily Attendance Reminder", "$unmarked student(s) unmarked for $today", 3)
+            }
+            if (prefs.staffPayrollEnabled && staffList.isNotEmpty()) {
+                val paid = payList.filter { it.month == month && it.status == "Paid" }.map { it.staffId }.toSet()
+                val unpaid = staffList.count { it.id !in paid }
+                if (unpaid > 0) out += OfflineAlert("pay", "Staff Payroll Pending ($unpaid)", "Tap to manage salaries for $month", 2)
+            }
+            out.toList()
+        }.getOrDefault(emptyList())
+    }.catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
-        EmsNotificationWorker.schedulePeriodic(application)
+        runCatching {
+            EmsNotificationWorker.schedulePeriodic(application)
+        }
     }
 
     fun clearBanner() { _statusBanner.value = null }
 
-    fun setTheme(skin: ThemeSkin) = viewModelScope.launch { settings.setTheme(skin) }
-    fun setDefaultSystem(sys: EducationSystem) = viewModelScope.launch { settings.setDefaultSystem(sys) }
-    fun saveBranding(b: InstituteBranding) = viewModelScope.launch { settings.setBranding(b) }
-    fun saveNotifPrefs(p: NotificationPreferences) = viewModelScope.launch { settings.setNotificationPrefs(p) }
+    fun setTheme(skin: ThemeSkin) = viewModelScope.launch { runCatching { settings.setTheme(skin) } }
+    fun setDefaultSystem(sys: EducationSystem) = viewModelScope.launch { runCatching { settings.setDefaultSystem(sys) } }
+    fun saveBranding(b: InstituteBranding) = viewModelScope.launch { runCatching { settings.setBranding(b) } }
+    fun saveNotifPrefs(p: NotificationPreferences) = viewModelScope.launch { runCatching { settings.setNotificationPrefs(p) } }
 
-    fun upsertStudent(s: StudentEntity) = viewModelScope.launch { dao.upsertStudent(s) }
+    fun upsertStudent(s: StudentEntity) = viewModelScope.launch {
+        runCatching { dao.upsertStudent(s) }.onFailure { _statusBanner.value = "Could not save student: ${it.message}" }
+    }
     fun deleteStudent(id: String) = viewModelScope.launch {
-        dao.deleteFeesForStudent(id)
-        dao.deleteAttendanceForStudent(id)
-        dao.deleteReportCardsForStudent(id)
-        dao.deleteStudentById(id)
+        runCatching {
+            dao.deleteFeesForStudent(id)
+            dao.deleteAttendanceForStudent(id)
+            dao.deleteReportCardsForStudent(id)
+            dao.deleteStudentById(id)
+        }.onFailure { _statusBanner.value = "Could not delete student: ${it.message}" }
     }
 
-    fun addFee(fee: FeePaymentEntity) = viewModelScope.launch { dao.upsertFee(fee) }
-    fun deleteFee(id: String) = viewModelScope.launch { dao.deleteFeeById(id) }
+    fun addFee(fee: FeePaymentEntity) = viewModelScope.launch {
+        runCatching { dao.upsertFee(fee) }.onFailure { _statusBanner.value = "Could not record fee: ${it.message}" }
+    }
+    fun deleteFee(id: String) = viewModelScope.launch {
+        runCatching { dao.deleteFeeById(id) }
+    }
 
-    fun upsertStaff(s: StaffEntity) = viewModelScope.launch { dao.upsertStaff(s) }
+    fun upsertStaff(s: StaffEntity) = viewModelScope.launch {
+        runCatching { dao.upsertStaff(s) }.onFailure { _statusBanner.value = "Could not save staff: ${it.message}" }
+    }
     fun deleteStaff(id: String) = viewModelScope.launch {
-        dao.deletePayrollForStaff(id)
-        dao.deleteStaffById(id)
-    }
-    fun upsertPayroll(p: PayrollEntity) = viewModelScope.launch { dao.upsertPayroll(p) }
-
-    fun upsertSubject(s: SubjectEntity) = viewModelScope.launch { dao.upsertSubject(s) }
-    fun deleteSubject(id: String) = viewModelScope.launch { dao.deleteSubjectById(id) }
-
-    fun upsertSchedule(item: ExamScheduleEntity) = viewModelScope.launch { dao.upsertSchedule(item) }
-    fun deleteSchedule(id: String) = viewModelScope.launch { dao.deleteScheduleById(id) }
-
-    fun setAttendance(record: AttendanceEntity) = viewModelScope.launch { dao.upsertAttendance(record) }
-    fun saveReportCard(card: ReportCardEntity) = viewModelScope.launch {
-        val existing = reportCards.value.firstOrNull {
-            it.studentId == card.studentId &&
-                it.examTitle == card.examTitle &&
-                it.termDate == card.termDate
+        runCatching {
+            dao.deletePayrollForStaff(id)
+            dao.deleteStaffById(id)
         }
-        val toSave = if (existing != null) card.copy(id = existing.id) else card
-        dao.upsertReportCard(toSave)
     }
-    fun deleteReportCard(id: String) = viewModelScope.launch { dao.deleteReportCardById(id) }
+    fun upsertPayroll(p: PayrollEntity) = viewModelScope.launch {
+        runCatching { dao.upsertPayroll(p) }
+    }
+
+    fun upsertSubject(s: SubjectEntity) = viewModelScope.launch {
+        runCatching { dao.upsertSubject(s) }
+    }
+    fun deleteSubject(id: String) = viewModelScope.launch {
+        runCatching { dao.deleteSubjectById(id) }
+    }
+
+    fun upsertSchedule(item: ExamScheduleEntity) = viewModelScope.launch {
+        runCatching { dao.upsertSchedule(item) }
+    }
+    fun deleteSchedule(id: String) = viewModelScope.launch {
+        runCatching { dao.deleteScheduleById(id) }
+    }
+
+    fun setAttendance(record: AttendanceEntity) = viewModelScope.launch {
+        runCatching { dao.upsertAttendance(record) }
+    }
+    fun saveReportCard(card: ReportCardEntity) = viewModelScope.launch {
+        runCatching {
+            val existing = reportCards.value.firstOrNull {
+                it.studentId == card.studentId &&
+                    it.examTitle == card.examTitle &&
+                    it.termDate == card.termDate
+            }
+            val toSave = if (existing != null) card.copy(id = existing.id) else card
+            dao.upsertReportCard(toSave)
+        }.onFailure { _statusBanner.value = "Could not save report card: ${it.message}" }
+    }
+    fun deleteReportCard(id: String) = viewModelScope.launch {
+        runCatching { dao.deleteReportCardById(id) }
+    }
 
     fun exportBackup(uri: Uri) = viewModelScope.launch {
         runCatching {
@@ -159,8 +191,13 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun resetAllData() = viewModelScope.launch {
-        dao.clearAllTablesData()
-        settings.setBranding(InstituteBranding())
-        _statusBanner.value = "All local data cleared."
+        runCatching {
+            dao.clearAllTablesData()
+            settings.setBranding(InstituteBranding())
+        }.onSuccess {
+            _statusBanner.value = "All local data cleared."
+        }.onFailure {
+            _statusBanner.value = "Reset failed: ${it.message}"
+        }
     }
 }

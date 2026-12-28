@@ -198,6 +198,8 @@ abstract class EmsDatabase : RoomDatabase() {
                     "ems_offline_room.db"
                 )
                     .addMigrations(MIGRATION_1_2)
+                    .fallbackToDestructiveMigration()
+                    .fallbackToDestructiveMigrationOnDowngrade()
                     .build()
                     .also { INSTANCE = it }
             }

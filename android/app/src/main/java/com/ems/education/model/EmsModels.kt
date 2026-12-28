@@ -10,7 +10,9 @@ enum class ThemeSkin(val key: String, val label: String) {
     AMOLED("amoled", "Pure AMOLED Black"),
     NAVY("navy", "Deep Navy Academic"),
     DAYLIGHT("daylight", "Arctic Daylight"),
-    EMERALD("emerald", "Emerald Slate");
+    EMERALD("emerald", "Emerald Slate"),
+    TWILIGHT("twilight", "Twilight Amethyst"),
+    AMBER("amber", "Solar Amber Slate");
 
     companion object {
         fun fromKey(key: String?): ThemeSkin =

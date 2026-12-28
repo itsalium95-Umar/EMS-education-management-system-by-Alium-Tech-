@@ -1,2 +1,10 @@
 -keep class com.ems.education.model.** { *; }
 -keep class com.ems.education.data.** { *; }
+-keep class com.ems.education.viewmodel.** { *; }
+-keep class com.ems.education.notifications.** { *; }
+-keep class com.ems.education.backup.** { *; }
+-keep class com.ems.education.pdf.** { *; }
+-keep class * extends androidx.lifecycle.ViewModel { *; }
+-keep class * extends androidx.lifecycle.AndroidViewModel { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep class * extends androidx.work.CoroutineWorker { *; }

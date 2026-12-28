@@ -334,37 +334,31 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   };
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       {/* Sub-mode Segmented Switcher */}
-      <div className="glass-card grid grid-cols-2 gap-1.5 rounded-[18px] p-1.5">
+      <div className="glass-card grid grid-cols-2 gap-1.5 rounded-[22px] p-1.5">
         <button
           type="button"
           onClick={() => setSubMode('directory')}
-          className="pressable min-h-[40px] rounded-[14px] text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
-          style={
-            subMode === 'directory'
-              ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-              : { color: 'var(--muted)' }
-          }
+          className={`pressable min-h-[44px] rounded-[16px] px-2 text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
+            subMode === 'directory' ? 'glass-cta' : 'text-[var(--muted)] hover:text-[var(--text)]'
+          }`}
         >
-          Students Directory
+          Students
         </button>
         <button
           type="button"
           onClick={() => setSubMode('fees')}
-          className="pressable min-h-[40px] rounded-[14px] text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
-          style={
-            subMode === 'fees'
-              ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
-              : { color: 'var(--muted)' }
-          }
+          className={`pressable min-h-[44px] rounded-[16px] px-2 text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
+            subMode === 'fees' ? 'glass-cta' : 'text-[var(--muted)] hover:text-[var(--text)]'
+          }`}
         >
-          Fee Collection & Ledger
+          Fee Ledger
         </button>
       </div>
 
       {/* Search & Filters */}
-      <div className="glass-card space-y-2.5 rounded-[20px] p-4">
+      <div className="glass-card space-y-3 rounded-[22px] p-4">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
           <input
@@ -376,7 +370,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           <select
             aria-label="Filter by education system"
             value={systemFilter}
@@ -412,11 +406,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       {subMode === 'directory' && (
         <>
           {filteredStudents.length === 0 ? (
-            <div className="glass-card rounded-[20px] px-4 py-10 text-center">
+            <div className="glass-card rounded-[22px] px-4 py-10 text-center">
               <p className="text-sm font-semibold text-[var(--text)]">
                 {db.students.length === 0 ? 'No Students Added Yet' : 'No Matching Students'}
               </p>
-              <p className="mt-1 text-xs text-[var(--muted)]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
                 {db.students.length === 0
                   ? 'Tap the + button below to enroll your first student.'
                   : 'Try clearing your search or changing class filters.'}
@@ -431,7 +425,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 );
                 const isPaid = currentPaid > 0 || stu.monthlyFee === 0;
                 return (
-                  <div key={stu.id} className="glass-card rounded-[20px] p-4">
+                  <div key={stu.id} className="glass-card rounded-[22px] p-4">
                     <div className="flex items-start gap-3">
                       {stu.photoDataUrl ? (
                         <img
@@ -451,25 +445,25 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setSelectedStudentId(stu.id)}
-                            className="min-w-0 text-left"
+                            className="min-w-0 flex-1 text-left"
                           >
-                            <h3 className="truncate text-[15px] font-bold text-[var(--text)]">
+                            <h3 className="truncate text-[15px] font-bold leading-snug text-[var(--text)]">
                               {stu.name}
                             </h3>
-                            <p className="truncate text-xs text-[var(--muted)]">
+                            <p className="mt-0.5 truncate text-xs leading-snug text-[var(--muted)]">
                               Roll #{stu.rollNo || 'N/A'} · {stu.system} · {stu.classLevel} ({stu.group})
                             </p>
                           </button>
 
                           <span
-                            className="tabular-nums shrink-0 text-xs font-bold"
+                            className="tabular-nums shrink-0 text-xs font-bold leading-snug"
                             style={{ color: isPaid ? 'var(--good)' : 'var(--warn)' }}
                           >
                             {isPaid ? 'Fee Paid' : `Due Rs ${stu.monthlyFee.toLocaleString()}`}
                           </span>
                         </div>
 
-                        <p className="mt-1 truncate text-xs text-[var(--muted)]">
+                        <p className="mt-1.5 truncate text-xs text-[var(--muted)]">
                           Guardian: {stu.guardianName || '-'} · {stu.guardianPhone}
                         </p>
 
@@ -477,7 +471,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => dialPhone(stu.guardianPhone)}
-                            className="glass-strong pressable flex min-h-[38px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-semibold text-[var(--text)] whitespace-nowrap shrink-0"
+                            className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)] whitespace-nowrap shrink-0"
                           >
                             <Phone className="h-3.5 w-3.5 text-[var(--accent)]" />
                             <span>Call</span>
@@ -490,7 +484,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                                 `Assalam-o-Alaikum, message from ${db.settings.branding.name || 'EMS'} regarding ${stu.name} (${stu.classLevel}).`
                               )
                             }
-                            className="glass-strong pressable flex min-h-[38px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-semibold text-[var(--text)] whitespace-nowrap shrink-0"
+                            className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)] whitespace-nowrap shrink-0"
                           >
                             <MessageCircle className="h-3.5 w-3.5 text-[var(--good)]" />
                             <span>WhatsApp</span>
@@ -498,7 +492,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleExportStudentFullPdf(stu)}
-                            className="glass-strong pressable flex min-h-[38px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-semibold text-[var(--text)] whitespace-nowrap shrink-0"
+                            className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)] whitespace-nowrap shrink-0"
                           >
                             <FileText className="h-3.5 w-3.5 text-[var(--accent)]" />
                             <span>Full PDF</span>
@@ -506,8 +500,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setSelectedStudentId(stu.id)}
-                            className="pressable ml-auto flex min-h-[38px] items-center gap-1 rounded-[12px] px-3 text-xs font-bold whitespace-nowrap shrink-0"
-                            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                            className="glass-cta pressable ml-auto flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-bold whitespace-nowrap shrink-0"
                           >
                             <User className="h-3.5 w-3.5" />
                             <span>Profile</span>
@@ -526,12 +519,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             type="button"
             onClick={openCreateStudent}
             aria-label="Add Student"
-            className="pressable fixed bottom-[96px] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-[18px] shadow-xl sm:right-[max(20px,calc(50%-340px))]"
-            style={{
-              background: 'var(--accent)',
-              color: 'var(--accent-ink)',
-              boxShadow: '0 10px 26px rgba(0,0,0,0.4)',
-            }}
+            className="glass-cta pressable fixed bottom-[102px] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-[18px] shadow-xl sm:right-[max(24px,calc(50%-424px))]"
           >
             <Plus className="h-6 w-6" />
           </button>
@@ -540,14 +528,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
       {/* FEE LEDGER MODE */}
       {subMode === 'fees' && (
-        <div className="space-y-3">
-          <div className="glass-card space-y-3 rounded-[20px] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-3.5">
+          <div className="glass-card space-y-3.5 rounded-[22px] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div>
-                <h2 className="text-[15px] font-bold text-[var(--text)]">
+                <h2 className="text-[15px] font-bold leading-snug text-[var(--text)]">
                   Fee Dashboard ({formatMonthLabel(feeMonth)})
                 </h2>
-                <p className="text-xs text-[var(--muted)]">
+                <p className="mt-0.5 text-xs text-[var(--muted)]">
                   Select month to view defaulters or print A4 receipts
                 </p>
               </div>
@@ -556,49 +544,48 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 aria-label="Fee Month"
                 value={feeMonth}
                 onChange={(e) => setFeeMonth(e.target.value)}
-                className="glass-input !mb-0 !w-auto font-mono-data text-xs"
+                className="glass-input w-auto font-mono-data text-xs"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="glass-strong rounded-[14px] p-3">
-                <div className="text-[11px] text-[var(--muted)]">Expected</div>
-                <div className="tabular-nums mt-0.5 text-sm font-extrabold text-[var(--text)]">
+              <div className="glass-strong rounded-[16px] p-3.5">
+                <div className="text-[11px] font-medium text-[var(--muted)]">Expected</div>
+                <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--text)] sm:text-sm">
                   Rs {feeStats.expected.toLocaleString()}
                 </div>
               </div>
-              <div className="glass-strong rounded-[14px] p-3">
-                <div className="text-[11px] text-[var(--muted)]">Collected</div>
-                <div className="tabular-nums mt-0.5 text-sm font-extrabold text-[var(--good)]">
+              <div className="glass-strong rounded-[16px] p-3.5">
+                <div className="text-[11px] font-medium text-[var(--muted)]">Collected</div>
+                <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--good)] sm:text-sm">
                   Rs {feeStats.collected.toLocaleString()}
                 </div>
               </div>
-              <div className="glass-strong rounded-[14px] p-3">
-                <div className="text-[11px] text-[var(--muted)]">Pending</div>
-                <div className="tabular-nums mt-0.5 text-sm font-extrabold text-[var(--warn)]">
+              <div className="glass-strong rounded-[16px] p-3.5">
+                <div className="text-[11px] font-medium text-[var(--muted)]">Pending</div>
+                <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--warn)] sm:text-sm">
                   Rs {feeStats.pending.toLocaleString()}
                 </div>
               </div>
-              <div className="glass-strong rounded-[14px] p-3">
-                <div className="text-[11px] text-[var(--muted)]">Defaulters</div>
-                <div className="tabular-nums mt-0.5 text-sm font-extrabold text-[var(--bad)]">
+              <div className="glass-strong rounded-[16px] p-3.5">
+                <div className="text-[11px] font-medium text-[var(--muted)]">Defaulters</div>
+                <div className="tabular-nums mt-1 text-[13px] font-extrabold text-[var(--bad)] sm:text-sm">
                   {feeStats.defaulters}
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-3 gap-2">
               {(['all', 'defaulters', 'paid'] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
                   onClick={() => setFeeFilter(f)}
-                  className="pressable min-h-[38px] rounded-[12px] border border-[var(--border)] text-xs font-semibold capitalize"
-                  style={
+                  className={`pressable min-h-[42px] rounded-[12px] text-xs font-bold capitalize whitespace-nowrap ${
                     feeFilter === f
-                      ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
-                      : { background: 'var(--glass-strong)', color: 'var(--text)' }
-                  }
+                      ? 'glass-cta'
+                      : 'glass-strong border border-[var(--border)] text-[var(--text)]'
+                  }`}
                 >
                   {f}
                 </button>
@@ -657,8 +644,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openCollectFeeModal(stu.id)}
-                            className="pressable flex min-h-[38px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-bold whitespace-nowrap"
-                            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                            className="glass-cta pressable flex min-h-[38px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-bold whitespace-nowrap"
                           >
                             <Wallet className="h-3.5 w-3.5" />
                             <span>Collect</span>
@@ -711,19 +697,20 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             className="glass-strong flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
           >
             <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
-              <h2 className="text-sm font-bold text-[var(--text)]">
+              <h2 className="text-[15px] font-bold text-[var(--text)]">
                 {editingId ? 'Edit Student Profile' : 'Enroll New Student'}
               </h2>
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
+                aria-label="Close form"
                 className="glass-card grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+            <div className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4">
               {/* Photo Picker */}
               <div className="flex items-center gap-3">
                 {photoDataUrl ? (
@@ -739,7 +726,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <label className="glass-card pressable flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[12px] px-3 text-xs font-semibold text-[var(--text)]">
+                  <label className="glass-card pressable flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)]">
                     <Camera className="h-4 w-4 text-[var(--accent)]" />
                     <span>{photoDataUrl ? 'Change Photo' : 'Upload Photo'}</span>
                     <input
@@ -753,7 +740,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setPhotoDataUrl('')}
-                      className="glass-card min-h-[40px] rounded-[12px] px-3 text-xs font-semibold text-[var(--bad)]"
+                      className="glass-card min-h-[42px] rounded-[12px] px-3.5 text-xs font-semibold text-[var(--bad)]"
                     >
                       Remove
                     </button>
@@ -761,9 +748,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Student Full Name *</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Student Full Name *</label>
                   <input
                     type="text"
                     value={name}
@@ -774,7 +761,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Roll Number</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Roll Number</label>
                   <input
                     type="text"
                     value={rollNo}
@@ -786,29 +773,28 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Education System</label>
-                <div className="grid grid-cols-2 gap-2">
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Education System</label>
+                <div className="grid grid-cols-2 gap-2.5">
                   {(['PACTA', 'CAMBRIDGE'] as const).map((sys) => (
                     <button
                       key={sys}
                       type="button"
                       onClick={() => handleSystemChange(sys)}
-                      className="pressable min-h-[42px] rounded-[14px] border border-[var(--border)] text-xs font-bold"
-                      style={
+                      className={`pressable min-h-[44px] rounded-[14px] px-2 text-xs font-bold whitespace-nowrap ${
                         system === sys
-                          ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
-                          : { background: 'var(--glass-strong)', color: 'var(--text)' }
-                      }
+                          ? 'glass-cta'
+                          : 'glass-strong border border-[var(--border)] text-[var(--text)]'
+                      }`}
                     >
-                      {sys === 'PACTA' ? 'PACTA (KG–12)' : 'Cambridge O / A-Level'}
+                      {sys === 'PACTA' ? 'PACTA (KG–12)' : 'Cambridge O/A'}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Class / Level</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Class / Level</label>
                   <select
                     value={classLevel}
                     onChange={(e) => handleClassChange(e.target.value)}
@@ -823,7 +809,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Group / Stream</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Group / Stream</label>
                   <select
                     value={group}
                     onChange={(e) => setGroup(e.target.value)}
@@ -838,9 +824,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Monthly Fee (Rs)</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Monthly Fee (Rs)</label>
                   <input
                     type="number"
                     min="0"
@@ -851,7 +837,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Admission Date</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Admission Date</label>
                   <input
                     type="date"
                     value={admissionDate}
@@ -861,9 +847,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Father / Guardian Name</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Father / Guardian Name</label>
                   <input
                     type="text"
                     value={guardianName}
@@ -873,7 +859,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Parent / Guardian Phone *</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Parent / Guardian Phone *</label>
                   <input
                     type="tel"
                     value={guardianPhone}
@@ -886,7 +872,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Home Address</label>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Home Address</label>
                 <input
                   type="text"
                   value={address}
@@ -899,18 +885,17 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               {formError && <p className="text-xs font-semibold text-[var(--bad)]">{formError}</p>}
             </div>
 
-            <div className="flex gap-2 border-t border-[var(--border)] p-4">
+            <div className="flex gap-3 border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="glass-card pressable min-h-[44px] flex-1 rounded-[14px] text-xs font-bold text-[var(--text)]"
+                className="glass-card pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold text-[var(--text)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="pressable min-h-[44px] flex-1 rounded-[14px] text-xs font-bold"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                className="glass-cta pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold"
               >
                 {editingId ? 'Save Changes' : 'Save Student'}
               </button>
@@ -963,41 +948,40 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </button>
             </div>
 
-            <div className="flex-1 space-y-3.5 overflow-y-auto p-4">
+            <div className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4">
               {/* Primary Export Full Record PDF CTA */}
               <button
                 type="button"
                 onClick={() => handleExportStudentFullPdf(selectedStudent)}
-                className="pressable flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[16px] text-sm font-bold"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                className="glass-cta pressable flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[16px] px-4 text-sm font-bold"
               >
-                <FileText className="h-4 w-4" />
+                <FileText className="h-4 w-4 shrink-0" />
                 <span>Export Full Record (PDF) & Share</span>
               </button>
 
               {/* Contact & Bio Card */}
-              <div className="glass-card space-y-2 rounded-[18px] p-3.5 text-xs">
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--muted)]">Guardian</span>
-                  <span className="font-semibold text-[var(--text)]">
+              <div className="glass-card space-y-2.5 rounded-[22px] p-4 text-xs">
+                <div className="flex justify-between gap-3">
+                  <span className="shrink-0 text-[var(--muted)]">Guardian</span>
+                  <span className="text-right font-semibold text-[var(--text)]">
                     {selectedStudent.guardianName || '-'}
                   </span>
                 </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--muted)]">Phone</span>
-                  <span className="font-mono-data font-semibold text-[var(--text)]">
+                <div className="flex justify-between gap-3">
+                  <span className="shrink-0 text-[var(--muted)]">Phone</span>
+                  <span className="font-mono-data text-right font-semibold text-[var(--text)]">
                     {selectedStudent.guardianPhone}
                   </span>
                 </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--muted)]">Monthly Fee</span>
-                  <span className="tabular-nums font-semibold text-[var(--text)]">
+                <div className="flex justify-between gap-3">
+                  <span className="shrink-0 text-[var(--muted)]">Monthly Fee</span>
+                  <span className="tabular-nums text-right font-semibold text-[var(--text)]">
                     Rs {selectedStudent.monthlyFee.toLocaleString()}
                   </span>
                 </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--muted)]">Address</span>
-                  <span className="text-right text-[var(--text)]">
+                <div className="flex justify-between gap-3">
+                  <span className="shrink-0 text-[var(--muted)]">Address</span>
+                  <span className="break-words text-right text-[var(--text)]">
                     {selectedStudent.address || '-'}
                   </span>
                 </div>
@@ -1006,9 +990,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => dialPhone(selectedStudent.guardianPhone)}
-                    className="glass-strong pressable flex min-h-[40px] items-center justify-center gap-1.5 rounded-[12px] font-semibold text-[var(--text)]"
+                    className="glass-strong pressable flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] px-2 font-semibold text-[var(--text)]"
                   >
-                    <Phone className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
                     <span>Call</span>
                   </button>
                   <button
@@ -1019,9 +1003,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         `Assalam-o-Alaikum, update from ${db.settings.branding.name || 'EMS'} for ${selectedStudent.name}.`
                       )
                     }
-                    className="glass-strong pressable flex min-h-[40px] items-center justify-center gap-1.5 rounded-[12px] font-semibold text-[var(--text)]"
+                    className="glass-strong pressable flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] px-2 font-semibold text-[var(--text)]"
                   >
-                    <MessageCircle className="h-3.5 w-3.5 text-[var(--good)]" />
+                    <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[var(--good)]" />
                     <span>WhatsApp</span>
                   </button>
                   <button
@@ -1031,10 +1015,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       setSelectedStudentId(null);
                       openCollectFeeModal(sId);
                     }}
-                    className="glass-strong pressable flex min-h-[40px] items-center justify-center gap-1.5 rounded-[12px] font-semibold text-[var(--accent)]"
+                    className="glass-strong pressable flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] px-2 font-semibold text-[var(--accent)]"
                   >
-                    <Wallet className="h-3.5 w-3.5" />
-                    <span>Collect Fee</span>
+                    <Wallet className="h-3.5 w-3.5 shrink-0" />
+                    <span>Collect</span>
                   </button>
                 </div>
               </div>
@@ -1047,26 +1031,26 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 const l = stAtt.filter((a) => a.status === 'L').length;
                 const pct = stAtt.length > 0 ? Math.round(((p + l * 0.5) / stAtt.length) * 100) : 0;
                 return (
-                  <div className="glass-card rounded-[18px] p-3.5">
-                    <h3 className="mb-2 text-xs font-bold text-[var(--text)]">
+                  <div className="glass-card rounded-[22px] p-4">
+                    <h3 className="mb-2.5 text-xs font-bold text-[var(--text)]">
                       Attendance Record ({stAtt.length} days)
                     </h3>
-                    <div className="grid grid-cols-4 gap-2 text-center text-xs">
-                      <div className="glass-strong rounded-[12px] p-2">
+                    <div className="grid grid-cols-2 gap-2 text-center text-xs sm:grid-cols-4">
+                      <div className="glass-strong rounded-[14px] p-2.5">
                         <div className="text-[11px] text-[var(--muted)]">Present</div>
-                        <div className="tabular-nums font-bold text-[var(--good)]">{p}</div>
+                        <div className="mt-0.5 tabular-nums font-bold text-[var(--good)]">{p}</div>
                       </div>
-                      <div className="glass-strong rounded-[12px] p-2">
+                      <div className="glass-strong rounded-[14px] p-2.5">
                         <div className="text-[11px] text-[var(--muted)]">Absent</div>
-                        <div className="tabular-nums font-bold text-[var(--bad)]">{a}</div>
+                        <div className="mt-0.5 tabular-nums font-bold text-[var(--bad)]">{a}</div>
                       </div>
-                      <div className="glass-strong rounded-[12px] p-2">
+                      <div className="glass-strong rounded-[14px] p-2.5">
                         <div className="text-[11px] text-[var(--muted)]">Late</div>
-                        <div className="tabular-nums font-bold text-[var(--warn)]">{l}</div>
+                        <div className="mt-0.5 tabular-nums font-bold text-[var(--warn)]">{l}</div>
                       </div>
-                      <div className="glass-strong rounded-[12px] p-2">
+                      <div className="glass-strong rounded-[14px] p-2.5">
                         <div className="text-[11px] text-[var(--muted)]">Rate</div>
-                        <div className="tabular-nums font-bold text-[var(--accent)]">{pct}%</div>
+                        <div className="mt-0.5 tabular-nums font-bold text-[var(--accent)]">{pct}%</div>
                       </div>
                     </div>
                   </div>
@@ -1079,8 +1063,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   .filter((f) => f.studentId === selectedStudent.id)
                   .sort((a, b) => b.paidDate.localeCompare(a.paidDate));
                 return (
-                  <div className="glass-card rounded-[18px] p-3.5">
-                    <h3 className="mb-2 text-xs font-bold text-[var(--text)]">
+                  <div className="glass-card rounded-[22px] p-4">
+                    <h3 className="mb-2.5 text-xs font-bold text-[var(--text)]">
                       Fee History ({stFees.length})
                     </h3>
                     {stFees.length === 0 ? (
@@ -1090,9 +1074,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         {stFees.map((f) => (
                           <div
                             key={f.id}
-                            className="glass-strong flex items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-xs"
+                            className="glass-strong flex items-center justify-between gap-3 rounded-[14px] px-3.5 py-2.5 text-xs"
                           >
-                            <div>
+                            <div className="min-w-0">
                               <div className="font-semibold text-[var(--text)]">
                                 {formatMonthLabel(f.month)} · Rs {f.amount.toLocaleString()}
                               </div>
@@ -1111,7 +1095,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                                   })
                                 )
                               }
-                              className="font-semibold text-[var(--accent)]"
+                              className="glass-card pressable min-h-[36px] shrink-0 rounded-[10px] px-3 text-xs font-semibold text-[var(--accent)]"
                             >
                               Receipt
                             </button>
@@ -1129,8 +1113,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   (r) => r.studentId === selectedStudent.id
                 );
                 return (
-                  <div className="glass-card rounded-[18px] p-3.5">
-                    <h3 className="mb-2 text-xs font-bold text-[var(--text)]">
+                  <div className="glass-card rounded-[22px] p-4">
+                    <h3 className="mb-2.5 text-xs font-bold text-[var(--text)]">
                       Exam Results ({stReports.length})
                     </h3>
                     {stReports.length === 0 ? (
@@ -1140,9 +1124,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         {stReports.map((rc) => (
                           <div
                             key={rc.id}
-                            className="glass-strong flex items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-xs"
+                            className="glass-strong flex items-center justify-between gap-2 rounded-[14px] px-3.5 py-2.5 text-xs"
                           >
-                            <div>
+                            <div className="min-w-0">
                               <div className="font-semibold text-[var(--text)]">
                                 {rc.examTitle} ({rc.termDate})
                               </div>
@@ -1159,7 +1143,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               })()}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 border-t border-[var(--border)] p-4">
+            <div className="grid grid-cols-2 gap-3 border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 onClick={() => {
@@ -1167,7 +1151,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   setSelectedStudentId(null);
                   openEditStudent(target);
                 }}
-                className="glass-card pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] text-xs font-bold text-[var(--text)]"
+                className="glass-card pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[14px] text-xs font-bold text-[var(--text)]"
               >
                 <Edit3 className="h-4 w-4" />
                 <span>Edit Bio</span>
@@ -1179,7 +1163,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   setSelectedStudentId(null);
                   onDeleteStudent(id);
                 }}
-                className="glass-card pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] text-xs font-bold text-[var(--bad)]"
+                className="glass-card pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[14px] text-xs font-bold text-[var(--bad)]"
               >
                 <Trash2 className="h-4 w-4" />
                 <span>Delete Student</span>
@@ -1199,22 +1183,23 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         >
           <form
             onSubmit={handleSaveFee}
-            className="glass-strong flex w-full max-w-md flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
+            className="glass-strong flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
           >
             <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
-              <h2 className="text-sm font-bold text-[var(--text)]">Collect Monthly Fee</h2>
+              <h2 className="text-[15px] font-bold text-[var(--text)]">Collect Monthly Fee</h2>
               <button
                 type="button"
                 onClick={() => setCollectModalOpen(false)}
+                aria-label="Close fee dialog"
                 className="glass-card grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="space-y-3 p-4">
+            <div className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4">
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Student *</label>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Student *</label>
                 <select
                   value={feeStudentId}
                   onChange={(e) => {
@@ -1235,9 +1220,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Fee Month</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Fee Month</label>
                   <input
                     type="month"
                     value={feeMonth}
@@ -1247,7 +1232,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Amount (Rs) *</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Amount (Rs) *</label>
                   <input
                     type="number"
                     min="1"
@@ -1260,19 +1245,18 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Payment Method</label>
-                <div className="grid grid-cols-4 gap-1.5">
+                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Payment Method</label>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {(['Cash', 'Easypaisa', 'JazzCash', 'Bank'] as const).map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => setFeeMethod(m)}
-                      className="pressable min-h-[40px] rounded-[12px] border border-[var(--border)] text-xs font-bold"
-                      style={
+                      className={`pressable min-h-[42px] rounded-[12px] px-2 text-xs font-bold whitespace-nowrap ${
                         feeMethod === m
-                          ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
-                          : { background: 'var(--glass-strong)', color: 'var(--text)' }
-                      }
+                          ? 'glass-cta'
+                          : 'glass-strong border border-[var(--border)] text-[var(--text)]'
+                      }`}
                     >
                       {m}
                     </button>
@@ -1280,9 +1264,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Payment Date</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Payment Date</label>
                   <input
                     type="date"
                     value={feeDate}
@@ -1292,7 +1276,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Notes</label>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Notes</label>
                   <input
                     type="text"
                     value={feeNotes}
@@ -1306,20 +1290,19 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               {feeError && <p className="text-xs font-semibold text-[var(--bad)]">{feeError}</p>}
             </div>
 
-            <div className="flex gap-2 border-t border-[var(--border)] p-4">
+            <div className="flex gap-3 border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 onClick={() => setCollectModalOpen(false)}
-                className="glass-card pressable min-h-[44px] flex-1 rounded-[14px] text-xs font-bold text-[var(--text)]"
+                className="glass-card pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold text-[var(--text)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="pressable min-h-[44px] flex-1 rounded-[14px] text-xs font-bold"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                className="glass-cta pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold"
               >
-                Save & Print Receipt
+                Save &amp; Print Receipt
               </button>
             </div>
           </form>
