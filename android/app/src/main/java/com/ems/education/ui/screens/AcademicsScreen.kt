@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -239,8 +240,8 @@ fun AcademicsScreen(
                         if (students.isEmpty()) {
                             Text("Enroll students first.", color = p.muted, fontSize = 12.sp)
                         } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                students.take(4).forEach { s ->
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(students, key = { it.id }) { s ->
                                     FilterChip(selected = selectedStu?.id == s.id, onClick = { selectedStu = s }, label = { Text(s.name) })
                                 }
                             }
