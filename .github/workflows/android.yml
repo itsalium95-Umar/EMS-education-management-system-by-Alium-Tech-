@@ -37,7 +37,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Debug APK (Skip All Tests & Lint)
+      - name: Build Debug APK
         env:
           GRADLE_OPTS: "-Xmx4g -Dorg.gradle.daemon=false -Dkotlin.daemon.jvm.options=-Xmx2g"
         run: |
@@ -52,9 +52,9 @@ jobs:
 
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
-            ./gradlew assembleDebug -x test -x lint -x lintDebug -x lintVitalRelease --no-daemon --stacktrace
+            ./gradlew assembleDebug --no-daemon --stacktrace
           else
-            gradle assembleDebug -x test -x lint -x lintDebug -x lintVitalRelease --no-daemon --stacktrace
+            gradle assembleDebug --no-daemon --stacktrace
           fi
 
       - name: Locate Built APK
