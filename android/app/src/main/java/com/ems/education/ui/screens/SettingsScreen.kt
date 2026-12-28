@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ems.education.model.*
@@ -61,13 +62,13 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 112.dp),
+        contentPadding = PaddingValues(bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // 4 Liquid Glass Skins
         item {
             Column(Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Liquid Glass Skins", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text)
+                Text("Liquid Glass Skins", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
                 ThemeSkin.entries.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         row.forEach { skin ->
@@ -97,7 +98,7 @@ fun SettingsScreen(
         // Institute Branding
         item {
             Column(Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Institute Branding", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text)
+                Text("Institute Branding", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
                 OutlinedButton(onClick = { logoPicker.launch("image/*") }) {
                     Text(if (branding.logoPath.isBlank()) "Upload Institute Logo" else "Change Institute Logo")
                 }
@@ -124,7 +125,7 @@ fun SettingsScreen(
         // Education System & Subjects Shortcut
         item {
             Column(Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Class Level System", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text)
+                Text("Class Level System", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EducationSystem.entries.forEach { sys ->
                         FilterChip(
@@ -143,7 +144,7 @@ fun SettingsScreen(
         // Notifications
         item {
             Column(Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Offline Notification Alerts", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text)
+                Text("Offline Notification Alerts", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
                 NotifToggleRow("Fee Due Reminders", notifPrefs.feeDueEnabled) {
                     onSaveNotifPrefs(notifPrefs.copy(feeDueEnabled = it))
                 }
@@ -162,7 +163,7 @@ fun SettingsScreen(
         // Backup, Restore & Reset
         item {
             Column(Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Offline Backup & Restore", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text)
+                Text("Offline Backup & Restore", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(onClick = onCreateBackup, modifier = Modifier.weight(1f)) { Text("Create Backup") }
                     OutlinedButton(onClick = onRestoreBackup, modifier = Modifier.weight(1f)) { Text("Restore Backup") }

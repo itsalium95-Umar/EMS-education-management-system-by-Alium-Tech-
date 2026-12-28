@@ -58,11 +58,16 @@ jobs:
         working-directory: android
         run: ./gradlew lintDebug --no-daemon
 
+      - name: Prepare Clean Debug APK Filename
+        run: |
+          mkdir -p release-assets
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-assets/EMS-Debug.apk
+
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: EMS-Debug-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: release-assets/EMS-Debug.apk
 
       - name: Decode Release Keystore (If Configured)
         id: keystore
@@ -86,21 +91,42 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
 
+      - name: Prepare Release APK (If Built)
+        if: steps.keystore.outputs.has_keystore == 'true'
+        run: cp android/app/build/outputs/apk/release/app-release.apk release-assets/EMS-Release.apk
+
       - name: Upload Release APK Artifact (If Built)
         if: steps.keystore.outputs.has_keystore == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: EMS-Release-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: release-assets/EMS-Release.apk
 
-      - name: Publish GitHub Release
+      - name: Publish Rolling Debug APK Release (Direct Download on Main/Master Push)
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-debug-apk
+          name: EMS Latest Debug APK
+          body: |
+            Automated build of **EMS (Education Management System)** from commit `${{ github.sha }}`.
+
+            ### Direct Download
+            Tap **`EMS-Debug.apk`** below under **Assets** to install on your Android device.
+          files: |
+            release-assets/*.apk
+          prerelease: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Versioned GitHub Release (Tags & Manual Dispatch)
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
           name: EMS ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
           files: |
-            android/app/build/outputs/apk/debug/app-debug.apk
+            release-assets/*.apk
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -36,7 +36,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({ activeTab, onSelectTab }
             }
           >
             <Icon className="h-[18px] w-[18px]" />
-            <span>{label}</span>
+            <span className="max-w-full truncate">{label}</span>
           </button>
         );
       })}

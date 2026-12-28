@@ -597,38 +597,183 @@ export function generateDateSheetPdf(params: {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(248, 250, 252);
-  doc.text('Date', 17, y + 6);
-  doc.text('Time', 46, y + 6);
-  doc.text('Class / Group', 74, y + 6);
-  doc.text('Subject', 124, y + 6);
-  doc.text('Exam / Room', pageWidth - 17, y + 6, { align: 'right' });
+  doc.text('Date & Time', 17, y + 6);
+  doc.text('Class / Group', 60, y + 6);
+  doc.text('Subject & Syllabus', 102, y + 6);
+  doc.text('Marks', 158, y + 6, { align: 'right' });
+  doc.text('Room / Type', pageWidth - 17, y + 6, { align: 'right' });
   y += 10;
 
   for (const item of sorted) {
-    y = ensureSpace(doc, y, 9, branding, 'Exam Date Sheet', filterLabel);
-    doc.setFont('helvetica', 'normal');
+    const hasSyllabus = Boolean(item.syllabus?.trim());
+    y = ensureSpace(doc, y, hasSyllabus ? 14 : 10, branding, 'Exam Date Sheet', filterLabel);
+
+    doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(15, 23, 42);
-    doc.text(item.date, 17, y + 5);
-    doc.text(item.time, 46, y + 5);
-    doc.text(`${item.classLevel} (${item.group})`.slice(0, 28), 74, y + 5);
-    doc.setFont('helvetica', 'bold');
-    doc.text(item.subjectName.slice(0, 22), 124, y + 5);
+    doc.text(item.date, 17, y + 4.5);
     doc.setFont('helvetica', 'normal');
-    doc.text(`${item.title}${item.room ? ` · ${item.room}` : ''}`.slice(0, 26), pageWidth - 17, y + 5, {
-      align: 'right',
-    });
+    doc.setFontSize(7.8);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`${item.time}${item.duration ? ` (${item.duration})` : ''}`.slice(0, 24), 17, y + 8.5);
+
+    doc.setFontSize(8.3);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`${item.classLevel} (${item.group})`.slice(0, 22), 60, y + 5.5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.text(item.subjectName.slice(0, 24), 102, y + 4.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.6);
+    doc.setTextColor(71, 85, 105);
+    doc.text(
+      (item.syllabus?.trim() || item.title || 'Standard Syllabus').slice(0, 32),
+      102,
+      y + 8.5
+    );
+
+    const maxM = item.totalMarks ?? 100;
+    const passM = item.passingMarks ?? Math.round(maxM * 0.4);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.3);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`${maxM} / ${passM}`, 158, y + 5.5, { align: 'right' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text(
+      `${item.examType || item.title}${item.room ? ` · ${item.room}` : ''}`.slice(0, 22),
+      pageWidth - 17,
+      y + 5.5,
+      { align: 'right' }
+    );
+
     doc.setDrawColor(226, 232, 240);
-    doc.line(14, y + 7.5, pageWidth - 14, y + 7.5);
-    y += 8;
+    doc.line(14, y + 10.5, pageWidth - 14, y + 10.5);
+    y += 11;
   }
+
+  y = ensureSpace(doc, y, 28, branding, 'Exam Date Sheet', filterLabel);
+  y += 14;
+  doc.setDrawColor(148, 163, 184);
+  doc.line(18, y, 78, y);
+  doc.line(pageWidth - 78, y, pageWidth - 18, y);
+  doc.setFontSize(8.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text('Controller of Examinations', 48, y + 5, { align: 'center' });
+  doc.text('Principal Signature & Stamp', pageWidth - 48, y + 5, { align: 'center' });
 
   const filename = `Date_Sheet_${safeFile(filterLabel)}.pdf`;
   const whatsappText = [
     `*${branding.name || 'EMS'} — Exam Date Sheet*`,
-    `Filter: ${filterLabel}`,
-    ...sorted.slice(0, 12).map((i) => `• ${i.date} (${i.time}): *${i.subjectName}* — ${i.classLevel}`),
+    `Scope: ${filterLabel}`,
+    ...sorted
+      .slice(0, 15)
+      .map(
+        (i) =>
+          `• ${i.date} (${i.time}): *${i.subjectName}* [${i.examType || i.title}] — ${i.classLevel} (Max ${i.totalMarks ?? 100}${i.room ? `, ${i.room}` : ''})`
+      ),
   ].join('\n');
 
   return finalizePdf(doc, branding, filename, 'Exam Date Sheet', whatsappText, '');
+}
+
+/* ============================================================
+   5. CLASS TEST / PAPER RESULT SHEET A4 PDF
+   ============================================================ */
+export function generateTestResultSheetPdf(params: {
+  branding: InstituteBranding;
+  paper: ExamScheduleItem;
+  rows: Array<{
+    student: Student;
+    obtainedMarks: number;
+    maxMarks: number;
+    passingMarks: number;
+    grade: string;
+    passed: boolean;
+  }>;
+}): GeneratedPdf {
+  const { branding, paper, rows } = params;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  const maxM = paper.totalMarks ?? 100;
+  const passM = paper.passingMarks ?? Math.round(maxM * 0.4);
+  let y = drawInstituteHeader(
+    doc,
+    branding,
+    'Test Result Sheet',
+    `${paper.subjectName} | ${paper.classLevel} (${paper.group})`
+  );
+
+  // Paper Summary Card
+  doc.setFillColor(248, 250, 252);
+  doc.roundedRect(14, y, pageWidth - 28, 22, 2.5, 2.5, 'F');
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(14, y, pageWidth - 28, 22, 2.5, 2.5, 'S');
+
+  const passedCount = rows.filter((r) => r.passed).length;
+  const avgPct =
+    rows.length > 0
+      ? rows.reduce((s, r) => s + (r.maxMarks > 0 ? (r.obtainedMarks / r.maxMarks) * 100 : 0), 0) /
+        rows.length
+      : 0;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`${paper.title} (${paper.examType || 'Test'}) — ${paper.subjectName}`, 18, y + 8);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.8);
+  doc.setTextColor(51, 65, 85);
+  doc.text(
+    `Date: ${paper.date}   |   Max Marks: ${maxM}   |   Pass Marks: ${passM}   |   Passed: ${passedCount}/${rows.length}   |   Class Avg: ${avgPct.toFixed(1)}%`,
+    18,
+    y + 15.5
+  );
+  y += 28;
+
+  doc.setFillColor(10, 22, 46);
+  doc.rect(14, y, pageWidth - 28, 8.5, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(248, 250, 252);
+  doc.text('Roll #', 17, y + 5.8);
+  doc.text('Student Name', 42, y + 5.8);
+  doc.text('Obtained', 132, y + 5.8, { align: 'right' });
+  doc.text('%', 156, y + 5.8, { align: 'right' });
+  doc.text('Grade', 174, y + 5.8, { align: 'right' });
+  doc.text('Status', pageWidth - 17, y + 5.8, { align: 'right' });
+  y += 9.5;
+
+  for (const row of rows) {
+    y = ensureSpace(doc, y, 8, branding, 'Test Result Sheet', paper.subjectName);
+    const pct = row.maxMarks > 0 ? ((row.obtainedMarks / row.maxMarks) * 100).toFixed(1) : '0.0';
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(row.student.rollNo || '-', 17, y + 5);
+    doc.setFont('helvetica', 'bold');
+    doc.text(row.student.name.slice(0, 34), 42, y + 5);
+    doc.text(`${row.obtainedMarks} / ${row.maxMarks}`, 132, y + 5, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.text(`${pct}%`, 156, y + 5, { align: 'right' });
+    doc.text(row.grade, 174, y + 5, { align: 'right' });
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(row.passed ? 22 : 220, row.passed ? 163 : 38, row.passed ? 74 : 38);
+    doc.text(row.passed ? 'PASS' : 'FAIL', pageWidth - 17, y + 5, { align: 'right' });
+    doc.setDrawColor(226, 232, 240);
+    doc.line(14, y + 7.2, pageWidth - 14, y + 7.2);
+    y += 7.8;
+  }
+
+  const filename = `Test_Result_${safeFile(paper.subjectName)}_${safeFile(paper.date)}.pdf`;
+  const whatsappText = [
+    `*${branding.name || 'EMS'} — ${paper.title} Result*`,
+    `Subject: *${paper.subjectName}* (${paper.classLevel})`,
+    `Date: ${paper.date} · Max: ${maxM} · Pass: ${passM}`,
+    `Passed: ${passedCount}/${rows.length} · Average: ${avgPct.toFixed(1)}%`,
+  ].join('\n');
+
+  return finalizePdf(doc, branding, filename, `${paper.subjectName} Result Sheet`, whatsappText, '');
 }

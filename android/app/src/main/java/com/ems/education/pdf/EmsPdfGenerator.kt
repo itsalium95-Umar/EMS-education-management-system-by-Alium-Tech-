@@ -201,18 +201,96 @@ object EmsPdfGenerator {
         filterLabel: String
     ): File {
         val doc = PdfDocument()
-        val page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, 1).create())
-        val canvas = page.canvas
+        var pageNum = 1
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+        var canvas = page.canvas
 
         var y = drawHeader(canvas, branding, "EXAM DATE SHEET", filterLabel)
+        val headerBand = Paint().apply { color = Color.rgb(10, 22, 46) }
+        canvas.drawRect(36f, y, A4_WIDTH - 36f, y + 22f, headerBand)
+        canvas.drawText("Date & Time", 42f, y + 15f, textPaint(9f, true, Color.WHITE))
+        canvas.drawText("Class", 170f, y + 15f, textPaint(9f, true, Color.WHITE))
+        canvas.drawText("Subject & Syllabus", 275f, y + 15f, textPaint(9f, true, Color.WHITE))
+        canvas.drawText("Marks / Room", A4_WIDTH - 42f, y + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+        y += 28f
+
+        val linePaint = Paint().apply { color = Color.rgb(226, 232, 240); strokeWidth = 1f }
         for (item in items.sortedBy { it.date }) {
-            canvas.drawText("${item.date}  ${item.time}", 40f, y + 14f, textPaint(10f, true, Color.rgb(2, 132, 199)))
-            canvas.drawText("${item.subjectName} — ${item.title} (${item.classLevel})", 170f, y + 14f, textPaint(10f, false, Color.rgb(15, 23, 42)))
-            y += 22f
+            if (y > A4_HEIGHT - 85f) {
+                drawFooter(canvas, branding, pageNum)
+                doc.finishPage(page)
+                pageNum++
+                page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+                canvas = page.canvas
+                y = drawHeader(canvas, branding, "EXAM DATE SHEET", filterLabel)
+            }
+            canvas.drawText("${item.date} · ${item.time}", 42f, y + 12f, textPaint(9.5f, true, Color.rgb(2, 132, 199)))
+            canvas.drawText("${item.duration} (${item.examType})", 42f, y + 24f, textPaint(8.5f, false, Color.rgb(100, 116, 139)))
+            canvas.drawText("${item.classLevel} (${item.groupName})".take(20), 170f, y + 14f, textPaint(9.5f, false, Color.rgb(15, 23, 42)))
+            canvas.drawText(item.subjectName.take(24), 275f, y + 12f, textPaint(10f, true, Color.rgb(15, 23, 42)))
+            canvas.drawText((item.syllabus.ifBlank { item.title }).take(28), 275f, y + 24f, textPaint(8.5f, false, Color.rgb(71, 85, 105)))
+            val rightText = "${item.totalMarks}M (Pass ${item.passingMarks})${if (item.room.isNotBlank()) " · ${item.room}" else ""}"
+            canvas.drawText(rightText, A4_WIDTH - 42f, y + 14f, textPaint(9f, true, Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT })
+            canvas.drawLine(36f, y + 30f, A4_WIDTH - 36f, y + 30f, linePaint)
+            y += 34f
         }
-        drawFooter(canvas, branding, 1)
+
+        drawFooter(canvas, branding, pageNum)
         doc.finishPage(page)
         return writePdfFile(context, doc, "Date_Sheet_${safeName(filterLabel)}.pdf")
+    }
+
+    fun generateTestResultSheet(
+        context: Context,
+        branding: InstituteBranding,
+        paper: ExamScheduleEntity,
+        results: List<Triple<StudentEntity, Int, Boolean>>
+    ): File {
+        val doc = PdfDocument()
+        var pageNum = 1
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+        var canvas = page.canvas
+
+        var y = drawHeader(canvas, branding, "TEST RESULT SHEET", "${paper.subjectName} | ${paper.classLevel}")
+        val passedCount = results.count { it.third }
+        canvas.drawText(
+            "${paper.title} (${paper.examType}) — Date: ${paper.date} | Max: ${paper.totalMarks} | Pass: ${paper.passingMarks} | Passed: $passedCount/${results.size}",
+            40f, y + 14f, textPaint(10f, true, Color.rgb(15, 23, 42))
+        )
+        y += 30f
+
+        val headerBand = Paint().apply { color = Color.rgb(10, 22, 46) }
+        canvas.drawRect(36f, y, A4_WIDTH - 36f, y + 22f, headerBand)
+        canvas.drawText("Roll #", 42f, y + 15f, textPaint(9f, true, Color.WHITE))
+        canvas.drawText("Student Name", 110f, y + 15f, textPaint(9f, true, Color.WHITE))
+        canvas.drawText("Marks", 390f, y + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+        canvas.drawText("Grade", 460f, y + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+        canvas.drawText("Result", A4_WIDTH - 42f, y + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+        y += 28f
+
+        for ((stu, obt, passed) in results) {
+            if (y > A4_HEIGHT - 80f) {
+                drawFooter(canvas, branding, pageNum)
+                doc.finishPage(page)
+                pageNum++
+                page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+                canvas = page.canvas
+                y = drawHeader(canvas, branding, "TEST RESULT SHEET", paper.subjectName)
+            }
+            val pct = if (paper.totalMarks > 0) (obt.toDouble() / paper.totalMarks) * 100.0 else 0.0
+            val (grade, _) = AcademicLevels.calculateGrade(pct)
+            canvas.drawText(stu.rollNo.ifBlank { "-" }, 42f, y + 12f, textPaint(9.5f, false, Color.rgb(51, 65, 85)))
+            canvas.drawText(stu.name.take(30), 110f, y + 12f, textPaint(10f, true, Color.rgb(15, 23, 42)))
+            canvas.drawText("$obt / ${paper.totalMarks}", 390f, y + 12f, textPaint(10f, true, Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT })
+            canvas.drawText(grade, 460f, y + 12f, textPaint(10f, false, Color.rgb(51, 65, 85)).apply { textAlign = Paint.Align.RIGHT })
+            val resColor = if (passed) Color.rgb(22, 163, 74) else Color.rgb(220, 38, 38)
+            canvas.drawText(if (passed) "PASS" else "FAIL", A4_WIDTH - 42f, y + 12f, textPaint(9.5f, true, resColor).apply { textAlign = Paint.Align.RIGHT })
+            y += 20f
+        }
+
+        drawFooter(canvas, branding, pageNum)
+        doc.finishPage(page)
+        return writePdfFile(context, doc, "Test_Result_${safeName(paper.subjectName)}_${safeName(paper.date)}.pdf")
     }
 
     fun sharePdf(context: Context, file: File, summaryText: String) {

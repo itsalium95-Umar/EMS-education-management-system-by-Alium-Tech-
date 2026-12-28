@@ -184,7 +184,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
       <div className="glass-card space-y-3 rounded-[20px] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-[var(--text)]">
+            <h2 className="text-[15px] font-bold text-[var(--text)]">
               Staff & Payroll ({formatMonthLabel(payrollMonth)})
             </h2>
             <p className="text-xs text-[var(--muted)]">
@@ -272,7 +272,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               <div key={st.id} className="glass-card rounded-[20px] p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="truncate text-sm font-bold text-[var(--text)]">{st.name}</h3>
+                    <h3 className="truncate text-[15px] font-bold text-[var(--text)]">{st.name}</h3>
                     <p className="truncate text-xs text-[var(--muted)]">
                       {st.designation}
                       {st.subject ? ` · ${st.subject}` : ''}
@@ -371,7 +371,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
         type="button"
         onClick={openCreateForm}
         aria-label="Add Staff Member"
-        className="pressable fixed bottom-[92px] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-[18px] shadow-xl sm:right-[max(20px,calc(50%-340px))]"
+        className="pressable fixed bottom-[96px] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-[18px] shadow-xl sm:right-[max(20px,calc(50%-340px))]"
         style={{
           background: 'var(--accent)',
           color: 'var(--accent-ink)',

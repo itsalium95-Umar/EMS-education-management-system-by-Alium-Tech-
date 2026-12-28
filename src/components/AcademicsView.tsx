@@ -1,11 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Edit3,
   FileText,
+  MessageCircle,
   Plus,
   Printer,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -16,6 +20,8 @@ import {
   EMSDatabase,
   EducationSystem,
   ExamScheduleItem,
+  ExamType,
+  PaperStatus,
   ReportCard,
   ReportCardSubjectScore,
   SubjectItem,
@@ -29,7 +35,9 @@ import {
   GeneratedPdf,
   generateDateSheetPdf,
   generateReportCardPdf,
+  generateTestResultSheetPdf,
 } from '../utils/pdfGenerator';
+import { openWhatsAppText } from '../utils/share';
 
 interface AcademicsViewProps {
   db: EMSDatabase;
@@ -80,15 +88,29 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   const [subjName, setSubjName] = useState('');
   const [subjMaxMarks, setSubjMaxMarks] = useState('100');
 
-  // Schedule Modal
+  // Paper / Test Schedule State & Modal
+  const [schedScope, setSchedScope] = useState<'class' | 'all'>('class');
+  const [schedStatusFilter, setSchedStatusFilter] = useState<'All' | PaperStatus>('All');
+  const [schedSearch, setSchedSearch] = useState('');
+
   const [schedModalOpen, setSchedModalOpen] = useState(false);
   const [editingSchedId, setEditingSchedId] = useState<string | null>(null);
-  const [schedTitle, setSchedTitle] = useState('Mid-Term Exam');
+  const [schedExamType, setSchedExamType] = useState<ExamType>('Monthly Test');
+  const [schedTitle, setSchedTitle] = useState('Monthly Assessment');
   const [schedSubjectId, setSchedSubjectId] = useState('');
   const [schedCustomSubject, setSchedCustomSubject] = useState('');
   const [schedDate, setSchedDate] = useState(getTodayISO());
   const [schedTime, setSchedTime] = useState('09:00 AM');
+  const [schedDuration, setSchedDuration] = useState('2 Hours');
   const [schedRoom, setSchedRoom] = useState('');
+  const [schedTotalMarks, setSchedTotalMarks] = useState('100');
+  const [schedPassingMarks, setSchedPassingMarks] = useState('40');
+  const [schedSyllabus, setSchedSyllabus] = useState('');
+  const [schedStatus, setSchedStatus] = useState<PaperStatus>('Scheduled');
+
+  // Test Marks Sheet Modal
+  const [marksPaper, setMarksPaper] = useState<ExamScheduleItem | null>(null);
+  const [marksDraft, setMarksDraft] = useState<Record<string, number>>({});
 
   // Attendance State
   const [attDate, setAttDate] = useState(getTodayISO());
@@ -124,10 +146,26 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   }, [db.subjects, system, classLevel, group]);
 
   const matchingSchedule = useMemo(() => {
+    const q = schedSearch.trim().toLowerCase();
     return db.schedule
-      .filter((s) => s.system === system && s.classLevel === classLevel && s.group === group)
+      .filter((s) => {
+        if (schedScope === 'class') {
+          if (s.system !== system || s.classLevel !== classLevel || s.group !== group) {
+            return false;
+          }
+        }
+        const status = s.status || 'Scheduled';
+        if (schedStatusFilter !== 'All' && status !== schedStatusFilter) return false;
+        if (!q) return true;
+        return (
+          s.subjectName.toLowerCase().includes(q) ||
+          s.title.toLowerCase().includes(q) ||
+          (s.syllabus || '').toLowerCase().includes(q) ||
+          s.classLevel.toLowerCase().includes(q)
+        );
+      })
       .sort((a, b) => a.date.localeCompare(b.date));
-  }, [db.schedule, system, classLevel, group]);
+  }, [db.schedule, schedScope, system, classLevel, group, schedStatusFilter, schedSearch]);
 
   const matchingStudents = useMemo(() => {
     return db.students.filter(
@@ -191,24 +229,39 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
   /* ---------------- SCHEDULE HANDLERS ---------------- */
   const openAddScheduleModal = () => {
+    const firstSub = matchingSubjects[0];
+    const maxM = firstSub?.maxMarks || 100;
     setEditingSchedId(null);
-    setSchedTitle('Mid-Term Exam');
-    setSchedSubjectId(matchingSubjects[0]?.id || '');
+    setSchedExamType('Monthly Test');
+    setSchedTitle('Monthly Test');
+    setSchedSubjectId(firstSub?.id || '');
     setSchedCustomSubject('');
     setSchedDate(getTodayISO());
     setSchedTime('09:00 AM');
+    setSchedDuration('2 Hours');
     setSchedRoom('');
+    setSchedTotalMarks(String(maxM));
+    setSchedPassingMarks(String(Math.round(maxM * 0.4)));
+    setSchedSyllabus('');
+    setSchedStatus('Scheduled');
     setSchedModalOpen(true);
   };
 
   const openEditScheduleModal = (item: ExamScheduleItem) => {
+    const maxM = item.totalMarks ?? 100;
     setEditingSchedId(item.id);
+    setSchedExamType(item.examType || 'Monthly Test');
     setSchedTitle(item.title);
     setSchedSubjectId(item.subjectId);
     setSchedCustomSubject(item.subjectId ? '' : item.subjectName);
     setSchedDate(item.date);
     setSchedTime(item.time);
+    setSchedDuration(item.duration || '2 Hours');
     setSchedRoom(item.room);
+    setSchedTotalMarks(String(maxM));
+    setSchedPassingMarks(String(item.passingMarks ?? Math.round(maxM * 0.4)));
+    setSchedSyllabus(item.syllabus || '');
+    setSchedStatus(item.status || 'Scheduled');
     setSchedModalOpen(true);
   };
 
@@ -217,10 +270,13 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     const chosenSubject = matchingSubjects.find((s) => s.id === schedSubjectId);
     const subjectName = chosenSubject ? chosenSubject.name : schedCustomSubject.trim();
     if (!subjectName) return;
+    const totalM = Math.max(1, Number(schedTotalMarks) || chosenSubject?.maxMarks || 100);
+    const passM = Math.min(totalM, Math.max(0, Number(schedPassingMarks) || Math.round(totalM * 0.4)));
 
     const payload: ExamScheduleItem = {
       id: editingSchedId || generateId('sch'),
-      title: schedTitle.trim() || 'Examination',
+      title: schedTitle.trim() || schedExamType,
+      examType: schedExamType,
       system,
       classLevel,
       group,
@@ -228,11 +284,90 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       subjectName,
       date: schedDate,
       time: schedTime.trim() || '09:00 AM',
+      duration: schedDuration.trim() || '2 Hours',
       room: schedRoom.trim(),
+      totalMarks: totalM,
+      passingMarks: passM,
+      syllabus: schedSyllabus.trim(),
+      status: schedStatus,
     };
     if (editingSchedId) onUpdateSchedule(payload);
     else onAddSchedule(payload);
     setSchedModalOpen(false);
+  };
+
+  const openMarksSheet = (paper: ExamScheduleItem) => {
+    const enrolled = db.students.filter(
+      (s) => s.system === paper.system && s.classLevel === paper.classLevel && s.group === paper.group
+    );
+    const initial: Record<string, number> = {};
+    for (const st of enrolled) {
+      const existing = db.reportCards.find(
+        (rc) =>
+          rc.studentId === st.id &&
+          rc.examTitle === `${paper.title} — ${paper.subjectName}` &&
+          rc.termDate === paper.date
+      );
+      initial[st.id] = existing?.totalObtained ?? 0;
+    }
+    setMarksDraft(initial);
+    setMarksPaper(paper);
+  };
+
+  const handleSaveMarksSheet = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!marksPaper) return;
+    const maxM = marksPaper.totalMarks ?? 100;
+    const passM = marksPaper.passingMarks ?? Math.round(maxM * 0.4);
+    const enrolled = db.students.filter(
+      (s) =>
+        s.system === marksPaper.system &&
+        s.classLevel === marksPaper.classLevel &&
+        s.group === marksPaper.group
+    );
+
+    const rows = enrolled.map((student) => {
+      const obtained = Math.min(maxM, Math.max(0, marksDraft[student.id] || 0));
+      const pct = maxM > 0 ? (obtained / maxM) * 100 : 0;
+      const { grade, remarks } = calculateGrade(pct);
+      const passed = obtained >= passM;
+
+      const card: ReportCard = {
+        id: generateId('rc'),
+        studentId: student.id,
+        examTitle: `${marksPaper.title} — ${marksPaper.subjectName}`,
+        termDate: marksPaper.date,
+        subjects: [
+          {
+            subjectId: marksPaper.subjectId || marksPaper.id,
+            subjectName: marksPaper.subjectName,
+            maxMarks: maxM,
+            obtainedMarks: obtained,
+          },
+        ],
+        totalMax: maxM,
+        totalObtained: obtained,
+        percentage: pct,
+        grade,
+        remarks: `${passed ? 'Passed' : 'Failed'} (${remarks})`,
+        createdAt: Date.now(),
+      };
+      onSaveReportCard(card);
+      return { student, obtainedMarks: obtained, maxMarks: maxM, passingMarks: passM, grade, passed };
+    });
+
+    if (marksPaper.status !== 'Completed') {
+      onUpdateSchedule({ ...marksPaper, status: 'Completed' });
+    }
+    const paperRef = marksPaper;
+    setMarksPaper(null);
+    onPreviewPdf(
+      generateTestResultSheetPdf({
+        branding: db.settings.branding,
+        paper: paperRef,
+        rows,
+      })
+    );
   };
 
   /* ---------------- ATTENDANCE HANDLERS ---------------- */
@@ -395,87 +530,233 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       {/* ==================== 1. PAPER / TEST SCHEDULE ==================== */}
       {activeSubTab === 'schedule' && (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-[var(--text)]">
-              Date Sheet ({classLevel} · {group})
-            </h2>
-            <div className="flex gap-2">
-              {matchingSchedule.length > 0 && (
+          {/* Scope, Search & Status Filter */}
+          <div className="glass-card space-y-2.5 rounded-[20px] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-bold text-[var(--text)]">
+                  Paper &amp; Test Center
+                </h2>
+                <p className="text-[12px] text-[var(--muted)]">
+                  {schedScope === 'all'
+                    ? `All Classes (${matchingSchedule.length} papers)`
+                    : `${classLevel} · ${group} (${matchingSchedule.length} papers)`}
+                </p>
+              </div>
+              <div className="flex gap-1.5">
+                {(['class', 'all'] as const).map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    onClick={() => setSchedScope(sc)}
+                    className="pressable min-h-[34px] rounded-[10px] border border-[var(--border)] px-2.5 text-[11px] font-bold"
+                    style={
+                      schedScope === sc
+                        ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
+                        : { background: 'var(--glass-strong)', color: 'var(--text)' }
+                    }
+                  >
+                    {sc === 'class' ? 'This Class' : 'All Classes'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
+              <input
+                type="text"
+                value={schedSearch}
+                onChange={(e) => setSchedSearch(e.target.value)}
+                placeholder="Search subject, test title, or syllabus..."
+                className="glass-input !mb-0 pl-10"
+              />
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5">
+              {(['All', 'Scheduled', 'Completed', 'Postponed'] as const).map((st) => (
                 <button
+                  key={st}
                   type="button"
-                  onClick={() =>
-                    onPreviewPdf(
-                      generateDateSheetPdf({
-                        branding: db.settings.branding,
-                        items: matchingSchedule,
-                        filterLabel: `${system} — ${classLevel} (${group})`,
-                      })
-                    )
+                  onClick={() => setSchedStatusFilter(st)}
+                  className="pressable min-h-[36px] rounded-[11px] border border-[var(--border)] px-1 text-[11px] font-semibold"
+                  style={
+                    schedStatusFilter === st
+                      ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
+                      : { background: 'var(--glass-strong)', color: 'var(--text)' }
                   }
-                  className="glass-card pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-bold text-[var(--text)]"
                 >
-                  <Printer className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  <span>Print PDF</span>
+                  {st}
                 </button>
-              )}
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-2 pt-0.5">
               <button
                 type="button"
                 onClick={openAddScheduleModal}
-                className="pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-bold"
+                className="pressable flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-3 text-[12px] font-bold"
                 style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
               >
                 <Plus className="h-4 w-4" />
-                <span>Add Paper</span>
+                <span>Add Paper / Test</span>
               </button>
+              {matchingSchedule.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onPreviewPdf(
+                        generateDateSheetPdf({
+                          branding: db.settings.branding,
+                          items: matchingSchedule,
+                          filterLabel:
+                            schedScope === 'all'
+                              ? 'Complete Institute Date Sheet'
+                              : `${system} — ${classLevel} (${group})`,
+                        })
+                      )
+                    }
+                    className="glass-strong pressable flex min-h-[42px] items-center gap-1.5 rounded-[12px] px-3 text-[12px] font-bold text-[var(--text)]"
+                  >
+                    <Printer className="h-4 w-4 text-[var(--accent)]" />
+                    <span>Date Sheet PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Share Date Sheet via WhatsApp"
+                    onClick={() => {
+                      const summary = [
+                        `*${db.settings.branding.name || 'EMS'} — Exam Date Sheet*`,
+                        schedScope === 'all' ? 'All Classes' : `${system} · ${classLevel} (${group})`,
+                        ...matchingSchedule
+                          .slice(0, 15)
+                          .map(
+                            (i) =>
+                              `• ${i.date} (${i.time}): *${i.subjectName}* [${i.examType || i.title}] — Max ${i.totalMarks ?? 100}${i.room ? `, ${i.room}` : ''}`
+                          ),
+                      ].join('\n');
+                      openWhatsAppText('', summary);
+                    }}
+                    className="glass-strong pressable flex min-h-[42px] items-center gap-1.5 rounded-[12px] px-3 text-[12px] font-bold text-[var(--good)]"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    <span>Share</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
           {matchingSchedule.length === 0 ? (
             <div className="glass-card rounded-[20px] px-4 py-10 text-center">
-              <p className="text-sm font-semibold text-[var(--text)]">No Papers Scheduled</p>
-              <p className="mt-1 text-xs text-[var(--muted)]">
-                Add subjects in the Subjects tab first (or enter a paper directly) to build your Date Sheet PDF.
+              <p className="text-[14px] font-semibold text-[var(--text)]">No Papers / Tests Found</p>
+              <p className="mt-1 text-[12px] text-[var(--muted)]">
+                Tap &quot;Add Paper / Test&quot; to create weekly tests, monthly assessments, or full Date Sheets linked with your Subjects.
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5">
-              {matchingSchedule.map((item) => (
-                <div
-                  key={item.id}
-                  className="glass-card flex items-center justify-between gap-3 rounded-[18px] p-3.5"
-                >
-                  <div className="min-w-0">
-                    <h3 className="truncate text-sm font-bold text-[var(--text)]">
-                      {item.subjectName}
-                    </h3>
-                    <p className="truncate text-xs text-[var(--muted)]">
-                      {item.title}
-                      {item.room ? ` · Room ${item.room}` : ''}
-                    </p>
-                    <p className="font-mono-data mt-1 text-xs text-[var(--accent)]">
-                      {item.date} · {item.time}
-                    </p>
+            <div className="space-y-3">
+              {matchingSchedule.map((item) => {
+                const today = getTodayISO();
+                const status: PaperStatus = item.status || 'Scheduled';
+                const maxM = item.totalMarks ?? 100;
+                const passM = item.passingMarks ?? Math.round(maxM * 0.4);
+                const isToday = item.date === today;
+                const badgeText =
+                  status === 'Completed'
+                    ? 'Completed'
+                    : status === 'Postponed'
+                      ? 'Postponed'
+                      : isToday
+                        ? 'Today'
+                        : 'Scheduled';
+                const badgeColor =
+                  status === 'Completed'
+                    ? 'var(--good)'
+                    : status === 'Postponed'
+                      ? 'var(--bad)'
+                      : isToday
+                        ? 'var(--warn)'
+                        : 'var(--accent)';
+
+                return (
+                  <div key={item.id} className="glass-card space-y-2.5 rounded-[20px] p-4">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className="rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                            style={{ background: 'var(--glass-strong)', color: badgeColor, border: '1px solid var(--border)' }}
+                          >
+                            {badgeText}
+                          </span>
+                          <span className="text-[11px] font-semibold text-[var(--muted)]">
+                            {item.examType || 'Exam'} · {item.classLevel} ({item.group})
+                          </span>
+                        </div>
+                        <h3 className="mt-1.5 truncate text-[15px] font-bold text-[var(--text)]">
+                          {item.subjectName} — {item.title}
+                        </h3>
+                        <p className="font-mono-data mt-1 text-[12px] text-[var(--accent)]">
+                          {item.date} · {item.time}
+                          {item.duration ? ` (${item.duration})` : ''}
+                          {item.room ? ` · ${item.room}` : ''}
+                        </p>
+                        <p className="mt-1 text-[12px] text-[var(--muted)]">
+                          Marks: <strong className="text-[var(--text)]">{maxM}</strong> (Pass {passM})
+                          {item.syllabus ? ` · Syllabus: ${item.syllabus}` : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => openMarksSheet(item)}
+                        className="pressable flex min-h-[36px] items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-bold"
+                        style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+                      >
+                        <ClipboardCheck className="h-3.5 w-3.5" />
+                        <span>Enter Marks &amp; Result PDF</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateSchedule({
+                            ...item,
+                            status: status === 'Completed' ? 'Scheduled' : 'Completed',
+                          })
+                        }
+                        className="glass-strong pressable flex min-h-[36px] items-center gap-1 rounded-[11px] px-2.5 text-[11px] font-semibold text-[var(--text)]"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[var(--good)]" />
+                        <span>{status === 'Completed' ? 'Reopen' : 'Done'}</span>
+                      </button>
+
+                      <div className="ml-auto flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditScheduleModal(item)}
+                          aria-label="Edit paper"
+                          className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--text)]"
+                        >
+                          <Edit3 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteSchedule(item.id)}
+                          aria-label="Delete paper"
+                          className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--bad)]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => openEditScheduleModal(item)}
-                      aria-label="Edit paper"
-                      className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--text)]"
-                    >
-                      <Edit3 className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteSchedule(item.id)}
-                      aria-label="Delete paper"
-                      className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--bad)]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -979,22 +1260,27 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
         </div>
       )}
 
-      {/* SCHEDULE MODAL */}
+      {/* COMPLETE PAPER / TEST MODAL */}
       {schedModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Schedule Editor"
+          aria-label="Paper & Test Editor"
         >
           <form
             onSubmit={handleSaveSchedule}
-            className="glass-strong w-full max-w-md rounded-t-[24px] p-4 sm:rounded-[24px]"
+            className="glass-strong flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
           >
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--text)]">
-                {editingSchedId ? 'Edit Paper Schedule' : 'Add Paper / Test'}
-              </h3>
+            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
+              <div>
+                <h3 className="text-[15px] font-bold text-[var(--text)]">
+                  {editingSchedId ? 'Edit Paper / Test' : 'Schedule Paper / Test'}
+                </h3>
+                <p className="text-[11px] text-[var(--muted)]">
+                  {system} · {classLevel} ({group})
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setSchedModalOpen(false)}
@@ -1004,13 +1290,40 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Exam / Test Title</label>
+                <label className="mb-1.5 block text-[12px] text-[var(--muted)]">Exam / Test Type</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {(['Weekly Test', 'Monthly Test', 'Mid-Term', 'Final Term', 'Pre-Board'] as const).map(
+                    (type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => {
+                          setSchedExamType(type);
+                          if (!editingSchedId) setSchedTitle(type);
+                        }}
+                        className="pressable min-h-[34px] rounded-[10px] border border-[var(--border)] px-2.5 text-[11px] font-semibold"
+                        style={
+                          schedExamType === type
+                            ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
+                            : { background: 'var(--glass)', color: 'var(--text)' }
+                        }
+                      >
+                        {type}
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] text-[var(--muted)]">Paper / Test Title</label>
                 <input
                   type="text"
                   value={schedTitle}
                   onChange={(e) => setSchedTitle(e.target.value)}
+                  placeholder="e.g. Unit 1–3 Test"
                   className="glass-input !mb-0"
                   required
                 />
@@ -1018,15 +1331,25 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
               {matchingSubjects.length > 0 ? (
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Subject (from Subjects Manager)</label>
+                  <label className="mb-1 block text-[12px] text-[var(--muted)]">
+                    Subject (auto-fills Max Marks)
+                  </label>
                   <select
                     value={schedSubjectId}
-                    onChange={(e) => setSchedSubjectId(e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSchedSubjectId(nextId);
+                      const sub = matchingSubjects.find((x) => x.id === nextId);
+                      if (sub) {
+                        setSchedTotalMarks(String(sub.maxMarks));
+                        setSchedPassingMarks(String(Math.round(sub.maxMarks * 0.4)));
+                      }
+                    }}
                     className="glass-input !mb-0"
                   >
                     {matchingSubjects.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.name}
+                        {s.name} (Max {s.maxMarks})
                       </option>
                     ))}
                     <option value="">Other (Custom Subject)</option>
@@ -1036,7 +1359,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
               {(!schedSubjectId || matchingSubjects.length === 0) && (
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Subject Name *</label>
+                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Subject Name *</label>
                   <input
                     type="text"
                     value={schedCustomSubject}
@@ -1050,7 +1373,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Date</label>
+                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Exam Date</label>
                   <input
                     type="date"
                     value={schedDate}
@@ -1060,7 +1383,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[var(--muted)]">Time</label>
+                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Start Time</label>
                   <input
                     type="text"
                     value={schedTime}
@@ -1072,23 +1395,197 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Duration</label>
+                  <input
+                    type="text"
+                    value={schedDuration}
+                    onChange={(e) => setSchedDuration(e.target.value)}
+                    placeholder="e.g. 2 Hours"
+                    className="glass-input !mb-0"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Room / Hall</label>
+                  <input
+                    type="text"
+                    value={schedRoom}
+                    onChange={(e) => setSchedRoom(e.target.value)}
+                    placeholder="e.g. Hall A"
+                    className="glass-input !mb-0"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Total Marks</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={schedTotalMarks}
+                    onChange={(e) => setSchedTotalMarks(e.target.value)}
+                    className="glass-input !mb-0"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] text-[var(--muted)]">Passing Marks</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={schedPassingMarks}
+                    onChange={(e) => setSchedPassingMarks(e.target.value)}
+                    className="glass-input !mb-0"
+                    required
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Room / Hall (Optional)</label>
+                <label className="mb-1 block text-[12px] text-[var(--muted)]">Syllabus / Topics (Optional)</label>
                 <input
                   type="text"
-                  value={schedRoom}
-                  onChange={(e) => setSchedRoom(e.target.value)}
-                  placeholder="e.g. Hall A"
+                  value={schedSyllabus}
+                  onChange={(e) => setSchedSyllabus(e.target.value)}
+                  placeholder="e.g. Chapters 1–4, Numericals"
                   className="glass-input !mb-0"
                 />
               </div>
 
+              <div>
+                <label className="mb-1 block text-[12px] text-[var(--muted)]">Status</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['Scheduled', 'Completed', 'Postponed'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setSchedStatus(st)}
+                      className="pressable min-h-[38px] rounded-[11px] border border-[var(--border)] text-[11px] font-bold"
+                      style={
+                        schedStatus === st
+                          ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'transparent' }
+                          : { background: 'var(--glass)', color: 'var(--text)' }
+                      }
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-[var(--border)] p-4">
               <button
                 type="submit"
-                className="pressable min-h-[44px] w-full rounded-[14px] text-xs font-bold"
+                className="pressable min-h-[46px] w-full rounded-[14px] text-[13px] font-bold"
                 style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
               >
-                Save Paper Schedule
+                Save Paper / Test Schedule
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* TEST MARKS ENTRY & RESULT SHEET MODAL */}
+      {marksPaper && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Test Marks Entry"
+        >
+          <form
+            onSubmit={handleSaveMarksSheet}
+            className="glass-strong flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
+              <div className="min-w-0">
+                <h3 className="truncate text-[15px] font-bold text-[var(--text)]">
+                  Enter Marks — {marksPaper.subjectName}
+                </h3>
+                <p className="truncate text-[11px] text-[var(--muted)]">
+                  {marksPaper.title} · {marksPaper.classLevel} ({marksPaper.group}) · Max {marksPaper.totalMarks ?? 100}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMarksPaper(null)}
+                className="glass-card grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-[var(--text)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+              {(() => {
+                const enrolled = db.students.filter(
+                  (s) =>
+                    s.system === marksPaper.system &&
+                    s.classLevel === marksPaper.classLevel &&
+                    s.group === marksPaper.group
+                );
+                const maxM = marksPaper.totalMarks ?? 100;
+                const passM = marksPaper.passingMarks ?? Math.round(maxM * 0.4);
+                if (enrolled.length === 0) {
+                  return (
+                    <div className="glass-card rounded-[16px] p-6 text-center text-[12px] text-[var(--muted)]">
+                      No students enrolled in {marksPaper.classLevel} ({marksPaper.group}) yet.
+                    </div>
+                  );
+                }
+                return enrolled.map((stu) => {
+                  const obt = marksDraft[stu.id] ?? 0;
+                  const passed = obt >= passM;
+                  return (
+                    <div
+                      key={stu.id}
+                      className="glass-card flex items-center justify-between gap-3 rounded-[14px] px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-bold text-[var(--text)]">{stu.name}</div>
+                        <div className="text-[11px] text-[var(--muted)]">
+                          Roll #{stu.rollNo || 'N/A'} ·{' '}
+                          <span style={{ color: passed ? 'var(--good)' : 'var(--bad)' }}>
+                            {passed ? 'Pass' : 'Below Pass'}
+                          </span>
+                        </div>
+                      </div>
+                      <input
+                        type="number"
+                        min="0"
+                        max={maxM}
+                        aria-label={`${stu.name} marks`}
+                        value={obt}
+                        onChange={(e) => {
+                          const val = Math.min(maxM, Math.max(0, Number(e.target.value) || 0));
+                          setMarksDraft((prev) => ({ ...prev, [stu.id]: val }));
+                        }}
+                        className="glass-input !mb-0 !w-24 text-right font-mono-data"
+                      />
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+
+            <div className="border-t border-[var(--border)] p-4">
+              <button
+                type="submit"
+                disabled={
+                  db.students.filter(
+                    (s) =>
+                      s.system === marksPaper.system &&
+                      s.classLevel === marksPaper.classLevel &&
+                      s.group === marksPaper.group
+                  ).length === 0
+                }
+                className="pressable min-h-[46px] w-full rounded-[14px] text-[13px] font-bold disabled:opacity-40"
+                style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+              >
+                Save Marks &amp; Export Result Sheet PDF
               </button>
             </div>
           </form>

@@ -1,6 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#000000"/>
-  <rect x="16" y="16" width="480" height="480" rx="100" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="6"/>
-  <rect x="116" y="116" width="280" height="280" rx="64" fill="#38bdf8"/>
-  <path d="M192 184h128v32h-92v38h78v32h-78v42h92v32H192V184z" fill="#021019"/>
+  <defs>
+    <linearGradient id="emsBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#061224"/>
+      <stop offset="55%" stop-color="#0A1E3D"/>
+      <stop offset="100%" stop-color="#0E2F5A"/>
+    </linearGradient>
+    <radialGradient id="emsGlow" cx="50%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wingLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <linearGradient id="wingRight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Play Store Squircle Background -->
+  <rect width="512" height="512" rx="116" fill="url(#emsBg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#emsGlow)"/>
+  <rect x="10" y="10" width="492" height="492" rx="108" fill="none" stroke="#BAE6FD" stroke-opacity="0.22" stroke-width="4"/>
+
+  <!-- Top Academic Diamond Crest -->
+  <path d="M256 106 L326 146 L256 186 L186 146 Z" fill="#38BDF8"/>
+  <path d="M256 106 L326 146 L256 186 Z" fill="#7DD3FC" fill-opacity="0.55"/>
+
+  <!-- Minimalist Open Book Left Wing -->
+  <path d="M126 196 C126 184 136 176 148 180 L244 212 C249 214 252 219 252 224 L252 372 C252 380 244 385 236 382 L138 348 C131 345 126 338 126 330 Z" fill="url(#wingLeft)"/>
+
+  <!-- Minimalist Open Book Right Wing -->
+  <path d="M386 196 C386 184 376 176 364 180 L268 212 C263 214 260 219 260 224 L260 372 C260 380 268 385 276 382 L374 348 C381 345 386 338 386 330 Z" fill="url(#wingRight)"/>
+
+  <!-- Subtle Inner Spine Accent -->
+  <rect x="251" y="218" width="10" height="162" rx="5" fill="#061224" fill-opacity="0.35"/>
 </svg>

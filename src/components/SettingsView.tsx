@@ -99,7 +99,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     <div className="space-y-4">
       {/* 1. Liquid Glass Skins */}
       <section className="glass-card rounded-[20px] p-4">
-        <h2 className="mb-3 text-sm font-bold text-[var(--text)]">Liquid Glass Skins</h2>
+        <h2 className="mb-3 text-[15px] font-bold text-[var(--text)]">Liquid Glass Skins</h2>
         <div className="grid grid-cols-2 gap-2.5">
           {SKINS.map((skin) => {
             const active = settings.theme === skin.id;
@@ -136,13 +136,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* 2. Institute Branding */}
       <section className="glass-card space-y-3 rounded-[20px] p-4">
-        <h2 className="text-sm font-bold text-[var(--text)]">Institute Branding</h2>
+        <h2 className="text-[15px] font-bold text-[var(--text)]">Institute Branding</h2>
         <div className="flex items-center gap-3">
           {settings.branding.logoDataUrl ? (
             <img
               src={settings.branding.logoDataUrl}
               alt="Institute Logo"
               referrerPolicy="no-referrer"
+              className="h-14 w-14 rounded-[14px] border border-[var(--border)] object-cover"
+            />
+          ) : (settings.branding.name || 'EMS').trim().toUpperCase() === 'EMS' ? (
+            <img
+              src="/pwa-192x192.png"
+              alt="EMS Logo"
               className="h-14 w-14 rounded-[14px] border border-[var(--border)] object-cover"
             />
           ) : (
@@ -235,7 +241,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* 3. Class Level System & Subjects Shortcut */}
       <section className="glass-card space-y-3 rounded-[20px] p-4">
-        <h2 className="text-sm font-bold text-[var(--text)]">Class Level System</h2>
+        <h2 className="text-[15px] font-bold text-[var(--text)]">Class Level System</h2>
         <div className="grid grid-cols-2 gap-2">
           {(['PACTA', 'CAMBRIDGE'] as EducationSystem[]).map((sys) => (
             <button
@@ -270,7 +276,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <section className="glass-card space-y-2.5 rounded-[20px] p-4">
         <div className="flex items-center gap-2">
           <Bell className="h-4 w-4 text-[var(--accent)]" />
-          <h2 className="text-sm font-bold text-[var(--text)]">Offline Alerts & Reminders</h2>
+          <h2 className="text-[15px] font-bold text-[var(--text)]">Offline Alerts & Reminders</h2>
         </div>
 
         {(
@@ -315,7 +321,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* 5. Offline Backup & Restore */}
       <section className="glass-card space-y-3 rounded-[20px] p-4">
-        <h2 className="text-sm font-bold text-[var(--text)]">Offline Backup & Restore</h2>
+        <h2 className="text-[15px] font-bold text-[var(--text)]">Offline Backup & Restore</h2>
         <p className="text-xs text-[var(--muted)]">
           Export your complete offline database (students, staff, fees, attendance, report cards, subjects & branding) as a portable JSON file.
         </p>

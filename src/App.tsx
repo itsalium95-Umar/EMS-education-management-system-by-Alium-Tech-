@@ -350,7 +350,20 @@ export default function App() {
               })
             }
             onSaveReportCard={(rc: ReportCard) =>
-              setDb((prev) => ({ ...prev, reportCards: [rc, ...prev.reportCards] }))
+              setDb((prev) => {
+                const idx = prev.reportCards.findIndex(
+                  (r) =>
+                    r.studentId === rc.studentId &&
+                    r.examTitle === rc.examTitle &&
+                    r.termDate === rc.termDate
+                );
+                if (idx >= 0) {
+                  const next = [...prev.reportCards];
+                  next[idx] = { ...rc, id: prev.reportCards[idx].id };
+                  return { ...prev, reportCards: next };
+                }
+                return { ...prev, reportCards: [rc, ...prev.reportCards] };
+              })
             }
             onDeleteReportCard={(id: string) =>
               setDb((prev) => ({

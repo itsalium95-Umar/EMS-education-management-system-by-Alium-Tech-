@@ -364,7 +364,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       </div>
 
       {/* Search & Filters */}
-      <div className="glass-card space-y-2.5 rounded-[20px] p-3.5">
+      <div className="glass-card space-y-2.5 rounded-[20px] p-4">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
           <input
@@ -453,7 +453,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                             onClick={() => setSelectedStudentId(stu.id)}
                             className="min-w-0 text-left"
                           >
-                            <h3 className="truncate text-sm font-bold text-[var(--text)]">
+                            <h3 className="truncate text-[15px] font-bold text-[var(--text)]">
                               {stu.name}
                             </h3>
                             <p className="truncate text-xs text-[var(--muted)]">
@@ -526,7 +526,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             type="button"
             onClick={openCreateStudent}
             aria-label="Add Student"
-            className="pressable fixed bottom-[92px] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-[18px] shadow-xl sm:right-[max(20px,calc(50%-340px))]"
+            className="pressable fixed bottom-[96px] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-[18px] shadow-xl sm:right-[max(20px,calc(50%-340px))]"
             style={{
               background: 'var(--accent)',
               color: 'var(--accent-ink)',
@@ -544,7 +544,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           <div className="glass-card space-y-3 rounded-[20px] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-bold text-[var(--text)]">
+                <h2 className="text-[15px] font-bold text-[var(--text)]">
                   Fee Dashboard ({formatMonthLabel(feeMonth)})
                 </h2>
                 <p className="text-xs text-[var(--muted)]">
@@ -623,7 +623,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   <div key={stu.id} className="glass-card rounded-[20px] p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="truncate text-sm font-bold text-[var(--text)]">{stu.name}</h3>
+                        <h3 className="truncate text-[15px] font-bold text-[var(--text)]">{stu.name}</h3>
                         <p className="truncate text-xs text-[var(--muted)]">
                           Roll #{stu.rollNo || 'N/A'} · {stu.classLevel} ({stu.group})
                         </p>

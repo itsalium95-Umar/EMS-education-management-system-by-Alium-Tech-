@@ -86,9 +86,19 @@ export interface SubjectItem {
   maxMarks: number;
 }
 
+export type ExamType =
+  | 'Weekly Test'
+  | 'Monthly Test'
+  | 'Mid-Term'
+  | 'Final Term'
+  | 'Pre-Board';
+
+export type PaperStatus = 'Scheduled' | 'Completed' | 'Postponed';
+
 export interface ExamScheduleItem {
   id: string;
   title: string;
+  examType?: ExamType;
   system: EducationSystem;
   classLevel: string;
   group: string;
@@ -96,7 +106,12 @@ export interface ExamScheduleItem {
   subjectName: string;
   date: string; // YYYY-MM-DD
   time: string; // e.g., 09:00 AM
+  duration?: string; // e.g., 2 Hours
   room: string;
+  totalMarks?: number;
+  passingMarks?: number;
+  syllabus?: string;
+  status?: PaperStatus;
 }
 
 export interface AttendanceRecord {

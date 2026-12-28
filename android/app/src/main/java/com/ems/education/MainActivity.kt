@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -124,25 +127,33 @@ class MainActivity : ComponentActivity() {
                                     AsyncImage(
                                         model = File(branding.logoPath),
                                         contentDescription = branding.name,
-                                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+                                    )
+                                } else if (branding.name.isBlank() || branding.name.trim().equals("EMS", ignoreCase = true)) {
+                                    Image(
+                                        painter = painterResource(id = R.mipmap.ic_launcher),
+                                        contentDescription = "EMS Logo",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
                                     )
                                 } else {
                                     Box(
                                         modifier = Modifier
-                                            .size(42.dp)
+                                            .size(44.dp)
                                             .clip(RoundedCornerShape(14.dp))
                                             .background(p.accent),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            branding.name.take(1).uppercase().ifBlank { "E" },
+                                            branding.name.take(1).uppercase(),
                                             fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 16.sp,
+                                            fontSize = 17.sp,
                                             color = p.accentInk
                                         )
                                     }
                                 }
-                                Column {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(branding.name.ifBlank { "EMS" }, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(branding.tagline, fontSize = 12.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
@@ -271,10 +282,10 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
                             .fillMaxWidth()
                             .crystalGlass(p, 24.dp, strong = true)
-                            .padding(8.dp),
+                            .padding(6.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val tabs = listOf(
@@ -295,12 +306,12 @@ class MainActivity : ComponentActivity() {
                                         activeTab = idx
                                         if (idx == 1) studentsFeeMode = false
                                     }
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = 8.dp, horizontal = 2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Icon(icon, contentDescription = label, tint = if (selected) p.accentInk else p.muted, modifier = Modifier.size(18.dp))
-                                Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (selected) p.accentInk else p.muted, maxLines = 1)
+                                Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (selected) p.accentInk else p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

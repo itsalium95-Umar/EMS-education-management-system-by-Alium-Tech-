@@ -134,6 +134,7 @@ data class SubjectEntity(
 data class ExamScheduleEntity(
     @PrimaryKey val id: String,
     val title: String,
+    val examType: String = "Monthly Test",
     val system: String,
     val classLevel: String,
     val groupName: String,
@@ -141,7 +142,12 @@ data class ExamScheduleEntity(
     val subjectName: String,
     val date: String,
     val time: String,
-    val room: String
+    val duration: String = "2 Hours",
+    val room: String,
+    val totalMarks: Int = 100,
+    val passingMarks: Int = 40,
+    val syllabus: String = "",
+    val status: String = "Scheduled" // Scheduled | Completed | Postponed
 )
 
 @Entity(tableName = "attendance")

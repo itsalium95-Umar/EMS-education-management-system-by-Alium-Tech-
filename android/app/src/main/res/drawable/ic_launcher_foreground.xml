@@ -4,10 +4,23 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Adaptive icon safe zone (centered 66dp region) -->
+    <!-- Top Academic Diamond -->
     <path
         android:fillColor="#38BDF8"
-        android:pathData="M28,24L80,24A8,8 0 0,1 88,32L88,76A8,8 0 0,1 80,84L28,84A8,8 0 0,1 20,76L20,32A8,8 0 0,1 28,24Z" />
+        android:pathData="M54,26 L68,34 L54,42 L40,34 Z" />
     <path
-        android:fillColor="#021019"
-        android:pathData="M38,36h32v7h-24v8h20v7h-20v9h24v7H38z" />
+        android:fillColor="#7DD3FC"
+        android:fillAlpha="0.6"
+        android:pathData="M54,26 L68,34 L54,42 Z" />
+
+    <!-- Minimalist Open Book Left Wing -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M28,44 C28,41.6 30,40 32.5,40.8 L51.5,47.2 C52.5,47.5 53,48.4 53,49.5 L53,77 C53,78.6 51.4,79.6 49.8,79 L30.5,72.4 C29,71.8 28,70.4 28,68.8 Z" />
+
+    <!-- Minimalist Open Book Right Wing -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M80,44 C80,41.6 78,40 75.5,40.8 L56.5,47.2 C55.5,47.5 55,48.4 55,49.5 L55,77 C55,78.6 56.6,79.6 58.2,79 L77.5,72.4 C79,71.8 80,70.4 80,68.8 Z" />
 </vector>

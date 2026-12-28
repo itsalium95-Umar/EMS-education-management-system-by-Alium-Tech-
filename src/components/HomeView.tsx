@@ -95,8 +95,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           onClick={() => onNavigate('students')}
           className="glass-card pressable rounded-[20px] p-4 text-left"
         >
-          <div className="text-xs text-[var(--muted)]">Students</div>
-          <div className="tabular-nums mt-1 text-2xl font-extrabold text-[var(--text)]">
+          <div className="text-xs font-medium text-[var(--muted)]">Students</div>
+          <div className="tabular-nums mt-1 text-xl font-extrabold text-[var(--text)] sm:text-2xl">
             {totalStudents}
           </div>
         </button>
@@ -106,8 +106,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           onClick={() => onNavigate('academics', 'attendance')}
           className="glass-card pressable rounded-[20px] p-4 text-left"
         >
-          <div className="text-xs text-[var(--muted)]">Attendance Today</div>
-          <div className="tabular-nums mt-1 text-2xl font-extrabold text-[var(--text)]">
+          <div className="text-xs font-medium text-[var(--muted)]">Attendance Today</div>
+          <div className="tabular-nums mt-1 text-xl font-extrabold text-[var(--text)] sm:text-2xl">
             {attendancePct}%
           </div>
         </button>
@@ -117,7 +117,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           onClick={onQuickCollectFee}
           className="glass-card pressable rounded-[20px] p-4 text-left"
         >
-          <div className="text-xs text-[var(--muted)]">Fees Collected</div>
+          <div className="text-xs font-medium text-[var(--muted)]">Fees Collected</div>
           <div className="tabular-nums mt-1 truncate text-xl font-extrabold text-[var(--text)] sm:text-2xl">
             Rs {monthlyCollected.toLocaleString()}
           </div>
@@ -128,8 +128,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           onClick={() => onNavigate('staff')}
           className="glass-card pressable rounded-[20px] p-4 text-left"
         >
-          <div className="text-xs text-[var(--muted)]">Staff</div>
-          <div className="tabular-nums mt-1 text-2xl font-extrabold text-[var(--text)]">
+          <div className="text-xs font-medium text-[var(--muted)]">Staff</div>
+          <div className="tabular-nums mt-1 text-xl font-extrabold text-[var(--text)] sm:text-2xl">
             {totalStaff}
           </div>
         </button>
@@ -137,7 +137,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Spacious 2-Column Quick Actions */}
       <section>
-        <h2 className="mb-3 text-sm font-bold text-[var(--text)]">Quick Actions</h2>
+        <h2 className="mb-3 text-[15px] font-bold text-[var(--text)]">Quick Actions</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {quickActions.map(({ label, Icon, onClick }) => (
             <button
@@ -164,7 +164,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {totalStudents > 0 ? (
         <section className="glass-card rounded-[20px] p-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-[var(--text)]">Monthly Fee Overview</h2>
+            <h2 className="text-[15px] font-bold text-[var(--text)]">Monthly Fee Overview</h2>
             <button
               type="button"
               onClick={onQuickCollectFee}
@@ -202,7 +202,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           >
             <GraduationCap className="h-5 w-5" />
           </div>
-          <h2 className="text-sm font-bold text-[var(--text)]">Ready for Your Institute</h2>
+          <h2 className="text-[15px] font-bold text-[var(--text)]">Ready for Your Institute</h2>
           <p className="mt-1 text-xs text-[var(--muted)]">
             100% offline workspace with zero sample data. Start by adding your first student or customizing your institute branding in Settings.
           </p>
@@ -213,7 +213,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {upcomingPapers.length > 0 && (
         <section className="glass-card rounded-[20px] p-4">
           <div className="mb-2.5 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[var(--text)]">Upcoming Papers</h2>
+            <h2 className="text-[15px] font-bold text-[var(--text)]">Upcoming Papers</h2>
             <button
               type="button"
               onClick={() => onNavigate('academics', 'schedule')}

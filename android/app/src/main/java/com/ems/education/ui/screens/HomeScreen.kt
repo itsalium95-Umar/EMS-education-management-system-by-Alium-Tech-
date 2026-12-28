@@ -46,7 +46,7 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 112.dp),
+        contentPadding = PaddingValues(bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -65,7 +65,7 @@ fun HomeScreen(
         item {
             Text(
                 text = "Quick Actions",
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.text,
                 modifier = Modifier.padding(top = 4.dp)
@@ -154,6 +154,6 @@ private fun QuickActionTile(label: String, icon: ImageVector, modifier: Modifier
             Icon(icon, contentDescription = label, tint = p.accentInk, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.height(10.dp))
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

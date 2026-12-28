@@ -23,21 +23,27 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             src={branding.logoDataUrl}
             alt={branding.name || 'Institute Logo'}
             referrerPolicy="no-referrer"
-            className="h-[42px] w-[42px] shrink-0 rounded-[14px] border border-[var(--border)] object-cover"
+            className="h-11 w-11 shrink-0 rounded-[14px] border border-[var(--border)] object-cover"
+          />
+        ) : !branding.name || branding.name.trim().toUpperCase() === 'EMS' ? (
+          <img
+            src="/pwa-192x192.png"
+            alt="EMS Logo"
+            className="h-11 w-11 shrink-0 rounded-[14px] border border-[var(--border)] object-cover"
           />
         ) : (
           <div
-            className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[14px] text-base font-extrabold"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-base font-extrabold"
             style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
           >
             {initial}
           </div>
         )}
         <div className="min-w-0">
-          <h1 className="truncate text-base font-bold text-[var(--text)]">
+          <h1 className="truncate text-[16px] font-bold leading-tight text-[var(--text)]">
             {branding.name || 'EMS'}
           </h1>
-          <p className="truncate text-xs text-[var(--muted)]">
+          <p className="mt-0.5 truncate text-[12px] leading-tight text-[var(--muted)]">
             {branding.tagline || 'Education Management System'}
           </p>
         </div>

@@ -87,10 +87,13 @@ object EmsBackupManager {
             put("schedule", JSONArray().apply {
                 dao.getAllSchedule().forEach { sch ->
                     put(JSONObject().apply {
-                        put("id", sch.id); put("title", sch.title); put("system", sch.system)
-                        put("classLevel", sch.classLevel); put("groupName", sch.groupName)
+                        put("id", sch.id); put("title", sch.title); put("examType", sch.examType)
+                        put("system", sch.system); put("classLevel", sch.classLevel); put("groupName", sch.groupName)
                         put("subjectId", sch.subjectId); put("subjectName", sch.subjectName)
-                        put("date", sch.date); put("time", sch.time); put("room", sch.room)
+                        put("date", sch.date); put("time", sch.time); put("duration", sch.duration)
+                        put("room", sch.room); put("totalMarks", sch.totalMarks)
+                        put("passingMarks", sch.passingMarks); put("syllabus", sch.syllabus)
+                        put("status", sch.status)
                     })
                 }
             })
@@ -202,10 +205,14 @@ object EmsBackupManager {
                 val o = arr.getJSONObject(i)
                 add(ExamScheduleEntity(
                     id = o.getString("id"), title = o.optString("title"),
+                    examType = o.optString("examType", "Monthly Test"),
                     system = o.optString("system", "PACTA"), classLevel = o.optString("classLevel"),
                     groupName = o.optString("groupName"), subjectId = o.optString("subjectId"),
                     subjectName = o.optString("subjectName"), date = o.optString("date"),
-                    time = o.optString("time"), room = o.optString("room")
+                    time = o.optString("time"), duration = o.optString("duration", "2 Hours"),
+                    room = o.optString("room"), totalMarks = o.optInt("totalMarks", 100),
+                    passingMarks = o.optInt("passingMarks", 40), syllabus = o.optString("syllabus"),
+                    status = o.optString("status", "Scheduled")
                 ))
             }
         }

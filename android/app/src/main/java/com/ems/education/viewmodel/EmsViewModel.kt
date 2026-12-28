@@ -124,7 +124,15 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteSchedule(id: String) = viewModelScope.launch { dao.deleteScheduleById(id) }
 
     fun setAttendance(record: AttendanceEntity) = viewModelScope.launch { dao.upsertAttendance(record) }
-    fun saveReportCard(card: ReportCardEntity) = viewModelScope.launch { dao.upsertReportCard(card) }
+    fun saveReportCard(card: ReportCardEntity) = viewModelScope.launch {
+        val existing = reportCards.value.firstOrNull {
+            it.studentId == card.studentId &&
+                it.examTitle == card.examTitle &&
+                it.termDate == card.termDate
+        }
+        val toSave = if (existing != null) card.copy(id = existing.id) else card
+        dao.upsertReportCard(toSave)
+    }
     fun deleteReportCard(id: String) = viewModelScope.launch { dao.deleteReportCardById(id) }
 
     fun exportBackup(uri: Uri) = viewModelScope.launch {

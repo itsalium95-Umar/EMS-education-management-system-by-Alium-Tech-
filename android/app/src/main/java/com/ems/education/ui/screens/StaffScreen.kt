@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -14,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ems.education.model.*
@@ -52,15 +54,16 @@ fun StaffScreen(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 112.dp),
+            contentPadding = PaddingValues(bottom = 116.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
-                    placeholder = { Text("Search staff by name, role, subject...", color = p.muted) },
+                    placeholder = { Text("Search staff by name, role, subject...", color = p.muted, fontSize = 13.sp) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -83,13 +86,13 @@ fun StaffScreen(
                     val pay = payroll.firstOrNull { it.staffId == member.id && it.month == month }
                     val isPaid = pay?.status == "Paid"
                     Column(
-                        modifier = Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(14.dp),
+                        modifier = Modifier.fillMaxWidth().crystalGlass(p, 20.dp).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(member.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
-                                Text("${member.designation} · ${member.subject}", fontSize = 12.sp, color = p.muted)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(member.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${member.designation} · ${member.subject}", fontSize = 12.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("Salary: Rs ${member.monthlySalary}", fontSize = 12.sp, color = p.accent)
                             }
                             TextButton(onClick = {
@@ -126,7 +129,7 @@ fun StaffScreen(
             onClick = { editingStaff = null; showForm = true },
             containerColor = p.accent,
             contentColor = p.accentInk,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 92.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 96.dp)
         ) {
             Icon(Icons.Default.Add, contentDescription = "Add Staff")
         }

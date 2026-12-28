@@ -88,7 +88,7 @@ fun StudentsScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 112.dp),
+            contentPadding = PaddingValues(bottom = 116.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -109,7 +109,7 @@ fun StudentsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .crystalGlass(p, 20.dp)
-                        .padding(14.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedTextField(
@@ -179,8 +179,8 @@ fun StudentsScreen(
                             .fillMaxWidth()
                             .crystalGlass(p, 20.dp)
                             .clickable { selectedProfile = stu }
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (stu.photoPath.isNotBlank() && File(stu.photoPath).exists()) {
@@ -248,7 +248,7 @@ fun StudentsScreen(
                 contentColor = p.accentInk,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 4.dp, bottom = 92.dp)
+                    .padding(end = 4.dp, bottom = 96.dp)
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Add Student")
             }
@@ -314,10 +314,11 @@ private fun SegmentedChip(label: String, selected: Boolean, modifier: Modifier =
             .height(40.dp)
             .clip(RoundedCornerShape(13.dp))
             .background(if (selected) p.accent else p.glassStrong)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (selected) p.accentInk else p.text)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (selected) p.accentInk else p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -9,6 +9,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.ems.education.model.*
 import kotlinx.coroutines.flow.Flow
 
@@ -167,7 +169,7 @@ interface EmsDao {
         AttendanceEntity::class,
         ReportCardEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class EmsDatabase : RoomDatabase() {
@@ -177,13 +179,27 @@ abstract class EmsDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: EmsDatabase? = null
 
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE exam_schedule ADD COLUMN examType TEXT NOT NULL DEFAULT 'Monthly Test'")
+                db.execSQL("ALTER TABLE exam_schedule ADD COLUMN duration TEXT NOT NULL DEFAULT '2 Hours'")
+                db.execSQL("ALTER TABLE exam_schedule ADD COLUMN totalMarks INTEGER NOT NULL DEFAULT 100")
+                db.execSQL("ALTER TABLE exam_schedule ADD COLUMN passingMarks INTEGER NOT NULL DEFAULT 40")
+                db.execSQL("ALTER TABLE exam_schedule ADD COLUMN syllabus TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE exam_schedule ADD COLUMN status TEXT NOT NULL DEFAULT 'Scheduled'")
+            }
+        }
+
         fun getInstance(context: Context): EmsDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     EmsDatabase::class.java,
                     "ems_offline_room.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }
