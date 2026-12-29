@@ -261,6 +261,16 @@ fun AcademicsScreen(
         }
     }
 
+    val visibleSubjects = remember(matchingSubjects, subjSearch) {
+        val qSubj = subjSearch.trim()
+        if (qSubj.isEmpty()) matchingSubjects
+        else matchingSubjects.filter {
+            it.name.contains(qSubj, true) ||
+                it.classLevel.contains(qSubj, true) ||
+                it.groupName.contains(qSubj, true)
+        }
+    }
+
     val attendanceMapForDay = remember(attendance, attDate) {
         attendance.filter { it.date == attDate }.associate { it.studentId to it.status }
     }
@@ -1538,15 +1548,6 @@ fun AcademicsScreen(
 
             // 3: SUBJECTS MANAGER
             3 -> {
-                val qSubj = subjSearch.trim()
-                val visibleSubjects = remember(matchingSubjects, qSubj) {
-                    if (qSubj.isEmpty()) matchingSubjects
-                    else matchingSubjects.filter {
-                        it.name.contains(qSubj, true) ||
-                            it.classLevel.contains(qSubj, true) ||
-                            it.groupName.contains(qSubj, true)
-                    }
-                }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {

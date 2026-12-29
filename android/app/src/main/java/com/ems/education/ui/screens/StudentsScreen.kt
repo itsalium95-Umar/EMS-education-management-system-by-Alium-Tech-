@@ -101,6 +101,7 @@ fun StudentsScreen(
         }
     }
 
+    val demoCount = remember(students) { students.count { DemoDataSeeder.isDemoStudentId(it.id) } }
     val navBottomPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -173,7 +174,6 @@ fun StudentsScreen(
                 }
             }
 
-            val demoCount = remember(students) { students.count { DemoDataSeeder.isDemoStudentId(it.id) } }
             if (!feeMode && demoCount > 0) {
                 item {
                     Row(
