@@ -365,7 +365,7 @@ fun AcademicsScreen(
 
                         EmsSearchField(
                             value = paperSearch,
-                            onChange = { paperSearch = it },
+                            onValueChange = { paperSearch = it },
                             placeholder = "Search subject, exam title, or syllabus"
                         )
 
