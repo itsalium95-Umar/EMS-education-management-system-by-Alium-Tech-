@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">EMS</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_students">Students</string>
+    <string name="nav_staff">Staff</string>
+    <string name="nav_academics">Academics</string>
+    <string name="nav_settings">Settings</string>
 </resources>

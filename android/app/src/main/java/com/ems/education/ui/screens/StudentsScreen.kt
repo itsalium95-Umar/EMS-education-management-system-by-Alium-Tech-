@@ -9,27 +9,30 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.ems.education.model.*
 import com.ems.education.pdf.EmsPdfGenerator
+import com.ems.education.ui.components.*
+import com.ems.education.ui.theme.EmsRadius
+import com.ems.education.ui.theme.EmsSize
+import com.ems.education.ui.theme.EmsSpacing
 import com.ems.education.ui.theme.LocalGlassPalette
 import com.ems.education.ui.theme.crystalGlass
-import com.ems.education.ui.theme.toneGradientSurface
 import java.io.File
 import java.io.FileOutputStream
 
@@ -47,7 +50,8 @@ fun StudentsScreen(
     onUpsertStudent: (StudentEntity) -> Unit,
     onDeleteStudent: (String) -> Unit,
     onAddFee: (FeePaymentEntity) -> Unit,
-    onDeleteFee: (String) -> Unit
+    onDeleteFee: (String) -> Unit,
+    onShowMessage: (String) -> Unit
 ) {
     val p = LocalGlassPalette.current
     val context = LocalContext.current
@@ -59,6 +63,7 @@ fun StudentsScreen(
     var showStudentForm by remember { mutableStateOf(false) }
     var editingStudent by remember { mutableStateOf<StudentEntity?>(null) }
     var selectedProfile by remember { mutableStateOf<StudentEntity?>(null) }
+    var deleteCandidate by remember { mutableStateOf<StudentEntity?>(null) }
 
     var showCollectDialog by remember { mutableStateOf(false) }
     var collectForStudent by remember { mutableStateOf<StudentEntity?>(null) }
@@ -74,56 +79,61 @@ fun StudentsScreen(
         if (openCollectTrigger > 0) {
             feeMode = true
             collectForStudent = students.firstOrNull()
-            if (collectForStudent != null) showCollectDialog = true
+            if (collectForStudent != null) {
+                showCollectDialog = true
+            } else {
+                onShowMessage("Enroll a student first to collect fees.")
+            }
         }
     }
 
-    val currentMonth = AcademicLevels.currentMonthIso()
-    val filtered = students.filter { s ->
-        val sysOk = systemFilter == "ALL" || s.system == systemFilter
+    val currentMonth = remember { AcademicLevels.currentMonthIso() }
+    val filtered = remember(students, systemFilter, search) {
         val q = search.trim()
-        val qOk = q.isEmpty() || s.name.contains(q, true) || s.rollNo.contains(q, true) || s.guardianPhone.contains(q, true)
-        sysOk && qOk
+        students.filter { s ->
+            val sysOk = systemFilter == "ALL" || s.system == systemFilter
+            val qOk = q.isEmpty() || s.name.contains(q, true) || s.rollNo.contains(q, true) || s.guardianPhone.contains(q, true)
+            sysOk && qOk
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 124.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance),
+            verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
         ) {
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .crystalGlass(p, 20.dp)
-                        .padding(6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    SegmentedChip("Students", !feeMode, Modifier.weight(1f)) { feeMode = false }
-                    SegmentedChip("Fee Ledger", feeMode, Modifier.weight(1f)) { feeMode = true }
-                }
+                EmsSegmentedControl(
+                    options = listOf("Directory", "Fee Ledger"),
+                    selectedIndex = if (feeMode) 1 else 0,
+                    onSelect = { feeMode = (it == 1) }
+                )
             }
 
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .crystalGlass(p, 22.dp)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedTextField(
+                Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                    EmsSearchField(
                         value = search,
                         onValueChange = { search = it },
-                        placeholder = { Text("Search name, roll no, or phone...", color = p.muted, fontSize = 13.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        placeholder = "Search name, roll no, or phone"
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        listOf("ALL" to "All", "PACTA" to "PACTA", "CAMBRIDGE" to "O/A Level").forEach { (code, lbl) ->
-                            SegmentedChip(lbl, systemFilter == code, Modifier.weight(1f)) { systemFilter = code }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        listOf("ALL" to "All", "PACTA" to "PACTA", "CAMBRIDGE" to "Cambridge").forEach { (code, lbl) ->
+                            FilterChip(
+                                selected = systemFilter == code,
+                                onClick = { systemFilter = code },
+                                label = {
+                                    Text(
+                                        text = lbl,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1
+                                    )
+                                }
+                            )
                         }
                     }
                 }
@@ -136,112 +146,174 @@ fun StudentsScreen(
                 val defaulters = students.count { it.monthlyFee > 0 && it.id !in paidIds }
 
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.weight(1f).crystalGlass(p, 18.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Expected", fontSize = 11.sp, color = p.muted)
-                            Text("Rs $expected", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 2)
-                        }
-                        Column(Modifier.weight(1f).crystalGlass(p, 18.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Collected", fontSize = 11.sp, color = p.muted)
-                            Text("Rs $collected", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.good, maxLines = 2)
-                        }
-                        Column(Modifier.weight(1f).crystalGlass(p, 18.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Defaulters", fontSize = 11.sp, color = p.muted)
-                            Text("$defaulters", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.bad, maxLines = 2)
-                        }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .crystalGlass(p, EmsRadius.md)
+                            .padding(vertical = EmsSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FeeStatColumn("Expected", "Rs $expected", p.text, Modifier.weight(1f))
+                        Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
+                        FeeStatColumn("Collected", "Rs $collected", p.good, Modifier.weight(1f))
+                        Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
+                        FeeStatColumn("Pending", "$defaulters", p.bad, Modifier.weight(1f))
                     }
                 }
             }
 
             if (filtered.isEmpty()) {
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .crystalGlass(p, 22.dp)
-                            .padding(28.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (students.isEmpty()) "No students added yet. Tap + to enroll your first student." else "No matching students.",
-                            color = p.muted,
-                            fontSize = 13.sp
-                        )
-                    }
+                    EmsEmptyState(
+                        icon = Icons.Rounded.School,
+                        title = if (students.isEmpty()) "No students enrolled" else "No matching students",
+                        subtitle = if (students.isEmpty()) "Enroll your first student to manage classes, fee receipts, and report cards." else "Adjust your search or system filter.",
+                        actionLabel = if (students.isEmpty() && !feeMode) "Enroll Student" else null,
+                        onAction = if (students.isEmpty() && !feeMode) {
+                            { editingStudent = null; showStudentForm = true }
+                        } else null
+                    )
                 }
             } else {
                 items(filtered, key = { it.id }) { stu ->
                     val monthPayments = fees.filter { it.studentId == stu.id && it.month == currentMonth }
                     val paidThisMonth = monthPayments.sumOf { it.amount }
                     val latestPayment = monthPayments.lastOrNull()
+                    val isPaid = paidThisMonth > 0 || stu.monthlyFee == 0L
 
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .crystalGlass(p, 22.dp)
+                            .crystalGlass(p, EmsRadius.lg)
                             .clickable { selectedProfile = stu }
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(EmsSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (stu.photoPath.isNotBlank() && File(stu.photoPath).exists()) {
-                                AsyncImage(
-                                    model = File(stu.photoPath),
-                                    contentDescription = stu.name,
-                                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
+                        ) {
+                            EmsAvatar(
+                                name = stu.name,
+                                imagePath = stu.photoPath,
+                                size = EmsSize.avatarMd,
+                                isLogo = false
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = stu.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = p.text,
+                                    textAlign = TextAlign.Start,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                            } else {
-                                Box(
-                                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(p.accent),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(stu.name.take(1).uppercase(), fontWeight = FontWeight.Bold, color = p.accentInk)
-                                }
+                                Text(
+                                    text = "Roll #${stu.rollNo.ifBlank { "—" }} · ${stu.classLevel} (${stu.groupName})",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = p.muted,
+                                    textAlign = TextAlign.Start,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(stu.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Roll #${stu.rollNo.ifBlank { "N/A" }} · ${stu.system} · ${stu.classLevel} (${stu.groupName})", fontSize = 12.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Text(
-                                text = if (paidThisMonth > 0 || stu.monthlyFee == 0L) "Paid" else "Due Rs ${stu.monthlyFee}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (paidThisMonth > 0 || stu.monthlyFee == 0L) p.good else p.warn
+                            EmsStatusLabel(
+                                text = if (isPaid) "Paid" else "Due Rs ${stu.monthlyFee}",
+                                color = if (isPaid) p.good else p.warn
                             )
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            SmallActionBtn("Call", Icons.Default.Call, Modifier.weight(1f)) {
-                                runCatching {
-                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${stu.guardianPhone}"))
-                                    context.startActivity(intent)
-                                }
-                            }
-                            SmallActionBtn("WhatsApp", Icons.Default.Share, Modifier.weight(1f)) {
-                                runCatching {
-                                    val phone = stu.guardianPhone.replace(Regex("[^\\d+]"), "")
-                                    val url = "https://wa.me/$phone?text=${Uri.encode("Message from ${branding.name} regarding ${stu.name}.")}"
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                }
-                            }
-                            if (feeMode && latestPayment != null) {
-                                SmallActionBtn("Receipt", Icons.Default.PictureAsPdf, Modifier.weight(1f)) {
+                        EmsDivider()
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            TextButton(
+                                onClick = {
                                     runCatching {
-                                        val pdf = EmsPdfGenerator.generateFeeReceipt(context, branding, stu, latestPayment)
-                                        EmsPdfGenerator.openPdfPreview(context, pdf)
+                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${stu.guardianPhone}")))
+                                    }.onFailure {
+                                        onShowMessage("Could not open dialer.")
                                     }
+                                },
+                                contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                                modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                            ) {
+                                Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                                Spacer(Modifier.width(EmsSpacing.xxs))
+                                Text("Call", style = MaterialTheme.typography.labelMedium)
+                            }
+                            TextButton(
+                                onClick = {
+                                    runCatching {
+                                        val phone = stu.guardianPhone.replace(Regex("[^\\d+]"), "")
+                                        val url = "https://wa.me/$phone?text=${Uri.encode("Message from ${branding.name} regarding ${stu.name}.")}"
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    }.onFailure {
+                                        onShowMessage("Could not open WhatsApp.")
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                                modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                            ) {
+                                Icon(Icons.Rounded.Chat, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                                Spacer(Modifier.width(EmsSpacing.xxs))
+                                Text("WhatsApp", style = MaterialTheme.typography.labelMedium)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (feeMode && latestPayment != null) {
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            val pdf = EmsPdfGenerator.generateFeeReceipt(context, branding, stu, latestPayment)
+                                            EmsPdfGenerator.openPdfPreview(context, pdf)
+                                        }.onFailure {
+                                            onShowMessage("Could not generate receipt PDF.")
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                                    modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                                ) {
+                                    Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                                    Spacer(Modifier.width(EmsSpacing.xxs))
+                                    Text("Receipt", style = MaterialTheme.typography.labelMedium)
                                 }
                             } else if (feeMode) {
-                                SmallActionBtn("Collect", Icons.Default.Payment, Modifier.weight(1f)) {
-                                    collectForStudent = stu
-                                    showCollectDialog = true
+                                Button(
+                                    onClick = {
+                                        collectForStudent = stu
+                                        showCollectDialog = true
+                                    },
+                                    shape = RoundedCornerShape(EmsRadius.sm),
+                                    contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                                    modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                                ) {
+                                    Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                                    Spacer(Modifier.width(EmsSpacing.xxs))
+                                    Text("Collect", style = MaterialTheme.typography.labelMedium)
                                 }
                             } else {
-                                SmallActionBtn("Full PDF", Icons.Default.PictureAsPdf, Modifier.weight(1f)) {
-                                    runCatching {
-                                        val pdf = EmsPdfGenerator.generateStudentFullRecord(context, branding, stu, attendance, fees, reportCards)
-                                        EmsPdfGenerator.sharePdf(context, pdf, "${stu.name} Full Record (${branding.name})")
-                                    }
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            val pdf = EmsPdfGenerator.generateStudentFullRecord(context, branding, stu, attendance, fees, reportCards)
+                                            EmsPdfGenerator.sharePdf(context, pdf, "${stu.name} Full Record (${branding.name})")
+                                        }.onFailure {
+                                            onShowMessage("Could not export student PDF.")
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                                    modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                                ) {
+                                    Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                                    Spacer(Modifier.width(EmsSpacing.xxs))
+                                    Text("Record PDF", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
@@ -255,12 +327,12 @@ fun StudentsScreen(
                 onClick = { editingStudent = null; showStudentForm = true },
                 containerColor = p.accent,
                 contentColor = p.accentInk,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(EmsRadius.md),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 4.dp, bottom = 104.dp)
+                    .padding(bottom = EmsSize.fabBottomOffset)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Student")
+                Icon(Icons.Rounded.Add, contentDescription = "Enroll Student")
             }
         }
     }
@@ -272,6 +344,7 @@ fun StudentsScreen(
             onDismiss = { showStudentForm = false },
             onSave = { stu ->
                 onUpsertStudent(stu)
+                onShowMessage(if (editingStudent == null) "${stu.name} enrolled." else "${stu.name} updated.")
                 showStudentForm = false
             }
         )
@@ -292,12 +365,26 @@ fun StudentsScreen(
             },
             onDelete = {
                 selectedProfile = null
-                onDeleteStudent(stu.id)
+                deleteCandidate = stu
             },
             onCollectFee = {
                 selectedProfile = null
                 collectForStudent = stu
                 showCollectDialog = true
+            }
+        )
+    }
+
+    deleteCandidate?.let { stu ->
+        EmsConfirmDialog(
+            title = "Delete Student?",
+            message = "Remove ${stu.name} along with their fee receipts, attendance, and report cards?",
+            confirmLabel = "Delete",
+            onDismiss = { deleteCandidate = null },
+            onConfirm = {
+                onDeleteStudent(stu.id)
+                onShowMessage("${stu.name} removed.")
+                deleteCandidate = null
             }
         )
     }
@@ -309,6 +396,7 @@ fun StudentsScreen(
             onDismiss = { showCollectDialog = false },
             onSave = { fee ->
                 onAddFee(fee)
+                onShowMessage("Fee recorded: Rs ${fee.amount}")
                 showCollectDialog = false
                 runCatching {
                     val pdf = EmsPdfGenerator.generateFeeReceipt(context, branding, targetStu, fee)
@@ -320,59 +408,15 @@ fun StudentsScreen(
 }
 
 @Composable
-private fun SegmentedChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun FeeStatColumn(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     val p = LocalGlassPalette.current
-    Box(
-        modifier = modifier
-            .defaultMinSize(minHeight = 44.dp)
-            .then(
-                if (selected) Modifier.toneGradientSurface(p, 14.dp)
-                else Modifier.crystalGlass(p, 14.dp, strong = true)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+    Column(
+        modifier = modifier.padding(horizontal = EmsSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalAlignment = Alignment.Start
     ) {
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (selected) p.accentInk else p.text,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun SmallActionBtn(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val p = LocalGlassPalette.current
-    Row(
-        modifier = modifier
-            .defaultMinSize(minHeight = 40.dp)
-            .crystalGlass(p, 12.dp, strong = true)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(icon, contentDescription = label, tint = p.accent, modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text = label,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = p.text,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        Text(label, style = MaterialTheme.typography.labelSmall, color = p.muted, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -395,11 +439,15 @@ private fun StudentFormDialog(
     }
     var classLevel by remember { mutableStateOf(initial?.classLevel ?: AcademicLevels.classesFor(system).first()) }
     var groupName by remember { mutableStateOf(initial?.groupName ?: AcademicLevels.groupsFor(system, classLevel).first()) }
-    var monthlyFee by remember { mutableStateOf(initial?.monthlyFee?.toString() ?: "") }
+    var monthlyFee by remember { mutableStateOf(initial?.monthlyFee?.takeIf { it > 0 }?.toString() ?: "") }
     var guardianName by remember { mutableStateOf(initial?.guardianName ?: "") }
     var guardianPhone by remember { mutableStateOf(initial?.guardianPhone ?: "") }
     var address by remember { mutableStateOf(initial?.address ?: "") }
     var photoPath by remember { mutableStateOf(initial?.photoPath ?: "") }
+    var attemptedSubmit by remember { mutableStateOf(false) }
+
+    val classOptions = remember(system) { AcademicLevels.classesFor(system) }
+    val groupOptions = remember(system, classLevel) { AcademicLevels.groupsFor(system, classLevel) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -414,74 +462,148 @@ private fun StudentFormDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Enroll Student" else "Edit Student", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { picker.launch("image/*") },
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(if (photoPath.isBlank()) "Pick Student Photo" else "Change Photo")
-                }
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Student Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(value = rollNo, onValueChange = { rollNo = it }, label = { Text("Roll Number") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    EducationSystem.entries.forEach { sys ->
-                        SegmentedChip(
-                            label = if (sys == EducationSystem.PACTA) "PACTA" else "Cambridge",
-                            selected = system == sys,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            system = sys
-                            classLevel = AcademicLevels.classesFor(sys).first()
-                            groupName = AcademicLevels.groupsFor(sys, classLevel).first()
-                        }
-                    }
-                }
-                OutlinedTextField(value = classLevel, onValueChange = { classLevel = it }, label = { Text("Class / Level") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(value = groupName, onValueChange = { groupName = it }, label = { Text("Group / Stream") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(value = monthlyFee, onValueChange = { monthlyFee = it }, label = { Text("Monthly Fee (Rs)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(value = guardianName, onValueChange = { guardianName = it }, label = { Text("Guardian Name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(value = guardianPhone, onValueChange = { guardianPhone = it }, label = { Text("Guardian Phone *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Address") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank() || guardianPhone.isBlank()) return@Button
-                    onSave(
-                        StudentEntity(
-                            id = initial?.id ?: AcademicLevels.newId("stu"),
-                            name = name.trim(),
-                            rollNo = rollNo.trim(),
-                            system = system.name,
-                            classLevel = classLevel.trim(),
-                            groupName = groupName.trim(),
-                            monthlyFee = monthlyFee.toLongOrNull() ?: 0L,
-                            address = address.trim(),
-                            guardianName = guardianName.trim(),
-                            guardianPhone = guardianPhone.trim(),
-                            photoPath = photoPath,
-                            admissionDate = initial?.admissionDate ?: AcademicLevels.todayIso(),
-                            createdAt = initial?.createdAt ?: System.currentTimeMillis()
-                        )
-                    )
-                },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.defaultMinSize(minHeight = 44.dp)
-            ) { Text("Save") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) { Text("Cancel") }
+    EmsFormDialog(
+        title = if (initial == null) "Enroll Student" else "Edit Student",
+        confirmLabel = if (initial == null) "Enroll" else "Save Changes",
+        onDismiss = onDismiss,
+        onConfirm = {
+            attemptedSubmit = true
+            if (name.isBlank() || guardianPhone.isBlank()) return@EmsFormDialog
+            onSave(
+                StudentEntity(
+                    id = initial?.id ?: AcademicLevels.newId("stu"),
+                    name = name.trim(),
+                    rollNo = rollNo.trim(),
+                    system = system.name,
+                    classLevel = classLevel.trim(),
+                    groupName = groupName.trim(),
+                    monthlyFee = monthlyFee.toLongOrNull() ?: 0L,
+                    address = address.trim(),
+                    guardianName = guardianName.trim(),
+                    guardianPhone = guardianPhone.trim(),
+                    photoPath = photoPath,
+                    admissionDate = initial?.admissionDate ?: AcademicLevels.todayIso(),
+                    createdAt = initial?.createdAt ?: System.currentTimeMillis()
+                )
+            )
         }
-    )
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
+        ) {
+            EmsAvatar(
+                name = name.ifBlank { "S" },
+                imagePath = photoPath,
+                size = EmsSize.avatarMd,
+                isLogo = false
+            )
+            OutlinedButton(
+                onClick = { picker.launch("image/*") },
+                shape = RoundedCornerShape(EmsRadius.sm),
+                modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
+            ) {
+                Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                Spacer(Modifier.width(EmsSpacing.xs))
+                Text(if (photoPath.isBlank()) "Add Student Photo" else "Change Photo", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+
+        EmsTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = "Student Name *",
+            isError = attemptedSubmit && name.isBlank(),
+            errorMessage = "Enter student's full name",
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Words,
+                imeAction = ImeAction.Next
+            )
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+            EmsTextField(
+                value = rollNo,
+                onValueChange = { rollNo = it },
+                label = "Roll No",
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+            )
+            EmsTextField(
+                value = monthlyFee,
+                onValueChange = { monthlyFee = it.filter { ch -> ch.isDigit() } },
+                label = "Monthly Fee (Rs)",
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next
+                )
+            )
+        }
+
+        EmsSegmentedControl(
+            options = listOf("PACTA (KG–12)", "Cambridge O/A"),
+            selectedIndex = if (system == EducationSystem.PACTA) 0 else 1,
+            onSelect = { idx ->
+                val nextSys = if (idx == 0) EducationSystem.PACTA else EducationSystem.CAMBRIDGE
+                system = nextSys
+                classLevel = AcademicLevels.classesFor(nextSys).first()
+                groupName = AcademicLevels.groupsFor(nextSys, classLevel).first()
+            }
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+            EmsDropdownField(
+                label = "Class / Level",
+                selectedValue = classLevel,
+                options = classOptions,
+                onSelect = { cls ->
+                    classLevel = cls
+                    val validGroups = AcademicLevels.groupsFor(system, cls)
+                    if (groupName !in validGroups) groupName = validGroups.first()
+                },
+                modifier = Modifier.weight(1f)
+            )
+            EmsDropdownField(
+                label = "Group / Stream",
+                selectedValue = groupName,
+                options = groupOptions,
+                onSelect = { groupName = it },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        EmsTextField(
+            value = guardianName,
+            onValueChange = { guardianName = it },
+            label = "Guardian Name",
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Words,
+                imeAction = ImeAction.Next
+            )
+        )
+        EmsTextField(
+            value = guardianPhone,
+            onValueChange = { guardianPhone = it },
+            label = "Guardian Phone *",
+            isError = attemptedSubmit && guardianPhone.isBlank(),
+            errorMessage = "Enter guardian contact number",
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Phone,
+                imeAction = ImeAction.Next
+            )
+        )
+        EmsTextField(
+            value = address,
+            onValueChange = { address = it },
+            label = "Address",
+            singleLine = false,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Words,
+                imeAction = ImeAction.Done
+            )
+        )
+    }
 }
 
 @Composable
@@ -496,49 +618,105 @@ private fun StudentProfileDialog(
     onDelete: () -> Unit,
     onCollectFee: () -> Unit
 ) {
+    val p = LocalGlassPalette.current
     val context = LocalContext.current
     val pCount = attendance.count { it.status == "P" }
     val aCount = attendance.count { it.status == "A" }
     val lCount = attendance.count { it.status == "L" }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(student.name, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Roll #${student.rollNo} · ${student.system} · ${student.classLevel} (${student.groupName})")
-                Text("Guardian: ${student.guardianName} · ${student.guardianPhone}")
-                Text("Attendance: ${pCount}P / ${aCount}A / ${lCount}L")
-                Text("Fees Paid: Rs ${fees.sumOf { it.amount }} (${fees.size} receipts)")
-                Text("Report Cards: ${reportCards.size}")
-                Button(
-                    onClick = {
-                        runCatching {
-                            val pdf = EmsPdfGenerator.generateStudentFullRecord(context, branding, student, attendance, fees, reportCards)
-                            EmsPdfGenerator.sharePdf(context, pdf, "${student.name} Full Record")
-                        }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp)
-                ) {
-                    Text("Export Full Record (PDF) & Share")
-                }
-                OutlinedButton(
-                    onClick = onCollectFee,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp)
-                ) {
-                    Text("Collect Fee")
+    EmsFormDialog(
+        title = student.name,
+        subtitle = "Roll #${student.rollNo.ifBlank { "—" }} · ${student.classLevel} (${student.groupName})",
+        confirmLabel = "Edit",
+        dismissLabel = "Close",
+        onDismiss = onDismiss,
+        onConfirm = onEdit
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.md)
+        ) {
+            EmsAvatar(
+                name = student.name,
+                imagePath = student.photoPath,
+                size = EmsSize.avatarLg,
+                isLogo = false
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)) {
+                Text(
+                    text = student.guardianName.ifBlank { "Guardian Not Set" },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = p.text
+                )
+                Text(
+                    text = student.guardianPhone,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.muted
+                )
+                if (student.address.isNotBlank()) {
+                    Text(
+                        text = student.address,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.muted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onEdit, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) { Text("Edit") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDelete, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) { Text("Delete") }
         }
-    )
+
+        EmsDivider()
+
+        ProfileStatRow("Attendance", "${pCount} Present · ${aCount} Absent · ${lCount} Leave")
+        ProfileStatRow("Fees Paid", "Rs ${fees.sumOf { it.amount }} (${fees.size} receipt(s))")
+        ProfileStatRow("Report Cards", "${reportCards.size} saved")
+
+        EmsDivider()
+
+        Button(
+            onClick = {
+                runCatching {
+                    val pdf = EmsPdfGenerator.generateStudentFullRecord(context, branding, student, attendance, fees, reportCards)
+                    EmsPdfGenerator.sharePdf(context, pdf, "${student.name} Full Record")
+                }
+            },
+            shape = RoundedCornerShape(EmsRadius.md),
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = EmsSize.buttonHeight)
+        ) {
+            Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+            Spacer(Modifier.width(EmsSpacing.xs))
+            Text("Export Full Record (PDF)", style = MaterialTheme.typography.labelLarge)
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = onCollectFee,
+                shape = RoundedCornerShape(EmsRadius.md),
+                modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
+            ) {
+                Text("Collect Fee", style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(
+                onClick = onDelete,
+                modifier = Modifier.defaultMinSize(minHeight = EmsSize.buttonHeight)
+            ) {
+                Text("Delete", style = MaterialTheme.typography.labelLarge, color = p.bad)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileStatRow(label: String, value: String) {
+    val p = LocalGlassPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = p.muted)
+        Text(value, style = MaterialTheme.typography.labelMedium, color = p.text, textAlign = TextAlign.End)
+    }
 }
 
 @Composable
@@ -547,60 +725,68 @@ private fun CollectFeeDialog(
     onDismiss: () -> Unit,
     onSave: (FeePaymentEntity) -> Unit
 ) {
-    var amount by remember { mutableStateOf(student.monthlyFee.toString()) }
+    var amount by remember { mutableStateOf(student.monthlyFee.takeIf { it > 0 }?.toString() ?: "") }
     var month by remember { mutableStateOf(AcademicLevels.currentMonthIso()) }
     var method by remember { mutableStateOf("Cash") }
     var notes by remember { mutableStateOf("") }
+    var attemptedSubmit by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Collect Fee — ${student.name}", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(value = month, onValueChange = { month = it }, label = { Text("Month (YYYY-MM)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Amount (Rs)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                listOf("Cash", "Easypaisa", "JazzCash", "Bank").chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        pair.forEach { m ->
-                            SegmentedChip(
-                                label = m,
-                                selected = method == m,
-                                modifier = Modifier.weight(1f)
-                            ) { method = m }
-                        }
-                    }
-                }
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (Optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val amt = amount.toLongOrNull() ?: 0L
-                    if (amt <= 0L) return@Button
-                    onSave(
-                        FeePaymentEntity(
-                            id = AcademicLevels.newId("fee"),
-                            receiptNo = "RCP-${System.currentTimeMillis().toString().takeLast(6)}",
-                            studentId = student.id,
-                            month = month.trim(),
-                            amount = amt,
-                            method = method,
-                            paidDate = AcademicLevels.todayIso(),
-                            notes = notes.trim(),
-                            createdAt = System.currentTimeMillis()
-                        )
-                    )
-                },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.defaultMinSize(minHeight = 44.dp)
-            ) { Text("Save & Receipt PDF") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) { Text("Cancel") }
+    val methods = listOf("Cash", "Easypaisa", "JazzCash", "Bank")
+
+    EmsFormDialog(
+        title = "Collect Fee",
+        subtitle = "${student.name} · ${student.classLevel}",
+        confirmLabel = "Save & Receipt PDF",
+        onDismiss = onDismiss,
+        onConfirm = {
+            attemptedSubmit = true
+            val amt = amount.toLongOrNull() ?: 0L
+            if (amt <= 0L) return@EmsFormDialog
+            onSave(
+                FeePaymentEntity(
+                    id = AcademicLevels.newId("fee"),
+                    receiptNo = "RCP-${System.currentTimeMillis().toString().takeLast(6)}",
+                    studentId = student.id,
+                    month = month.trim().ifBlank { AcademicLevels.currentMonthIso() },
+                    amount = amt,
+                    method = method,
+                    paidDate = AcademicLevels.todayIso(),
+                    notes = notes.trim(),
+                    createdAt = System.currentTimeMillis()
+                )
+            )
         }
-    )
+    ) {
+        EmsTextField(
+            value = month,
+            onValueChange = { month = it },
+            label = "Month (YYYY-MM)",
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+        )
+        EmsTextField(
+            value = amount,
+            onValueChange = { amount = it.filter { ch -> ch.isDigit() } },
+            label = "Amount (Rs) *",
+            isError = attemptedSubmit && (amount.toLongOrNull() ?: 0L) <= 0L,
+            errorMessage = "Enter an amount greater than 0",
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next
+            )
+        )
+        EmsSegmentedControl(
+            options = methods,
+            selectedIndex = methods.indexOf(method).coerceAtLeast(0),
+            onSelect = { method = methods[it] }
+        )
+        EmsTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            label = "Notes (Optional)",
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Done
+            )
+        )
+    }
 }

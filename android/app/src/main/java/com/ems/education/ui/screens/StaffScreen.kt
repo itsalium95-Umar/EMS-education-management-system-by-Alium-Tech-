@@ -2,25 +2,29 @@ package com.ems.education.ui.screens
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ems.education.model.*
+import com.ems.education.ui.components.*
+import com.ems.education.ui.theme.EmsRadius
+import com.ems.education.ui.theme.EmsSize
+import com.ems.education.ui.theme.EmsSpacing
 import com.ems.education.ui.theme.LocalGlassPalette
 import com.ems.education.ui.theme.crystalGlass
 
@@ -31,15 +35,17 @@ fun StaffScreen(
     openAddTrigger: Int,
     onUpsertStaff: (StaffEntity) -> Unit,
     onDeleteStaff: (String) -> Unit,
-    onUpsertPayroll: (PayrollEntity) -> Unit
+    onUpsertPayroll: (PayrollEntity) -> Unit,
+    onShowMessage: (String) -> Unit
 ) {
     val p = LocalGlassPalette.current
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
     var showForm by remember { mutableStateOf(false) }
     var editingStaff by remember { mutableStateOf<StaffEntity?>(null) }
+    var deleteCandidate by remember { mutableStateOf<StaffEntity?>(null) }
 
-    val month = AcademicLevels.currentMonthIso()
+    val month = remember { AcademicLevels.currentMonthIso() }
 
     LaunchedEffect(openAddTrigger) {
         if (openAddTrigger > 0) {
@@ -48,104 +54,158 @@ fun StaffScreen(
         }
     }
 
-    val filtered = staff.filter { s ->
+    val filtered = remember(staff, search) {
         val q = search.trim()
-        q.isEmpty() || s.name.contains(q, true) || s.designation.contains(q, true) || s.subject.contains(q, true)
+        if (q.isEmpty()) staff
+        else staff.filter { s ->
+            s.name.contains(q, true) || s.designation.contains(q, true) || s.subject.contains(q, true)
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 124.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance),
+            verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
         ) {
             item {
-                OutlinedTextField(
+                EmsSearchField(
                     value = search,
                     onValueChange = { search = it },
-                    placeholder = { Text("Search staff by name, role, subject...", color = p.muted, fontSize = 13.sp) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "Search staff by name, role, or subject"
                 )
             }
 
             if (filtered.isEmpty()) {
                 item {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(28.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (staff.isEmpty()) "No staff records added yet. Tap + to add staff." else "No matching staff.",
-                            color = p.muted,
-                            fontSize = 13.sp
-                        )
-                    }
+                    EmsEmptyState(
+                        icon = Icons.Rounded.Groups,
+                        title = if (staff.isEmpty()) "No staff members yet" else "No matching staff",
+                        subtitle = if (staff.isEmpty()) "Add teachers and administrative staff to manage monthly payroll." else "Try a different name, role, or subject.",
+                        actionLabel = if (staff.isEmpty()) "Add Staff" else null,
+                        onAction = if (staff.isEmpty()) {
+                            { editingStaff = null; showForm = true }
+                        } else null
+                    )
                 }
             } else {
                 items(filtered, key = { it.id }) { member ->
                     val pay = payroll.firstOrNull { it.staffId == member.id && it.month == month }
                     val isPaid = pay?.status == "Paid"
+
                     Column(
-                        modifier = Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .crystalGlass(p, EmsRadius.lg)
+                            .padding(EmsSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                         ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(member.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${member.designation} · ${member.subject}", fontSize = 12.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Salary: Rs ${member.monthlySalary}", fontSize = 12.sp, color = p.accent, fontWeight = FontWeight.SemiBold)
+                            EmsAvatar(
+                                name = member.name,
+                                imagePath = "",
+                                size = EmsSize.avatarMd,
+                                isLogo = false
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
+                            ) {
+                                Text(
+                                    text = member.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = p.text,
+                                    textAlign = TextAlign.Start,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = listOf(member.designation, member.subject)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = p.muted,
+                                    textAlign = TextAlign.Start,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Salary: Rs ${member.monthlySalary}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = p.accent,
+                                    textAlign = TextAlign.Start
+                                )
                             }
                             TextButton(
                                 onClick = {
+                                    val nextStatus = if (isPaid) "Pending" else "Paid"
                                     onUpsertPayroll(
                                         PayrollEntity(
                                             id = pay?.id ?: "${month}_${member.id}",
                                             staffId = member.id,
                                             month = month,
                                             amount = member.monthlySalary,
-                                            status = if (isPaid) "Pending" else "Paid",
+                                            status = nextStatus,
                                             paidDate = if (isPaid) "" else AcademicLevels.todayIso(),
                                             method = "Cash"
                                         )
                                     )
+                                    onShowMessage("${member.name}: Salary marked $nextStatus")
                                 },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.defaultMinSize(minHeight = 40.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                contentPadding = PaddingValues(horizontal = EmsSpacing.xs, vertical = EmsSpacing.xxs),
+                                modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                             ) {
-                                Text(if (isPaid) "Paid" else "Mark Paid", color = if (isPaid) p.good else p.warn, fontWeight = FontWeight.Bold)
+                                EmsStatusLabel(
+                                    text = if (isPaid) "Paid" else "Mark Paid",
+                                    color = if (isPaid) p.good else p.warn
+                                )
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                        EmsDivider()
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             if (member.phone.isNotBlank()) {
-                                OutlinedButton(
+                                TextButton(
                                     onClick = {
                                         runCatching {
                                             context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${member.phone}")))
+                                        }.onFailure {
+                                            onShowMessage("Could not open phone dialer.")
                                         }
                                     },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.defaultMinSize(minHeight = 40.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                                ) { Text("Call", fontSize = 12.sp) }
+                                    contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                                    modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                                ) {
+                                    Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                                    Spacer(Modifier.width(EmsSpacing.xxs))
+                                    Text("Call", style = MaterialTheme.typography.labelMedium)
+                                }
                             }
-                            OutlinedButton(
+                            Spacer(Modifier.weight(1f))
+                            TextButton(
                                 onClick = { editingStaff = member; showForm = true },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.defaultMinSize(minHeight = 40.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                            ) { Text("Edit", fontSize = 12.sp) }
-                            OutlinedButton(
-                                onClick = { onDeleteStaff(member.id) },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.defaultMinSize(minHeight = 40.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                            ) { Text("Delete", fontSize = 12.sp, color = p.bad) }
+                                contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                                modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                            ) {
+                                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                                Spacer(Modifier.width(EmsSpacing.xxs))
+                                Text("Edit", style = MaterialTheme.typography.labelMedium)
+                            }
+                            TextButton(
+                                onClick = { deleteCandidate = member },
+                                contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                                modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                            ) {
+                                Text("Delete", style = MaterialTheme.typography.labelMedium, color = p.bad)
+                            }
                         }
                     }
                 }
@@ -156,60 +216,110 @@ fun StaffScreen(
             onClick = { editingStaff = null; showForm = true },
             containerColor = p.accent,
             contentColor = p.accentInk,
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 104.dp)
+            shape = RoundedCornerShape(EmsRadius.md),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(bottom = EmsSize.fabBottomOffset)
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Add Staff")
+            Icon(Icons.Rounded.Add, contentDescription = "Add Staff")
         }
     }
 
     if (showForm) {
-        var name by remember { mutableStateOf(editingStaff?.name ?: "") }
-        var designation by remember { mutableStateOf(editingStaff?.designation ?: "") }
-        var subject by remember { mutableStateOf(editingStaff?.subject ?: "") }
-        var phone by remember { mutableStateOf(editingStaff?.phone ?: "") }
-        var salary by remember { mutableStateOf(editingStaff?.monthlySalary?.toString() ?: "") }
+        var name by remember(editingStaff) { mutableStateOf(editingStaff?.name ?: "") }
+        var designation by remember(editingStaff) { mutableStateOf(editingStaff?.designation ?: "") }
+        var subject by remember(editingStaff) { mutableStateOf(editingStaff?.subject ?: "") }
+        var phone by remember(editingStaff) { mutableStateOf(editingStaff?.phone ?: "") }
+        var salary by remember(editingStaff) { mutableStateOf(editingStaff?.monthlySalary?.takeIf { it > 0 }?.toString() ?: "") }
+        var attemptedSubmit by remember(editingStaff) { mutableStateOf(false) }
 
-        AlertDialog(
-            onDismissRequest = { showForm = false },
-            title = { Text(if (editingStaff == null) "Add Staff Member" else "Edit Staff Member", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                    OutlinedTextField(value = designation, onValueChange = { designation = it }, label = { Text("Designation *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                    OutlinedTextField(value = subject, onValueChange = { subject = it }, label = { Text("Subject") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                    OutlinedTextField(value = salary, onValueChange = { salary = it }, label = { Text("Monthly Salary (Rs)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (name.isBlank() || designation.isBlank()) return@Button
-                        onUpsertStaff(
-                            StaffEntity(
-                                id = editingStaff?.id ?: AcademicLevels.newId("stf"),
-                                name = name.trim(),
-                                designation = designation.trim(),
-                                subject = subject.trim(),
-                                phone = phone.trim(),
-                                address = "",
-                                monthlySalary = salary.toLongOrNull() ?: 0L,
-                                joiningDate = editingStaff?.joiningDate ?: AcademicLevels.todayIso(),
-                                createdAt = editingStaff?.createdAt ?: System.currentTimeMillis()
-                            )
-                        )
-                        showForm = false
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.defaultMinSize(minHeight = 44.dp)
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showForm = false }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) { Text("Cancel") }
+        EmsFormDialog(
+            title = if (editingStaff == null) "Add Staff Member" else "Edit Staff Member",
+            confirmLabel = if (editingStaff == null) "Add Staff" else "Save Changes",
+            onDismiss = { showForm = false },
+            onConfirm = {
+                attemptedSubmit = true
+                if (name.isBlank() || designation.isBlank()) return@EmsFormDialog
+                onUpsertStaff(
+                    StaffEntity(
+                        id = editingStaff?.id ?: AcademicLevels.newId("stf"),
+                        name = name.trim(),
+                        designation = designation.trim(),
+                        subject = subject.trim(),
+                        phone = phone.trim(),
+                        address = "",
+                        monthlySalary = salary.toLongOrNull() ?: 0L,
+                        joiningDate = editingStaff?.joiningDate ?: AcademicLevels.todayIso(),
+                        createdAt = editingStaff?.createdAt ?: System.currentTimeMillis()
+                    )
+                )
+                onShowMessage(if (editingStaff == null) "Staff member added." else "Staff member updated.")
+                showForm = false
+            }
+        ) {
+            EmsTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = "Full Name *",
+                isError = attemptedSubmit && name.isBlank(),
+                errorMessage = "Enter staff member's name",
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                )
+            )
+            EmsTextField(
+                value = designation,
+                onValueChange = { designation = it },
+                label = "Designation *",
+                placeholder = "e.g. Senior Lecturer, Coordinator",
+                isError = attemptedSubmit && designation.isBlank(),
+                errorMessage = "Enter role or designation",
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                )
+            )
+            EmsTextField(
+                value = subject,
+                onValueChange = { subject = it },
+                label = "Subject / Department",
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                )
+            )
+            EmsTextField(
+                value = phone,
+                onValueChange = { phone = it },
+                label = "Phone Number",
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Next
+                )
+            )
+            EmsTextField(
+                value = salary,
+                onValueChange = { salary = it.filter { ch -> ch.isDigit() } },
+                label = "Monthly Salary (Rs)",
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                )
+            )
+        }
+    }
+
+    deleteCandidate?.let { member ->
+        EmsConfirmDialog(
+            title = "Remove Staff Member?",
+            message = "Delete ${member.name} and their payroll records from this device?",
+            confirmLabel = "Delete",
+            onDismiss = { deleteCandidate = null },
+            onConfirm = {
+                onDeleteStaff(member.id)
+                onShowMessage("${member.name} removed.")
+                deleteCandidate = null
             }
         )
     }

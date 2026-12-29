@@ -9,22 +9,28 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ems.education.model.*
-import com.ems.education.ui.theme.LocalGlassPalette
-import com.ems.education.ui.theme.crystalGlass
-import com.ems.education.ui.theme.paletteFor
-import com.ems.education.ui.theme.toneGradientSurface
+import com.ems.education.ui.components.*
+import com.ems.education.ui.theme.*
 import java.io.File
 import java.io.FileOutputStream
 
@@ -42,7 +48,8 @@ fun SettingsScreen(
     onOpenSubjectsManager: () -> Unit,
     onCreateBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
-    onResetAll: () -> Unit
+    onResetAll: () -> Unit,
+    onShowMessage: (String) -> Unit
 ) {
     val p = LocalGlassPalette.current
     val context = LocalContext.current
@@ -62,78 +69,85 @@ fun SettingsScreen(
                     FileOutputStream(dest).use { output -> input.copyTo(output) }
                 }
                 onSaveBranding(branding.copy(logoPath = dest.absolutePath))
+                onShowMessage("Institute logo updated.")
+            }.onFailure {
+                onShowMessage("Could not load selected image.")
             }
         }
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 124.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance),
+        verticalArrangement = Arrangement.spacedBy(EmsSpacing.md)
     ) {
-        // 6 Liquid Glass Themes (3-Tone Shades)
+        // Appearance
         item {
-            Column(Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                EmsSectionHeader(title = "Appearance", trailing = themeSkin.label)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .crystalGlass(p, EmsRadius.lg)
+                        .padding(EmsSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
-                    Text("Liquid Glass Themes", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
-                    Text("6 Skins · 3-Tone", fontSize = 11.sp, color = p.muted)
-                }
-                ThemeSkin.entries.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        row.forEach { skin ->
-                            val active = skin == themeSkin
-                            val skinPal = paletteFor(skin)
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 72.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(p.glassStrong)
-                                    .border(
-                                        width = if (active) 1.5.dp else 0.8.dp,
-                                        color = if (active) p.accent else p.border,
-                                        shape = RoundedCornerShape(16.dp)
-                                    )
-                                    .clickable { onSelectTheme(skin) }
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                    ThemeSkin.entries.chunked(2).forEach { row ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            row.forEach { skin ->
+                                val active = skin == themeSkin
+                                val skinPal = paletteFor(skin)
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 68.dp)
+                                        .clip(RoundedCornerShape(EmsRadius.md))
+                                        .background(if (active) p.accentContainer else p.surfaceSubtle)
+                                        .border(
+                                            width = if (active) EmsSize.borderFocus else EmsSize.borderThin,
+                                            color = if (active) p.accent else p.borderSubtle,
+                                            shape = RoundedCornerShape(EmsRadius.md)
+                                        )
+                                        .clickable(role = Role.RadioButton) { onSelectTheme(skin) }
+                                        .padding(EmsSpacing.sm),
+                                    verticalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .clip(CircleShape)
-                                            .background(skinPal.bg)
-                                            .border(0.8.dp, Color(0x4DFFFFFF), CircleShape)
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        listOf(skinPal.accent, skinPal.tone2, skinPal.tone3).forEach { tone ->
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(12.dp)
-                                                    .clip(CircleShape)
-                                                    .background(tone)
-                                            )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(skinPal.bg)
+                                                .border(EmsSize.borderThin, p.border, CircleShape)
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)) {
+                                            listOf(skinPal.accent, skinPal.tone2, skinPal.tone3).forEach { tone ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(10.dp)
+                                                        .clip(CircleShape)
+                                                        .background(tone)
+                                                )
+                                            }
                                         }
                                     }
+                                    Spacer(Modifier.height(EmsSpacing.xs))
+                                    Text(
+                                        text = skin.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = p.text,
+                                        textAlign = TextAlign.Start,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = skin.label,
-                                    fontSize = 12.sp,
-                                    lineHeight = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = p.text,
-                                    maxLines = 2
-                                )
                             }
                         }
                     }
@@ -141,141 +155,255 @@ fun SettingsScreen(
             }
         }
 
-        // Institute Branding
+        // Institute Profile
         item {
-            Column(Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Institute Branding", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
-                OutlinedButton(
-                    onClick = { logoPicker.launch("image/*") },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                EmsSectionHeader(title = "Institute Profile")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .crystalGlass(p, EmsRadius.lg)
+                        .padding(EmsSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
-                    Text(if (branding.logoPath.isBlank()) "Upload Institute Logo" else "Change Institute Logo")
-                }
-                OutlinedTextField(value = instName, onValueChange = { instName = it }, label = { Text("Institute Name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(value = instTag, onValueChange = { instTag = it }, label = { Text("Tagline") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(value = instPhone, onValueChange = { instPhone = it }, label = { Text("Phone") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(value = instAddr, onValueChange = { instAddr = it }, label = { Text("Address") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                Button(
-                    onClick = {
-                        onSaveBranding(
-                            branding.copy(
-                                name = instName.ifBlank { "EMS" },
-                                tagline = instTag.ifBlank { "Education Management System" },
-                                phone = instPhone,
-                                address = instAddr
-                            )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
+                    ) {
+                        EmsAvatar(
+                            name = branding.name,
+                            imagePath = branding.logoPath,
+                            size = EmsSize.avatarLg,
+                            isLogo = true,
+                            useDefaultBrandLogo = branding.logoPath.isBlank()
                         )
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp)
-                ) { Text("Save Branding") }
-            }
-        }
-
-        // Education System & Subjects Shortcut
-        item {
-            Column(Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Class Level System", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    EducationSystem.entries.forEach { sys ->
-                        val active = defaultSystem == sys
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp)
-                                .then(
-                                    if (active) Modifier.toneGradientSurface(p, 14.dp)
-                                    else Modifier.crystalGlass(p, 14.dp, strong = true)
-                                )
-                                .clickable { onSelectDefaultSystem(sys) }
-                                .padding(horizontal = 8.dp),
-                            contentAlignment = Alignment.Center
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
                         ) {
                             Text(
-                                text = if (sys == EducationSystem.PACTA) "PACTA (KG-12)" else "Cambridge O/A",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (active) p.accentInk else p.text,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
+                                text = "Institute Logo",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = p.text,
+                                textAlign = TextAlign.Start
+                            )
+                            Text(
+                                text = "Shown on top bar, PDF receipts, and report cards.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.muted,
+                                textAlign = TextAlign.Start
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { logoPicker.launch("image/*") },
+                            shape = RoundedCornerShape(EmsRadius.sm),
+                            contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                            modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                        ) {
+                            Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                            Spacer(Modifier.width(EmsSpacing.xxs))
+                            Text(
+                                text = if (branding.logoPath.isBlank()) "Upload" else "Change",
+                                style = MaterialTheme.typography.labelMedium
                             )
                         }
                     }
+
+                    EmsDivider()
+
+                    EmsTextField(
+                        value = instName,
+                        onValueChange = { instName = it },
+                        label = "Institute Name",
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Next
+                        )
+                    )
+                    EmsTextField(
+                        value = instTag,
+                        onValueChange = { instTag = it },
+                        label = "Tagline",
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Next
+                        )
+                    )
+                    EmsTextField(
+                        value = instPhone,
+                        onValueChange = { instPhone = it },
+                        label = "Contact Phone",
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Phone,
+                            imeAction = ImeAction.Next
+                        )
+                    )
+                    EmsTextField(
+                        value = instAddr,
+                        onValueChange = { instAddr = it },
+                        label = "Address",
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Done
+                        )
+                    )
+                    Button(
+                        onClick = {
+                            onSaveBranding(
+                                branding.copy(
+                                    name = instName.trim().ifBlank { "EMS" },
+                                    tagline = instTag.trim().ifBlank { "Education Management System" },
+                                    phone = instPhone.trim(),
+                                    address = instAddr.trim()
+                                )
+                            )
+                            onShowMessage("Institute profile saved.")
+                        },
+                        shape = RoundedCornerShape(EmsRadius.md),
+                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = EmsSize.buttonHeight)
+                    ) {
+                        Text("Save Profile", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
-                OutlinedButton(
-                    onClick = onOpenSubjectsManager,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp)
+            }
+        }
+
+        // Academic System
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                EmsSectionHeader(title = "Academic System")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .crystalGlass(p, EmsRadius.lg)
+                        .padding(EmsSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
-                    Text("Open Subjects Manager ($subjectCount Subjects)")
+                    EmsSegmentedControl(
+                        options = listOf("PACTA (KG–12)", "Cambridge (O/A)"),
+                        selectedIndex = if (defaultSystem == EducationSystem.PACTA) 0 else 1,
+                        onSelect = { idx ->
+                            val sys = if (idx == 0) EducationSystem.PACTA else EducationSystem.CAMBRIDGE
+                            onSelectDefaultSystem(sys)
+                            onShowMessage("Default system set to ${sys.label}.")
+                        }
+                    )
+                    EmsDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(EmsRadius.sm))
+                            .clickable(role = Role.Button, onClick = onOpenSubjectsManager)
+                            .padding(vertical = EmsSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Subjects Manager", style = MaterialTheme.typography.titleSmall, color = p.text)
+                            Text("$subjectCount configured subject(s)", style = MaterialTheme.typography.bodySmall, color = p.muted)
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = p.muted,
+                            modifier = Modifier.size(EmsSize.iconMd)
+                        )
+                    }
                 }
             }
         }
 
         // Notifications
         item {
-            Column(Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Offline Notification Alerts", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
-                NotifToggleRow("Fee Due Reminders", notifPrefs.feeDueEnabled) {
-                    onSaveNotifPrefs(notifPrefs.copy(feeDueEnabled = it))
-                }
-                NotifToggleRow("Paper / Test Alerts", notifPrefs.paperAlertEnabled) {
-                    onSaveNotifPrefs(notifPrefs.copy(paperAlertEnabled = it))
-                }
-                NotifToggleRow("Daily Attendance Reminder", notifPrefs.dailyAttendanceEnabled) {
-                    onSaveNotifPrefs(notifPrefs.copy(dailyAttendanceEnabled = it))
-                }
-                NotifToggleRow("Staff Payroll Alerts", notifPrefs.staffPayrollEnabled) {
-                    onSaveNotifPrefs(notifPrefs.copy(staffPayrollEnabled = it))
+            Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                EmsSectionHeader(title = "Notifications")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .crystalGlass(p, EmsRadius.lg)
+                        .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs)
+                ) {
+                    NotifToggleRow("Fee due reminders", notifPrefs.feeDueEnabled) {
+                        onSaveNotifPrefs(notifPrefs.copy(feeDueEnabled = it))
+                    }
+                    EmsDivider()
+                    NotifToggleRow("Exam & test alerts", notifPrefs.paperAlertEnabled) {
+                        onSaveNotifPrefs(notifPrefs.copy(paperAlertEnabled = it))
+                    }
+                    EmsDivider()
+                    NotifToggleRow("Daily attendance reminder", notifPrefs.dailyAttendanceEnabled) {
+                        onSaveNotifPrefs(notifPrefs.copy(dailyAttendanceEnabled = it))
+                    }
+                    EmsDivider()
+                    NotifToggleRow("Staff payroll alerts", notifPrefs.staffPayrollEnabled) {
+                        onSaveNotifPrefs(notifPrefs.copy(staffPayrollEnabled = it))
+                    }
                 }
             }
         }
 
-        // Backup, Restore & Reset
+        // Backup & Data
         item {
-            Column(Modifier.fillMaxWidth().crystalGlass(p, 22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Offline Backup & Restore", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = onCreateBackup,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp)
-                    ) { Text("Create Backup", fontSize = 12.sp, maxLines = 1) }
-                    OutlinedButton(
-                        onClick = onRestoreBackup,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp)
-                    ) { Text("Restore Backup", fontSize = 12.sp, maxLines = 1) }
-                }
-                TextButton(
-                    onClick = { showResetConfirm = true },
-                    modifier = Modifier.defaultMinSize(minHeight = 40.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                EmsSectionHeader(title = "Backup & Data")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .crystalGlass(p, EmsRadius.lg)
+                        .padding(EmsSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
-                    Text("Reset All Data", color = p.bad, fontWeight = FontWeight.Bold)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Button(
+                            onClick = onCreateBackup,
+                            shape = RoundedCornerShape(EmsRadius.md),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
+                        ) {
+                            Text("Export Backup", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onRestoreBackup,
+                            shape = RoundedCornerShape(EmsRadius.md),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
+                        ) {
+                            Text("Restore Backup", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        }
+                    }
+                    EmsDivider()
+                    TextButton(
+                        onClick = { showResetConfirm = true },
+                        modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            tint = p.bad,
+                            modifier = Modifier.size(EmsSize.iconSm)
+                        )
+                        Spacer(Modifier.width(EmsSpacing.xs))
+                        Text(
+                            text = "Reset All Data",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = p.bad
+                        )
+                    }
                 }
             }
         }
     }
 
     if (showResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            title = { Text("Reset All Data?", fontWeight = FontWeight.Bold) },
-            text = { Text("This permanently deletes all offline records on this device.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showResetConfirm = false
-                        onResetAll()
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.defaultMinSize(minHeight = 44.dp)
-                ) { Text("Confirm Reset") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) { Text("Cancel") }
+        EmsConfirmDialog(
+            title = "Reset All Data?",
+            message = "This permanently deletes all students, staff, fees, attendance, and exam records on this device.",
+            confirmLabel = "Confirm Reset",
+            onDismiss = { showResetConfirm = false },
+            onConfirm = {
+                showResetConfirm = false
+                onResetAll()
             }
         )
     }
@@ -285,11 +413,20 @@ fun SettingsScreen(
 private fun NotifToggleRow(label: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
     val p = LocalGlassPalette.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = EmsSize.minTouchTarget)
+            .padding(vertical = EmsSpacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
     ) {
-        Text(label, fontSize = 13.sp, color = p.text, modifier = Modifier.weight(1f))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = p.text,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.weight(1f)
+        )
         Switch(checked = checked, onCheckedChange = onToggle)
     }
 }

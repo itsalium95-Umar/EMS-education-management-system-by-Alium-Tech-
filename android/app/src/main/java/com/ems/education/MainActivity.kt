@@ -9,15 +9,22 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,21 +32,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import com.ems.education.model.AcademicLevels
+import com.ems.education.ui.components.EmsAvatar
+import com.ems.education.ui.components.EmsDivider
+import com.ems.education.ui.components.EmsFormDialog
 import com.ems.education.ui.screens.*
-import com.ems.education.ui.theme.EmsLiquidGlassTheme
-import com.ems.education.ui.theme.LocalGlassPalette
-import com.ems.education.ui.theme.crystalGlass
-import com.ems.education.ui.theme.toneGradientSurface
+import com.ems.education.ui.theme.*
 import com.ems.education.viewmodel.EmsViewModel
-import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,28 +104,33 @@ class MainActivity : ComponentActivity() {
 
             EmsLiquidGlassTheme(skin = skin) {
                 val p = LocalGlassPalette.current
+                val view = LocalView.current
+                SideEffect {
+                    runCatching {
+                        val controller = WindowCompat.getInsetsController(window, view)
+                        controller.isAppearanceLightStatusBars = !p.isDark
+                        controller.isAppearanceLightNavigationBars = !p.isDark
+                    }
+                }
+
+                val density = LocalDensity.current
+                val imeVisible = WindowInsets.ime.getBottom(density) > 0
+
                 Box(modifier = Modifier.fillMaxSize().background(p.bg)) {
-                    // 3-Tone Ambient radial glows matching CSS --bg-glow
+                    // Restrained ambient depth washes
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(p.bgGlowTopLeft, androidx.compose.ui.graphics.Color.Transparent),
-                                center = Offset(size.width * 0.18f, 0f),
-                                radius = size.width * 0.85f
-                            )
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(p.bgGlowTopRight, androidx.compose.ui.graphics.Color.Transparent),
-                                center = Offset(size.width * 0.86f, size.height * 0.14f),
-                                radius = size.width * 0.72f
-                            )
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(p.bgGlowBottom, androidx.compose.ui.graphics.Color.Transparent),
-                                center = Offset(size.width * 0.5f, size.height * 0.96f),
+                                colors = listOf(p.bgGlowTopLeft, Color.Transparent),
+                                center = Offset(size.width * 0.2f, 0f),
                                 radius = size.width * 0.8f
+                            )
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(p.bgGlowTopRight, Color.Transparent),
+                                center = Offset(size.width * 0.88f, size.height * 0.14f),
+                                radius = size.width * 0.68f
                             )
                         )
                     }
@@ -123,267 +139,362 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier
                             .fillMaxSize()
                             .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .imePadding()
+                            .padding(horizontal = EmsSpacing.md)
                     ) {
-                        // Clean Top Header Capsule (No Skin Switcher Here)
+                        Spacer(Modifier.height(EmsSpacing.sm))
+
+                        // Clean Minimal Top Header
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .crystalGlass(p, 24.dp, strong = true)
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .crystalGlass(p, EmsRadius.lg, strong = true)
+                                .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.sm),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.weight(1f)
+                            EmsAvatar(
+                                name = branding.name,
+                                imagePath = branding.logoPath,
+                                size = EmsSize.avatarSm,
+                                isLogo = true,
+                                useDefaultBrandLogo = branding.name.isBlank() ||
+                                    branding.name.trim().equals("EMS", ignoreCase = true)
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                if (branding.logoPath.isNotBlank() && File(branding.logoPath).exists()) {
-                                    AsyncImage(
-                                        model = File(branding.logoPath),
-                                        contentDescription = branding.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
-                                    )
-                                } else if (branding.name.isBlank() || branding.name.trim().equals("EMS", ignoreCase = true)) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.ems_brand_logo),
-                                        contentDescription = "EMS Logo",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .toneGradientSurface(p, 14.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            branding.name.take(1).uppercase(),
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 17.sp,
-                                            color = p.accentInk
-                                        )
-                                    }
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(branding.name.ifBlank { "EMS" }, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(branding.tagline, fontSize = 12.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+                                Text(
+                                    text = branding.name.ifBlank { "EMS" },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = p.text,
+                                    textAlign = TextAlign.Start,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = branding.tagline.ifBlank { "Education Management System" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = p.muted,
+                                    textAlign = TextAlign.Start,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .crystalGlass(p, 14.dp)
-                                    .clickable { showNotifications = true },
+                                    .size(EmsSize.avatarSm)
+                                    .clip(RoundedCornerShape(EmsRadius.sm))
+                                    .background(p.surfaceSubtle)
+                                    .clickable(role = Role.Button) { showNotifications = true },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = p.text)
+                                Icon(
+                                    imageVector = Icons.Rounded.Notifications,
+                                    contentDescription = "Notifications",
+                                    tint = p.text,
+                                    modifier = Modifier.size(EmsSize.iconMd)
+                                )
                                 if (alerts.isNotEmpty()) {
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
-                                            .padding(4.dp)
+                                            .padding(EmsSpacing.xs)
                                             .size(8.dp)
-                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .clip(CircleShape)
                                             .background(p.accent)
                                     )
                                 }
                             }
                         }
 
-                        statusBanner?.let { msg ->
-                            Spacer(Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth().crystalGlass(p, 16.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(msg, fontSize = 12.sp, lineHeight = 16.sp, color = p.accent, modifier = Modifier.weight(1f))
-                                TextButton(onClick = vm::clearBanner) { Text("OK", fontWeight = FontWeight.Bold) }
-                            }
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        Box(modifier = Modifier.weight(1f)) {
-                            when (activeTab) {
-                                0 -> HomeScreen(
-                                    students = students,
-                                    staff = staff,
-                                    fees = fees,
-                                    attendance = attendance,
-                                    onNavigateTab = { activeTab = it; studentsFeeMode = false },
-                                    onQuickAddStudent = {
-                                        studentsFeeMode = false
-                                        activeTab = 1
-                                        addStudentTrigger++
-                                    },
-                                    onQuickCollectFee = {
-                                        studentsFeeMode = true
-                                        activeTab = 1
-                                        collectFeeTrigger++
-                                    },
-                                    onQuickAddStaff = {
-                                        activeTab = 2
-                                        addStaffTrigger++
-                                    },
-                                    onOpenAcademicsSubTab = { sub ->
-                                        academicsSubTab = sub
-                                        activeTab = 3
-                                    }
-                                )
-                                1 -> StudentsScreen(
-                                    students = students,
-                                    fees = fees,
-                                    attendance = attendance,
-                                    reportCards = reportCards,
-                                    branding = branding,
-                                    defaultSystem = defaultSystem,
-                                    initialFeeMode = studentsFeeMode,
-                                    openAddTrigger = addStudentTrigger,
-                                    openCollectTrigger = collectFeeTrigger,
-                                    onUpsertStudent = vm::upsertStudent,
-                                    onDeleteStudent = vm::deleteStudent,
-                                    onAddFee = vm::addFee,
-                                    onDeleteFee = vm::deleteFee
-                                )
-                                2 -> StaffScreen(
-                                    staff = staff,
-                                    payroll = payroll,
-                                    openAddTrigger = addStaffTrigger,
-                                    onUpsertStaff = vm::upsertStaff,
-                                    onDeleteStaff = vm::deleteStaff,
-                                    onUpsertPayroll = vm::upsertPayroll
-                                )
-                                3 -> AcademicsScreen(
-                                    students = students,
-                                    subjects = subjects,
-                                    schedule = schedule,
-                                    attendance = attendance,
-                                    reportCards = reportCards,
-                                    branding = branding,
-                                    defaultSystem = defaultSystem,
-                                    subTab = academicsSubTab,
-                                    onChangeSubTab = { academicsSubTab = it },
-                                    onUpsertSubject = vm::upsertSubject,
-                                    onDeleteSubject = vm::deleteSubject,
-                                    onUpsertSchedule = vm::upsertSchedule,
-                                    onDeleteSchedule = vm::deleteSchedule,
-                                    onSetAttendance = vm::setAttendance,
-                                    onSaveReportCard = vm::saveReportCard
-                                )
-                                4 -> SettingsScreen(
-                                    themeSkin = skin,
-                                    defaultSystem = defaultSystem,
-                                    branding = branding,
-                                    notifPrefs = notifPrefs,
-                                    subjectCount = subjects.size,
-                                    onSelectTheme = vm::setTheme,
-                                    onSelectDefaultSystem = vm::setDefaultSystem,
-                                    onSaveBranding = vm::saveBranding,
-                                    onSaveNotifPrefs = vm::saveNotifPrefs,
-                                    onOpenSubjectsManager = {
-                                        academicsSubTab = 3
-                                        activeTab = 3
-                                    },
-                                    onCreateBackup = {
-                                        backupExportLauncher.launch("EMS_Backup_${com.ems.education.model.AcademicLevels.todayIso()}.json")
-                                    },
-                                    onRestoreBackup = {
-                                        backupImportLauncher.launch(arrayOf("application/json", "*/*"))
-                                    },
-                                    onResetAll = vm::resetAllData
-                                )
-                            }
-                        }
-                    }
-
-                    // 5-Tab Floating Liquid Glass Capsule Bottom Dock
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                            .fillMaxWidth()
-                            .crystalGlass(p, 26.dp, strong = true)
-                            .padding(6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        val tabs = listOf(
-                            "Home" to Icons.Default.Home,
-                            "Students" to Icons.Default.School,
-                            "Staff" to Icons.Default.Groups,
-                            "Academics" to Icons.Default.MenuBook,
-                            "Settings" to Icons.Default.Settings
-                        )
-                        tabs.forEachIndexed { idx, (label, icon) ->
-                            val selected = activeTab == idx
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 54.dp)
-                                    .then(
-                                        if (selected) Modifier.toneGradientSurface(p, 20.dp)
-                                        else Modifier.clip(RoundedCornerShape(20.dp))
-                                    )
-                                    .clickable {
-                                        activeTab = idx
-                                        if (idx == 1) studentsFeeMode = false
-                                    }
-                                    .padding(vertical = 7.dp, horizontal = 1.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(icon, contentDescription = label, tint = if (selected) p.accentInk else p.muted, modifier = Modifier.size(19.dp))
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    text = label,
-                                    fontSize = 9.5.sp,
-                                    lineHeight = 11.sp,
-                                    letterSpacing = (-0.2).sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) p.accentInk else p.muted,
-                                    softWrap = false,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-
-                    if (showNotifications) {
-                        AlertDialog(
-                            onDismissRequest = { showNotifications = false },
-                            title = { Text("Notification Center") },
-                            text = {
-                                if (alerts.isEmpty()) {
-                                    Text("No pending offline alerts right now.")
-                                } else {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        alerts.forEach { a ->
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clickable {
-                                                        activeTab = a.tabIndex
-                                                        showNotifications = false
-                                                    }
-                                                    .padding(vertical = 4.dp)
-                                            ) {
-                                                Text(a.title, fontWeight = FontWeight.Bold)
-                                                Text(a.detail, fontSize = 12.sp)
-                                            }
+                        // Status / Feedback Banner
+                        AnimatedVisibility(
+                            visible = statusBanner != null,
+                            enter = fadeIn(tween(180)) + slideInVertically { -it / 2 },
+                            exit = fadeOut(tween(150)) + slideOutVertically { -it / 2 }
+                        ) {
+                            statusBanner?.let { msg ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = EmsSpacing.xs),
+                                    shape = RoundedCornerShape(EmsRadius.md),
+                                    color = p.glassStrong,
+                                    border = BorderStroke(EmsSize.borderThin, p.border)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Info,
+                                            contentDescription = null,
+                                            tint = p.accent,
+                                            modifier = Modifier.size(EmsSize.iconSm)
+                                        )
+                                        Text(
+                                            text = msg,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = p.text,
+                                            textAlign = TextAlign.Start,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(
+                                            onClick = vm::clearBanner,
+                                            contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                                            modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                        ) {
+                                            Text("OK", style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
                                 }
-                            },
-                            confirmButton = {
-                                TextButton(onClick = { showNotifications = false }) { Text("Close") }
                             }
+                        }
+
+                        Spacer(Modifier.height(EmsSpacing.sm))
+
+                        // Active Screen Content
+                        Box(modifier = Modifier.weight(1f)) {
+                            Crossfade(
+                                targetState = activeTab,
+                                animationSpec = tween(durationMillis = 160),
+                                label = "main_tab"
+                            ) { tab ->
+                                when (tab) {
+                                    0 -> HomeScreen(
+                                        students = students,
+                                        staff = staff,
+                                        fees = fees,
+                                        attendance = attendance,
+                                        onNavigateTab = { activeTab = it; studentsFeeMode = false },
+                                        onQuickAddStudent = {
+                                            studentsFeeMode = false
+                                            activeTab = 1
+                                            addStudentTrigger++
+                                        },
+                                        onQuickCollectFee = {
+                                            studentsFeeMode = true
+                                            activeTab = 1
+                                            collectFeeTrigger++
+                                        },
+                                        onQuickAddStaff = {
+                                            activeTab = 2
+                                            addStaffTrigger++
+                                        },
+                                        onOpenAcademicsSubTab = { sub ->
+                                            academicsSubTab = sub
+                                            activeTab = 3
+                                        }
+                                    )
+                                    1 -> StudentsScreen(
+                                        students = students,
+                                        fees = fees,
+                                        attendance = attendance,
+                                        reportCards = reportCards,
+                                        branding = branding,
+                                        defaultSystem = defaultSystem,
+                                        initialFeeMode = studentsFeeMode,
+                                        openAddTrigger = addStudentTrigger,
+                                        openCollectTrigger = collectFeeTrigger,
+                                        onUpsertStudent = vm::upsertStudent,
+                                        onDeleteStudent = vm::deleteStudent,
+                                        onAddFee = vm::addFee,
+                                        onDeleteFee = vm::deleteFee,
+                                        onShowMessage = vm::showBanner
+                                    )
+                                    2 -> StaffScreen(
+                                        staff = staff,
+                                        payroll = payroll,
+                                        openAddTrigger = addStaffTrigger,
+                                        onUpsertStaff = vm::upsertStaff,
+                                        onDeleteStaff = vm::deleteStaff,
+                                        onUpsertPayroll = vm::upsertPayroll,
+                                        onShowMessage = vm::showBanner
+                                    )
+                                    3 -> AcademicsScreen(
+                                        students = students,
+                                        subjects = subjects,
+                                        schedule = schedule,
+                                        attendance = attendance,
+                                        reportCards = reportCards,
+                                        branding = branding,
+                                        defaultSystem = defaultSystem,
+                                        subTab = academicsSubTab,
+                                        onChangeSubTab = { academicsSubTab = it },
+                                        onUpsertSubject = vm::upsertSubject,
+                                        onDeleteSubject = vm::deleteSubject,
+                                        onUpsertSchedule = vm::upsertSchedule,
+                                        onDeleteSchedule = vm::deleteSchedule,
+                                        onSetAttendance = vm::setAttendance,
+                                        onSaveReportCard = vm::saveReportCard,
+                                        onShowMessage = vm::showBanner
+                                    )
+                                    4 -> SettingsScreen(
+                                        themeSkin = skin,
+                                        defaultSystem = defaultSystem,
+                                        branding = branding,
+                                        notifPrefs = notifPrefs,
+                                        subjectCount = subjects.size,
+                                        onSelectTheme = vm::setTheme,
+                                        onSelectDefaultSystem = vm::setDefaultSystem,
+                                        onSaveBranding = vm::saveBranding,
+                                        onSaveNotifPrefs = vm::saveNotifPrefs,
+                                        onOpenSubjectsManager = {
+                                            academicsSubTab = 3
+                                            activeTab = 3
+                                        },
+                                        onCreateBackup = {
+                                            backupExportLauncher.launch("EMS_Backup_${AcademicLevels.todayIso()}.json")
+                                        },
+                                        onRestoreBackup = {
+                                            backupImportLauncher.launch(arrayOf("application/json", "*/*"))
+                                        },
+                                        onResetAll = vm::resetAllData,
+                                        onShowMessage = vm::showBanner
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 5-Tab Bottom Navigation Dock (auto-hides when soft keyboard opens)
+                    AnimatedVisibility(
+                        visible = !imeVisible,
+                        enter = fadeIn(tween(150)) + slideInVertically { it },
+                        exit = fadeOut(tween(120)) + slideOutVertically { it },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    ) {
+                        val tabs = listOf(
+                            stringResource(R.string.nav_home) to Icons.Rounded.Home,
+                            stringResource(R.string.nav_students) to Icons.Rounded.School,
+                            stringResource(R.string.nav_staff) to Icons.Rounded.Groups,
+                            stringResource(R.string.nav_academics) to Icons.Rounded.MenuBook,
+                            stringResource(R.string.nav_settings) to Icons.Rounded.Settings
                         )
+                        Surface(
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs)
+                                .fillMaxWidth(),
+                            shape = RoundedCornerShape(EmsRadius.lg),
+                            color = p.dockBg,
+                            border = BorderStroke(EmsSize.borderThin, p.border)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(EmsSpacing.xxs),
+                                horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
+                            ) {
+                                tabs.forEachIndexed { idx, (label, icon) ->
+                                    val selected = activeTab == idx
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .defaultMinSize(minHeight = 56.dp)
+                                            .then(
+                                                if (selected) Modifier.toneGradientSurface(p, EmsRadius.md)
+                                                else Modifier.clip(RoundedCornerShape(EmsRadius.md))
+                                            )
+                                            .clickable(role = Role.Tab) {
+                                                activeTab = idx
+                                                if (idx == 1) studentsFeeMode = false
+                                            }
+                                            .padding(vertical = EmsSpacing.xs, horizontal = EmsSpacing.xxs),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = label,
+                                            tint = if (selected) p.accentInk else p.muted,
+                                            modifier = Modifier.size(EmsSize.iconMd)
+                                        )
+                                        Spacer(Modifier.height(EmsSpacing.xxs))
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (selected) p.accentInk else p.muted,
+                                            softWrap = false,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Structured Notifications Dialog
+                    if (showNotifications) {
+                        EmsFormDialog(
+                            title = "Notifications",
+                            subtitle = if (alerts.isEmpty()) "All caught up" else "${alerts.size} reminder(s)",
+                            confirmLabel = "Done",
+                            showConfirm = false,
+                            dismissLabel = "Close",
+                            onDismiss = { showNotifications = false },
+                            onConfirm = { showNotifications = false }
+                        ) {
+                            if (alerts.isEmpty()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = EmsSpacing.xs)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.NotificationsNone,
+                                        contentDescription = null,
+                                        tint = p.muted,
+                                        modifier = Modifier.size(EmsSize.iconLg)
+                                    )
+                                    Text(
+                                        text = "No pending alerts right now.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = p.muted,
+                                        textAlign = TextAlign.Start
+                                    )
+                                }
+                            } else {
+                                alerts.forEachIndexed { idx, alert ->
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(EmsRadius.sm))
+                                            .clickable {
+                                                activeTab = alert.tabIndex
+                                                showNotifications = false
+                                            }
+                                            .padding(vertical = EmsSpacing.xs, horizontal = EmsSpacing.xs),
+                                        verticalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
+                                    ) {
+                                        Text(
+                                            text = alert.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = p.text,
+                                            textAlign = TextAlign.Start
+                                        )
+                                        Text(
+                                            text = alert.detail,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = p.muted,
+                                            textAlign = TextAlign.Start
+                                        )
+                                    }
+                                    if (idx < alerts.lastIndex) {
+                                        EmsDivider()
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

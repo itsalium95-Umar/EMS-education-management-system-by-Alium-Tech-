@@ -96,6 +96,7 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun showBanner(message: String) { _statusBanner.value = message }
     fun clearBanner() { _statusBanner.value = null }
 
     fun setTheme(skin: ThemeSkin) = viewModelScope.launch { runCatching { settings.setTheme(skin) } }

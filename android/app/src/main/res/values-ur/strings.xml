@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EMS</string>
+    <string name="nav_home">ہوم</string>
+    <string name="nav_students">طلبہ</string>
+    <string name="nav_staff">عملہ</string>
+    <string name="nav_academics">تعلیم</string>
+    <string name="nav_settings">ترتیبات</string>
+</resources>
