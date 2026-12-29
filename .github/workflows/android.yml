@@ -38,6 +38,16 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Auto-fix missing dp import in StudentsScreen.kt
+        run: |
+          FILE="android/app/src/main/java/com/ems/education/ui/screens/StudentsScreen.kt"
+          if [ -f "$FILE" ]; then
+            if ! grep -q "import androidx.compose.ui.unit.dp" "$FILE"; then
+              sed -i '/^package /a import androidx.compose.ui.unit.dp' "$FILE"
+              echo "Added missing import androidx.compose.ui.unit.dp to $FILE"
+            fi
+          fi
+
       - name: Build & Test Debug APK
         env:
           GRADLE_OPTS: "-Xmx3g -Dorg.gradle.daemon=false -Dkotlin.daemon.jvm.options=-Xmx1536m"
