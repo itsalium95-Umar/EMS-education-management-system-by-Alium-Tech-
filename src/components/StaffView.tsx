@@ -272,7 +272,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
           onAction={db.staff.length === 0 ? openCreateForm : undefined}
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3 pb-24">
           {filteredStaff.map((st) => {
             const pay = payrollMap.get(st.id);
             const isPaid = pay?.status === 'Paid';
@@ -399,9 +399,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-start">
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 text-start">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
                   Full Name *
                 </label>
                 <input
@@ -424,7 +424,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
                   Designation *
                 </label>
                 <input
@@ -516,11 +516,11 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="flex items-center justify-end gap-2 px-4 py-3">
+            <div className="flex items-center justify-end gap-2 bg-[var(--glass-strong-lo)] px-5 py-3">
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                className="pressable min-h-[46px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
               >
                 Cancel
               </button>

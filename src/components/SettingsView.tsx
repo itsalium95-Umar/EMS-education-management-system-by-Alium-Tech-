@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Smartphone, Trash2, Upload } from 'lucide-react';
+import { ChevronRight, FileSpreadsheet, Smartphone, Trash2, Upload } from 'lucide-react';
 import {
   AppSettings,
   BOARD_SYSTEMS,
@@ -9,6 +9,7 @@ import {
   getSystemLabel,
 } from '../types';
 import { exportBackupJson, parseBackupJson } from '../db/storage';
+import { isDemoStudentId } from '../db/demoData';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { compressImageFile, downloadBlob } from '../utils/share';
 import { ConfirmDialog, EmsAvatar, SectionHeader, SegmentedControl } from './EmsUi';
@@ -18,7 +19,10 @@ interface SettingsViewProps {
   onUpdateSettings: (updater: (prev: AppSettings) => AppSettings) => void;
   onRestoreBackup: (restored: EMSDatabase) => void;
   onResetAll: () => void;
+  onLoadDemoStudents: () => void;
+  onRemoveDemoStudents: () => void;
   onOpenSubjectsManager: () => void;
+  onOpenMasterSheet: () => void;
   onShowMessage: (msg: string) => void;
 }
 
@@ -28,12 +32,12 @@ const SKINS: Array<{
   base: string;
   tones: [string, string, string];
 }> = [
-  { id: 'amoled', label: 'AMOLED Black', base: '#000000', tones: ['#38bdf8', '#818cf8', '#0ea5e9'] },
-  { id: 'navy', label: 'Deep Navy', base: '#071123', tones: ['#60a5fa', '#38bdf8', '#a78bfa'] },
-  { id: 'daylight', label: 'Daylight', base: '#f3f6fa', tones: ['#0369a1', '#4338ca', '#0f766e'] },
+  { id: 'amoled', label: 'Pure AMOLED Black', base: '#000000', tones: ['#38bdf8', '#818cf8', '#0ea5e9'] },
+  { id: 'navy', label: 'Deep Navy Academic', base: '#071123', tones: ['#60a5fa', '#38bdf8', '#a78bfa'] },
+  { id: 'daylight', label: 'Arctic Daylight', base: '#f3f6fa', tones: ['#0369a1', '#4338ca', '#0f766e'] },
   { id: 'emerald', label: 'Emerald Slate', base: '#041411', tones: ['#34d399', '#2dd4bf', '#a3e635'] },
-  { id: 'twilight', label: 'Twilight', base: '#0c0818', tones: ['#c084fc', '#f472b6', '#38bdf8'] },
-  { id: 'amber', label: 'Solar Amber', base: '#120d08', tones: ['#fbbf24', '#fb7185', '#34d399'] },
+  { id: 'twilight', label: 'Twilight Amethyst', base: '#0c0818', tones: ['#c084fc', '#f472b6', '#38bdf8'] },
+  { id: 'amber', label: 'Solar Amber Slate', base: '#120d08', tones: ['#fbbf24', '#fb7185', '#34d399'] },
 ];
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -41,10 +45,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateSettings,
   onRestoreBackup,
   onResetAll,
+  onLoadDemoStudents,
+  onRemoveDemoStudents,
   onOpenSubjectsManager,
+  onOpenMasterSheet,
   onShowMessage,
 }) => {
   const { settings } = db;
+  const demoCount = db.students.filter((s) => isDemoStudentId(s.id)).length;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -143,7 +151,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     theme: skin.id,
                   }))
                 }
-                className="pressable flex min-h-[68px] flex-col justify-between gap-2 rounded-[16px] p-3 text-start text-xs font-medium text-[var(--text)]"
+                className="pressable flex min-h-[76px] flex-col justify-between gap-2 rounded-[16px] p-3 text-start text-xs font-medium text-[var(--text)]"
                 style={{
                   backgroundColor: active ? 'var(--accent-container)' : 'var(--surface-subtle)',
                   border: active
@@ -166,7 +174,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     ))}
                   </div>
                 </div>
-                <span className="truncate font-semibold">{skin.label}</span>
+                <span className="line-clamp-2 text-[12px] font-semibold leading-snug">{skin.label}</span>
               </button>
             );
           })}
@@ -378,7 +386,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
-      {/* 5. Backup & Data */}
+      {/* 5. Reports */}
+      <section className="space-y-2">
+        <SectionHeader title="Reports" />
+        <div className="glass-card rounded-[20px] px-4 py-1">
+          <button
+            type="button"
+            onClick={onOpenMasterSheet}
+            className="pressable flex min-h-[54px] w-full items-center justify-between gap-3 rounded-[12px] px-1 py-2 text-start hover:bg-[var(--surface-subtle)]"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px]"
+                style={{ backgroundColor: 'var(--accent-container)', color: 'var(--accent)' }}
+              >
+                <FileSpreadsheet className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-sm font-semibold text-[var(--text)]">
+                  Master Institute Sheet (Excel View)
+                </p>
+                <p className="text-xs text-[var(--muted)]">
+                  All sheets in spreadsheet grid · Landscape PDF export
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-5 w-5 shrink-0 text-[var(--muted)]" />
+          </button>
+        </div>
+      </section>
+
+      {/* 6. Backup & Data */}
       <section className="space-y-2">
         <SectionHeader title="Backup & Data" />
         <div className="glass-card space-y-3 rounded-[20px] p-4">
@@ -434,6 +472,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <strong>Add to Home Screen</strong> for offline access.
             </p>
           )}
+
+          <button
+            type="button"
+            onClick={demoCount > 0 ? onRemoveDemoStudents : onLoadDemoStudents}
+            className={`pressable min-h-[42px] w-full rounded-[14px] border border-[var(--border)] px-3 text-xs font-semibold whitespace-nowrap hover:bg-[var(--surface-subtle)] ${
+              demoCount > 0 ? 'text-[var(--bad)]' : 'text-[var(--accent)]'
+            }`}
+          >
+            {demoCount > 0
+              ? `Remove Sample Students (${demoCount})`
+              : 'Load 50 Sample Students'}
+          </button>
 
           <div className="ems-divider" />
 

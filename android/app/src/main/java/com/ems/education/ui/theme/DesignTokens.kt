@@ -45,8 +45,9 @@ object EmsSize {
     val minTouchTarget = 48.dp
     val buttonHeight = 46.dp
     val compactButtonHeight = 40.dp
-    val bottomDockClearance = 108.dp
+    val bottomDockClearance = 124.dp
     val fabBottomOffset = 92.dp
+    val fabListBottomClearance = 180.dp
 
     val borderThin = 1.dp
     val borderFocus = 1.5.dp

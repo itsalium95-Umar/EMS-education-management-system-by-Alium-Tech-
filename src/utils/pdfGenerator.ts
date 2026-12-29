@@ -1005,3 +1005,217 @@ export function generateAttendanceReportPdf(params: {
 
   return finalizePdf(doc, branding, filename, `${classLabel} — Attendance (${monthLabel})`, whatsappText, '');
 }
+
+/* ============================================================
+   7. MASTER INSTITUTE SHEET — A4 LANDSCAPE EXCEL REPORT PDF
+   ============================================================ */
+export interface PdfTableColumn {
+  title: string;
+  weight: number;
+  align?: 'left' | 'right' | 'center';
+}
+
+export interface PdfTableSection {
+  sectionTitle: string;
+  subtitle?: string;
+  summaryLines?: string[];
+  columns: PdfTableColumn[];
+  rows: string[][];
+}
+
+function fitPdfCellText(doc: jsPDF, text: string, maxWidthMm: number): string {
+  const clean = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '—';
+  if (maxWidthMm <= 2) return '';
+  if (doc.getTextWidth(clean) <= maxWidthMm) return clean;
+  let end = clean.length;
+  while (end > 1 && doc.getTextWidth(`${clean.slice(0, end)}...`) > maxWidthMm) {
+    end -= 1;
+  }
+  return `${clean.slice(0, Math.max(1, end))}...`;
+}
+
+function setCellValueColor(doc: jsPDF, rawVal: string): void {
+  const v = rawVal.trim().toUpperCase();
+  if (v === 'P' || v === 'PAID' || v === 'PASS' || v === 'A+' || v === 'A') {
+    doc.setTextColor(22, 163, 74);
+  } else if (v === 'A' || v === 'UNPAID' || v === 'FAIL' || v === 'F') {
+    doc.setTextColor(220, 38, 38);
+  } else if (v === 'L' || v === 'PARTIAL' || v === 'PENDING') {
+    doc.setTextColor(217, 119, 6);
+  } else {
+    doc.setTextColor(15, 23, 42);
+  }
+}
+
+export function generateLandscapeMasterReportPdf(params: {
+  branding: InstituteBranding;
+  reportTitle: string;
+  subtitle: string;
+  filenamePrefix: string;
+  sections: PdfTableSection[];
+}): GeneratedPdf {
+  const { branding, reportTitle, subtitle, filenamePrefix, sections } = params;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth(); // 297mm
+  const pageHeight = doc.internal.pageSize.getHeight(); // 210mm
+  const marginX = 14;
+  const contentWidth = pageWidth - marginX * 2; // 269mm
+
+  let y = drawInstituteHeader(doc, branding, reportTitle, subtitle);
+
+  for (let sIdx = 0; sIdx < sections.length; sIdx++) {
+    const section = sections[sIdx];
+    const totalWeight = section.columns.reduce((sum, col) => sum + Math.max(0.2, col.weight), 0) || 1;
+    const colWidths = section.columns.map((col) => (Math.max(0.2, col.weight) / totalWeight) * contentWidth);
+
+    const summaryHeight = section.summaryLines && section.summaryLines.length > 0
+      ? 4 + section.summaryLines.length * 4.5
+      : 0;
+    const neededHeaderBlock = 10 + summaryHeight + 8 + 7;
+
+    if (sIdx > 0 && y + neededHeaderBlock > pageHeight - 20) {
+      doc.addPage();
+      y = drawInstituteHeader(doc, branding, reportTitle, subtitle);
+    }
+
+    // Section Banner
+    doc.setFillColor(241, 245, 249);
+    doc.roundedRect(marginX, y, contentWidth, 8, 1.5, 1.5, 'F');
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(marginX, y, contentWidth, 8, 1.5, 1.5, 'S');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(section.sectionTitle, marginX + 3.5, y + 5.5);
+
+    if (section.subtitle) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(71, 85, 105);
+      doc.text(
+        fitPdfCellText(doc, section.subtitle, contentWidth * 0.45),
+        pageWidth - marginX - 3.5,
+        y + 5.5,
+        { align: 'right' }
+      );
+    }
+    y += 10;
+
+    if (section.summaryLines && section.summaryLines.length > 0) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(51, 65, 85);
+      for (const line of section.summaryLines) {
+        doc.text(fitPdfCellText(doc, line, contentWidth - 4), marginX + 2, y + 3.2);
+        y += 4.5;
+      }
+      y += 1.5;
+    }
+
+    const drawColumnsHeader = (topY: number): number => {
+      doc.setFillColor(10, 22, 46);
+      doc.rect(marginX, topY, contentWidth, 7.5, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.6);
+      doc.setTextColor(248, 250, 252);
+
+      let cx = marginX;
+      for (let c = 0; c < section.columns.length; c++) {
+        const col = section.columns[c];
+        const w = colWidths[c];
+        const label = fitPdfCellText(doc, col.title, w - 2.6);
+        if (col.align === 'right') {
+          doc.text(label, cx + w - 1.5, topY + 5, { align: 'right' });
+        } else if (col.align === 'center') {
+          doc.text(label, cx + w / 2, topY + 5, { align: 'center' });
+        } else {
+          doc.text(label, cx + 1.5, topY + 5);
+        }
+        cx += w;
+      }
+      return topY + 7.5;
+    };
+
+    y = drawColumnsHeader(y);
+
+    if (section.rows.length === 0) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text('No records match the current filters.', marginX + 3, y + 5.5);
+      y += 11;
+      continue;
+    }
+
+    const rowHeight = 6.6;
+    for (let r = 0; r < section.rows.length; r++) {
+      if (y + rowHeight > pageHeight - 19) {
+        doc.addPage();
+        y = drawInstituteHeader(doc, branding, reportTitle, `${section.sectionTitle} (cont.)`);
+        y = drawColumnsHeader(y);
+      }
+
+      const row = section.rows[r];
+      const isTotalRow = row[0] === 'TOTAL';
+
+      if (isTotalRow) {
+        doc.setFillColor(226, 232, 240);
+        doc.rect(marginX, y, contentWidth, rowHeight, 'F');
+      } else if (r % 2 === 1) {
+        doc.setFillColor(248, 250, 252);
+        doc.rect(marginX, y, contentWidth, rowHeight, 'F');
+      }
+
+      let cx = marginX;
+      for (let c = 0; c < section.columns.length; c++) {
+        const col = section.columns[c];
+        const w = colWidths[c];
+        const raw = row[c] ?? '—';
+
+        doc.setFont('helvetica', isTotalRow || c === 0 ? 'bold' : 'normal');
+        doc.setFontSize(7.4);
+        if (isTotalRow) {
+          doc.setTextColor(15, 23, 42);
+        } else {
+          setCellValueColor(doc, raw);
+        }
+
+        const txt = fitPdfCellText(doc, raw, w - 2.6);
+        if (col.align === 'right') {
+          doc.text(txt, cx + w - 1.5, y + 4.5, { align: 'right' });
+        } else if (col.align === 'center') {
+          doc.text(txt, cx + w / 2, y + 4.5, { align: 'center' });
+        } else {
+          doc.text(txt, cx + 1.5, y + 4.5);
+        }
+
+        // Subtle vertical column border
+        if (c > 0) {
+          doc.setDrawColor(226, 232, 240);
+          doc.setLineWidth(0.15);
+          doc.line(cx, y, cx, y + rowHeight);
+        }
+        cx += w;
+      }
+
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.2);
+      doc.line(marginX, y + rowHeight, marginX + contentWidth, y + rowHeight);
+      y += rowHeight;
+    }
+
+    y += 7;
+  }
+
+  const dateTag = new Date().toISOString().slice(0, 10);
+  const filename = `${safeFile(filenamePrefix)}_${dateTag}.pdf`;
+  const whatsappText = [
+    `*${branding.name || 'EMS'} — ${reportTitle}*`,
+    subtitle,
+    `Generated: ${new Date().toLocaleDateString()}`,
+  ].join('\n');
+
+  return finalizePdf(doc, branding, filename, reportTitle, whatsappText, '');
+}
+

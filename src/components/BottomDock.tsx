@@ -11,7 +11,7 @@ const TABS: Array<{ id: NavTab; label: string; Icon: React.FC<{ className?: stri
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'students', label: 'Students', Icon: GraduationCap },
   { id: 'staff', label: 'Staff', Icon: Users },
-  { id: 'academics', label: 'Academics', Icon: BookOpen },
+  { id: 'academics', label: 'Classes', Icon: BookOpen },
   { id: 'settings', label: 'Settings', Icon: Settings },
 ];
 
@@ -28,14 +28,14 @@ export const BottomDock: React.FC<BottomDockProps> = ({ activeTab, onSelectTab }
             key={id}
             type="button"
             onClick={() => onSelectTab(id)}
-            className={`pressable flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-[16px] px-1 py-2 text-[11px] leading-none whitespace-nowrap shrink-0 transition-colors ${
+            className={`pressable flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-[16px] px-0.5 py-2 text-[10.5px] leading-none whitespace-nowrap shrink-0 transition-colors ${
               isActive
                 ? 'glass-cta font-bold'
                 : 'font-medium text-[var(--muted)] hover:text-[var(--text)]'
             }`}
           >
             <Icon className="h-5 w-5 shrink-0" />
-            <span className="truncate">{label}</span>
+            <span>{label}</span>
           </button>
         );
       })}

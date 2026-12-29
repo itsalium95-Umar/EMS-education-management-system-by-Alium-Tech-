@@ -97,13 +97,22 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   const today = getTodayISO();
 
   const initialSys = normalizeEducationSystem(db.settings.defaultSystem);
-  const initialClass = getClassesForSystem(initialSys).includes('9th')
-    ? '9th'
-    : getClassesForSystem(initialSys)[0];
+  const allClassOrder = useMemo(() => {
+    const combined = [
+      ...getClassesForSystem('PACTA'),
+      ...getClassesForSystem('CAMBRIDGE'),
+    ];
+    const map = new Map<string, number>();
+    combined.forEach((cls, idx) => {
+      if (!map.has(cls)) map.set(cls, idx);
+    });
+    return map;
+  }, []);
 
   const [system, setSystem] = useState<EducationSystem>(initialSys);
-  const [classLevel, setClassLevel] = useState<string>(initialClass);
-  const [group, setGroup] = useState<string>(getGroupsForClass(initialSys, initialClass)[0]);
+  const [classLevel, setClassLevel] = useState<string>('All Classes');
+  const [group, setGroup] = useState<string>('All Streams');
+  const isAllClasses = classLevel === 'All Classes';
 
   // Confirm Dialogs
   const [deletePaperCandidate, setDeletePaperCandidate] = useState<ExamScheduleItem | null>(null);
@@ -111,20 +120,27 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   const [deleteReportCandidate, setDeleteReportCandidate] = useState<ReportCard | null>(null);
   const [confirmClearAttOpen, setConfirmClearAttOpen] = useState(false);
 
-  // Subjects Modal
+  // Subjects State & Modal
+  const [subjSearch, setSubjSearch] = useState('');
   const [subjModalOpen, setSubjModalOpen] = useState(false);
   const [editingSubjId, setEditingSubjId] = useState<string | null>(null);
+  const [subjDlgSys, setSubjDlgSys] = useState<EducationSystem>(initialSys);
+  const [subjDlgClass, setSubjDlgClass] = useState<string>('9th');
+  const [subjDlgGroup, setSubjDlgGroup] = useState<string>('Science (Biology)');
   const [subjName, setSubjName] = useState('');
   const [subjMaxMarks, setSubjMaxMarks] = useState('100');
   const [attemptedSubjSubmit, setAttemptedSubjSubmit] = useState(false);
 
   // Papers / Schedule State & Modal
-  const [schedScope, setSchedScope] = useState<'class' | 'all'>('class');
+  const [schedScope, setSchedScope] = useState<'class' | 'all'>('all');
   const [schedStatusFilter, setSchedStatusFilter] = useState<'All' | PaperStatus>('All');
   const [schedSearch, setSchedSearch] = useState('');
 
   const [schedModalOpen, setSchedModalOpen] = useState(false);
   const [editingSchedId, setEditingSchedId] = useState<string | null>(null);
+  const [schedDlgSys, setSchedDlgSys] = useState<EducationSystem>(initialSys);
+  const [schedDlgClass, setSchedDlgClass] = useState<string>('9th');
+  const [schedDlgGroup, setSchedDlgGroup] = useState<string>('Science (Biology)');
   const [schedExamType, setSchedExamType] = useState<ExamType>('Monthly Test');
   const [schedTitle, setSchedTitle] = useState('Monthly Test');
   const [schedSubjectId, setSchedSubjectId] = useState('');
@@ -153,6 +169,33 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   });
 
   // Report Card State
+  const [rcClassFilter, setRcClassFilter] = useState('All Classes');
+  const [rcStudentSearch, setRcStudentSearch] = useState('');
+  const rcClassOptions = useMemo(() => {
+    const base = [...getClassesForSystem('PACTA'), ...getClassesForSystem('CAMBRIDGE')];
+    const used = db.students.map((s) => s.classLevel);
+    return ['All Classes', ...Array.from(new Set([...base, ...used]))];
+  }, [db.students]);
+  const filteredRcStudents = useMemo(() => {
+    const q = rcStudentSearch.trim().toLowerCase();
+    return db.students
+      .filter((s) => {
+        const clsOk = rcClassFilter === 'All Classes' || s.classLevel === rcClassFilter;
+        const qOk =
+          !q ||
+          s.name.toLowerCase().includes(q) ||
+          s.rollNo.toLowerCase().includes(q) ||
+          s.classLevel.toLowerCase().includes(q);
+        return clsOk && qOk;
+      })
+      .sort(
+        (a, b) =>
+          (allClassOrder.get(a.classLevel) ?? 999) - (allClassOrder.get(b.classLevel) ?? 999) ||
+          a.rollNo.localeCompare(b.rollNo) ||
+          a.name.localeCompare(b.name)
+      );
+  }, [db.students, rcClassFilter, rcStudentSearch, allClassOrder]);
+
   const [rcStudentId, setRcStudentId] = useState(() => db.students[0]?.id || '');
   const [rcExamTitle, setRcExamTitle] = useState('Final Term Examination');
   const [rcTermDate, setRcTermDate] = useState(today);
@@ -162,15 +205,20 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   const pendingRcLoadRef = useRef<ReportCardSubjectScore[] | null>(null);
 
   useEffect(() => {
-    if (!rcStudentId && db.students.length > 0) {
-      setRcStudentId(db.students[0].id);
-    } else if (rcStudentId && !db.students.some((s) => s.id === rcStudentId)) {
-      setRcStudentId(db.students[0]?.id || '');
+    const pool = filteredRcStudents.length > 0 ? filteredRcStudents : db.students;
+    if (!rcStudentId && pool.length > 0) {
+      setRcStudentId(pool[0].id);
+    } else if (rcStudentId && !pool.some((s) => s.id === rcStudentId)) {
+      setRcStudentId(pool[0]?.id || '');
     }
-  }, [db.students, rcStudentId]);
+  }, [db.students, filteredRcStudents, rcStudentId]);
 
   const handleSystemChange = (nextSys: EducationSystem) => {
     setSystem(nextSys);
+    if (classLevel === 'All Classes') {
+      setGroup('All Streams');
+      return;
+    }
     const classes = getClassesForSystem(nextSys);
     const nextCls = classes.includes(classLevel)
       ? classLevel
@@ -183,31 +231,74 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
   const handleClassChange = (nextCls: string) => {
     setClassLevel(nextCls);
+    if (nextCls === 'All Classes') {
+      setGroup('All Streams');
+      setSchedScope('all');
+      return;
+    }
+    setSchedScope('class');
     const valid = getGroupsForClass(system, nextCls);
     if (!valid.includes(group)) setGroup(valid[0]);
   };
 
   const matchingSubjects = useMemo(() => {
+    if (isAllClasses) {
+      return [...db.subjects].sort(
+        (a, b) =>
+          (allClassOrder.get(a.classLevel) ?? 999) - (allClassOrder.get(b.classLevel) ?? 999) ||
+          a.classLevel.localeCompare(b.classLevel) ||
+          a.name.localeCompare(b.name)
+      );
+    }
     return db.subjects.filter(
       (s) =>
         normalizeEducationSystem(s.system) === system &&
         s.classLevel === classLevel &&
         normalizeGroupForClass(system, classLevel, s.group) === group
     );
-  }, [db.subjects, system, classLevel, group]);
+  }, [db.subjects, isAllClasses, system, classLevel, group, allClassOrder]);
+
+  const visibleSubjects = useMemo(() => {
+    const q = subjSearch.trim().toLowerCase();
+    if (!q) return matchingSubjects;
+    return matchingSubjects.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.classLevel.toLowerCase().includes(q) ||
+        s.group.toLowerCase().includes(q)
+    );
+  }, [matchingSubjects, subjSearch]);
 
   const matchingStudents = useMemo(() => {
+    if (isAllClasses) {
+      return [...db.students].sort(
+        (a, b) =>
+          (allClassOrder.get(a.classLevel) ?? 999) - (allClassOrder.get(b.classLevel) ?? 999) ||
+          a.classLevel.localeCompare(b.classLevel) ||
+          a.rollNo.localeCompare(b.rollNo) ||
+          a.name.localeCompare(b.name)
+      );
+    }
     return db.students.filter(
       (s) =>
         normalizeEducationSystem(s.system) === system &&
         s.classLevel === classLevel &&
         normalizeGroupForClass(system, classLevel, s.group) === group
     );
-  }, [db.students, system, classLevel, group]);
+  }, [db.students, isAllClasses, system, classLevel, group, allClassOrder]);
+
+  const schedDlgSubjects = useMemo(() => {
+    return db.subjects.filter(
+      (s) =>
+        normalizeEducationSystem(s.system) === schedDlgSys &&
+        s.classLevel === schedDlgClass &&
+        normalizeGroupForClass(schedDlgSys, schedDlgClass, s.group) === schedDlgGroup
+    );
+  }, [db.subjects, schedDlgSys, schedDlgClass, schedDlgGroup]);
 
   const scopedScheduleStats = useMemo(() => {
     const list =
-      schedScope === 'all'
+      schedScope === 'all' || isAllClasses
         ? db.schedule
         : db.schedule.filter(
             (s) =>
@@ -220,13 +311,13 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       scheduled: list.filter((s) => (s.status || 'Scheduled') === 'Scheduled').length,
       completed: list.filter((s) => s.status === 'Completed').length,
     };
-  }, [db.schedule, schedScope, system, classLevel, group]);
+  }, [db.schedule, schedScope, isAllClasses, system, classLevel, group]);
 
   const matchingSchedule = useMemo(() => {
     const q = schedSearch.trim().toLowerCase();
     return db.schedule
       .filter((s) => {
-        if (schedScope === 'class') {
+        if (schedScope === 'class' && !isAllClasses) {
           if (
             normalizeEducationSystem(s.system) !== system ||
             s.classLevel !== classLevel ||
@@ -248,7 +339,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
         );
       })
       .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-  }, [db.schedule, schedScope, system, classLevel, group, schedStatusFilter, schedSearch]);
+  }, [db.schedule, schedScope, isAllClasses, system, classLevel, group, schedStatusFilter, schedSearch]);
 
   const selectedRcStudent = db.students.find((s) => s.id === rcStudentId) || null;
   useEffect(() => {
@@ -286,8 +377,23 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   }, [selectedRcStudent, db.subjects]);
 
   /* ---------------- SUBJECTS HANDLERS ---------------- */
+  const resolveConcreteScope = () => {
+    const classes = getClassesForSystem(system);
+    const cls = !isAllClasses && classes.includes(classLevel)
+      ? classLevel
+      : classes.includes('9th')
+        ? '9th'
+        : classes[0];
+    const grp = normalizeGroupForClass(system, cls, group);
+    return { sys: system, cls, grp };
+  };
+
   const openAddSubject = () => {
+    const { sys, cls, grp } = resolveConcreteScope();
     setEditingSubjId(null);
+    setSubjDlgSys(sys);
+    setSubjDlgClass(cls);
+    setSubjDlgGroup(grp);
     setSubjName('');
     setSubjMaxMarks('100');
     setAttemptedSubjSubmit(false);
@@ -295,7 +401,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   };
 
   const openEditSubject = (s: SubjectItem) => {
+    const sSys = normalizeEducationSystem(s.system);
     setEditingSubjId(s.id);
+    setSubjDlgSys(sSys);
+    setSubjDlgClass(s.classLevel);
+    setSubjDlgGroup(normalizeGroupForClass(sSys, s.classLevel, s.group));
     setSubjName(s.name);
     setSubjMaxMarks(String(s.maxMarks));
     setAttemptedSubjSubmit(false);
@@ -309,9 +419,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     const payload: SubjectItem = {
       id: editingSubjId || generateId('sub'),
       name: subjName.trim(),
-      system,
-      classLevel,
-      group,
+      system: subjDlgSys,
+      classLevel: subjDlgClass,
+      group: subjDlgGroup,
       maxMarks: Math.max(1, Number(subjMaxMarks) || 100),
     };
     if (editingSubjId) {
@@ -325,6 +435,56 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   };
 
   const handleLoadBoardSubjects = () => {
+    if (isAllClasses) {
+      const seenCombos = new Set<string>();
+      const targets: Array<{ sys: EducationSystem; cls: string; grp: string }> = [];
+      for (const s of db.students) {
+        const sSys = normalizeEducationSystem(s.system);
+        const sGrp = normalizeGroupForClass(sSys, s.classLevel, s.group);
+        const key = `${sSys}|${s.classLevel}|${sGrp}`;
+        if (!seenCombos.has(key)) {
+          seenCombos.add(key);
+          targets.push({ sys: sSys, cls: s.classLevel, grp: sGrp });
+        }
+      }
+      if (targets.length === 0) {
+        targets.push(
+          { sys: system, cls: '9th', grp: getGroupsForClass(system, '9th')[0] },
+          { sys: system, cls: '10th', grp: getGroupsForClass(system, '10th')[0] }
+        );
+      }
+      const existingKeys = new Set(
+        db.subjects.map((sub) => {
+          const sSys = normalizeEducationSystem(sub.system);
+          return `${sSys}|${sub.classLevel}|${normalizeGroupForClass(sSys, sub.classLevel, sub.group)}|${sub.name.trim().toLowerCase()}`;
+        })
+      );
+      const toAdd: SubjectItem[] = [];
+      for (const t of targets) {
+        for (const tmpl of getDefaultSubjectsForClass(t.sys, t.cls, t.grp)) {
+          const key = `${t.sys}|${t.cls}|${t.grp}|${tmpl.name.trim().toLowerCase()}`;
+          if (!existingKeys.has(key)) {
+            existingKeys.add(key);
+            toAdd.push({
+              id: generateId('sub'),
+              name: tmpl.name,
+              system: t.sys,
+              classLevel: t.cls,
+              group: t.grp,
+              maxMarks: tmpl.maxMarks,
+            });
+          }
+        }
+      }
+      if (toAdd.length === 0) {
+        onShowMessage('All subjects for enrolled classes are already added.');
+      } else {
+        onAddSubjectsBatch(toAdd);
+        onShowMessage(`Added ${toAdd.length} subject(s) across ${targets.length} class stream(s).`);
+      }
+      return;
+    }
+
     const templates = getDefaultSubjectsForClass(system, classLevel, group);
     const existingNames = new Set(matchingSubjects.map((s) => s.name.trim().toLowerCase()));
     const toAdd: SubjectItem[] = templates
@@ -347,9 +507,19 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
   /* ---------------- SCHEDULE HANDLERS ---------------- */
   const openAddScheduleModal = () => {
-    const firstSub = matchingSubjects[0];
+    const { sys, cls, grp } = resolveConcreteScope();
+    const scopedSubs = db.subjects.filter(
+      (s) =>
+        normalizeEducationSystem(s.system) === sys &&
+        s.classLevel === cls &&
+        normalizeGroupForClass(sys, cls, s.group) === grp
+    );
+    const firstSub = scopedSubs[0];
     const maxM = firstSub?.maxMarks || 100;
     setEditingSchedId(null);
+    setSchedDlgSys(sys);
+    setSchedDlgClass(cls);
+    setSchedDlgGroup(grp);
     setSchedExamType('Monthly Test');
     setSchedTitle('Monthly Test');
     setSchedSubjectId(firstSub?.id || '');
@@ -368,7 +538,12 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
   const openEditScheduleModal = (item: ExamScheduleItem) => {
     const maxM = item.totalMarks ?? 100;
+    const itemSys = normalizeEducationSystem(item.system);
+    const itemGrp = normalizeGroupForClass(itemSys, item.classLevel, item.group);
     setEditingSchedId(item.id);
+    setSchedDlgSys(itemSys);
+    setSchedDlgClass(item.classLevel);
+    setSchedDlgGroup(itemGrp);
     setSchedExamType(item.examType || 'Monthly Test');
     setSchedTitle(item.title);
     setSchedSubjectId(item.subjectId);
@@ -388,7 +563,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   const handleSaveSchedule = (e: React.FormEvent) => {
     e.preventDefault();
     setAttemptedPaperSubmit(true);
-    const chosenSubject = matchingSubjects.find((s) => s.id === schedSubjectId);
+    const chosenSubject = schedDlgSubjects.find((s) => s.id === schedSubjectId);
     const subjectName = chosenSubject ? chosenSubject.name : schedCustomSubject.trim();
     if (!subjectName) return;
 
@@ -402,9 +577,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       id: editingSchedId || generateId('sch'),
       title: schedTitle.trim() || schedExamType,
       examType: schedExamType,
-      system,
-      classLevel,
-      group,
+      system: schedDlgSys,
+      classLevel: schedDlgClass,
+      group: schedDlgGroup,
       subjectId: chosenSubject?.id || '',
       subjectName,
       date: schedDate,
@@ -551,7 +726,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     const q = attSearch.trim().toLowerCase();
     if (!q) return matchingStudents;
     return matchingStudents.filter(
-      (s) => s.name.toLowerCase().includes(q) || s.rollNo.toLowerCase().includes(q)
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.rollNo.toLowerCase().includes(q) ||
+        s.classLevel.toLowerCase().includes(q) ||
+        s.group.toLowerCase().includes(q)
     );
   }, [matchingStudents, attSearch]);
 
@@ -604,16 +783,23 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   };
 
   const handleShareAttendanceWhatsApp = () => {
+    const scopeLabel = isAllClasses ? 'All Classes' : `${classLevel} (${group})`;
     const absentNames = matchingStudents
       .filter((s) => attendanceMapForDay.get(s.id) === 'A')
-      .map((s) => `• ${s.name}${s.rollNo ? ` (Roll #${s.rollNo})` : ''}`);
+      .map(
+        (s) =>
+          `• ${s.name}${isAllClasses ? ` [${s.classLevel}]` : ''}${s.rollNo ? ` (Roll #${s.rollNo})` : ''}`
+      );
     const lateNames = matchingStudents
       .filter((s) => attendanceMapForDay.get(s.id) === 'L')
-      .map((s) => `• ${s.name}${s.rollNo ? ` (Roll #${s.rollNo})` : ''}`);
+      .map(
+        (s) =>
+          `• ${s.name}${isAllClasses ? ` [${s.classLevel}]` : ''}${s.rollNo ? ` (Roll #${s.rollNo})` : ''}`
+      );
 
     const lines = [
       `*${db.settings.branding.name || 'EMS'} — Attendance Summary*`,
-      `Class: *${classLevel} (${group})* · ${attDate}`,
+      `Class: *${scopeLabel}* · ${attDate}`,
       `Present: ${dayStats.p} | Absent: ${dayStats.a} | Late: ${dayStats.l} | Unmarked: ${dayStats.unmarked}`,
       absentNames.length > 0 ? `\n*Absent Students:*\n${absentNames.join('\n')}` : '',
       lateNames.length > 0 ? `\n*Late Arrivals:*\n${lateNames.join('\n')}` : '',
@@ -718,15 +904,27 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   };
 
   const filteredSavedReports = useMemo(() => {
+    const q = rcStudentSearch.trim().toLowerCase();
     return db.reportCards
       .filter((rc) => {
         const isSingleTest = rc.subjects.length === 1;
-        if (rcHistoryFilter === 'report') return !isSingleTest;
-        if (rcHistoryFilter === 'test') return isSingleTest;
+        if (rcHistoryFilter === 'report' && isSingleTest) return false;
+        if (rcHistoryFilter === 'test' && !isSingleTest) return false;
+        const stMatch = db.students.find((s) => s.id === rc.studentId);
+        if (rcClassFilter !== 'All Classes' && stMatch?.classLevel !== rcClassFilter) return false;
+        if (q) {
+          if (!stMatch) return false;
+          const hit =
+            stMatch.name.toLowerCase().includes(q) ||
+            stMatch.rollNo.toLowerCase().includes(q) ||
+            stMatch.classLevel.toLowerCase().includes(q) ||
+            rc.examTitle.toLowerCase().includes(q);
+          if (!hit) return false;
+        }
         return true;
       })
       .sort((a, b) => b.createdAt - a.createdAt);
-  }, [db.reportCards, rcHistoryFilter]);
+  }, [db.reportCards, db.students, rcHistoryFilter, rcClassFilter, rcStudentSearch]);
 
   return (
     <div className="space-y-3">
@@ -740,6 +938,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
         ]}
         selectedId={activeSubTab}
         onSelect={(id) => onChangeSubTab(id as AcademicsSubTab)}
+        scrollable
       />
 
       {/* Board / Class / Stream Scope Card */}
@@ -748,7 +947,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[var(--muted)]">Board &amp; Stream</span>
             <span className="truncate text-xs font-semibold text-[var(--accent)]">
-              {getSystemLabel(system)}
+              {isAllClasses ? 'All Classes · Unified View' : getSystemLabel(system)}
             </span>
           </div>
 
@@ -769,6 +968,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 onChange={(e) => handleClassChange(e.target.value)}
                 className="glass-input"
               >
+                <option value="All Classes">All Classes</option>
                 {getClassesForSystem(system).map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -783,14 +983,19 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               <select
                 aria-label="Group"
                 value={group}
+                disabled={isAllClasses}
                 onChange={(e) => setGroup(e.target.value)}
-                className="glass-input"
+                className="glass-input disabled:opacity-60"
               >
-                {getGroupsForClass(system, classLevel).map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
+                {isAllClasses ? (
+                  <option value="All Streams">All Streams</option>
+                ) : (
+                  getGroupsForClass(system, classLevel).map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </div>
@@ -824,17 +1029,28 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
           <SegmentedControl
             options={[
-              { id: 'class', label: 'This Class' },
               { id: 'all', label: `All Classes (${db.schedule.length})` },
+              { id: 'class', label: 'This Class' },
             ]}
-            selectedId={schedScope}
-            onSelect={(id) => setSchedScope(id as 'class' | 'all')}
+            selectedId={schedScope === 'all' || isAllClasses ? 'all' : 'class'}
+            onSelect={(id) => {
+              if (id === 'all') {
+                setSchedScope('all');
+              } else {
+                setSchedScope('class');
+                if (isAllClasses) {
+                  const { cls, grp } = resolveConcreteScope();
+                  setClassLevel(cls);
+                  setGroup(grp);
+                }
+              }
+            }}
           />
 
           <SearchField
             value={schedSearch}
             onChange={setSchedSearch}
-            placeholder="Search subject, exam title, or syllabus"
+            placeholder="Search subject, class, exam title, or syllabus"
           />
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -885,7 +1101,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                         branding: db.settings.branding,
                         items: matchingSchedule,
                         filterLabel:
-                          schedScope === 'all' ? 'All Classes' : `${classLevel} (${group})`,
+                          schedScope === 'all' || isAllClasses
+                            ? 'All Classes'
+                            : `${classLevel} (${group})`,
                       })
                     )
                   }
@@ -946,14 +1164,15 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     className="glass-card space-y-2 rounded-[20px] p-4 text-start"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <StatusLabel text={badgeText} tone={statusTone} />
+                        <StatusLabel text={item.classLevel} tone="accent" />
                         <span className="truncate text-[11px] font-medium text-[var(--muted)]">
                           {item.examType || 'Monthly Test'}
                         </span>
                       </div>
                       <span className="truncate text-[11px] font-medium text-[var(--muted)]">
-                        {getSystemLabel(normalizeEducationSystem(item.system), true)} · {item.classLevel} ({item.group})
+                        {getSystemLabel(normalizeEducationSystem(item.system), true)} · {item.group}
                       </span>
                     </div>
 
@@ -1028,32 +1247,32 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
         <div className="space-y-3">
           {/* Daily Summary Strip */}
           <div className="glass-card grid grid-cols-5 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[16px] py-2.5">
-            <div className="px-2 text-center">
-              <div className="text-[10px] font-medium text-[var(--muted)]">Present</div>
+            <div className="px-1 text-center">
+              <div className="text-[10px] font-medium tracking-tight text-[var(--muted)]">Present</div>
               <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--good)]">
                 {dayStats.p}
               </div>
             </div>
-            <div className="px-2 text-center">
-              <div className="text-[10px] font-medium text-[var(--muted)]">Absent</div>
+            <div className="px-1 text-center">
+              <div className="text-[10px] font-medium tracking-tight text-[var(--muted)]">Absent</div>
               <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--bad)]">
                 {dayStats.a}
               </div>
             </div>
-            <div className="px-2 text-center">
-              <div className="text-[10px] font-medium text-[var(--muted)]">Late</div>
+            <div className="px-1 text-center">
+              <div className="text-[10px] font-medium tracking-tight text-[var(--muted)]">Late</div>
               <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--warn)]">
                 {dayStats.l}
               </div>
             </div>
-            <div className="px-2 text-center">
-              <div className="text-[10px] font-medium text-[var(--muted)]">Unmarked</div>
+            <div className="px-1 text-center">
+              <div className="text-[10px] font-medium tracking-tight text-[var(--muted)]">Unmarked</div>
               <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--muted)]">
                 {dayStats.unmarked}
               </div>
             </div>
-            <div className="px-2 text-center">
-              <div className="text-[10px] font-medium text-[var(--muted)]">Rate</div>
+            <div className="px-1 text-center">
+              <div className="text-[10px] font-medium tracking-tight text-[var(--muted)]">Rate</div>
               <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--accent)]">
                 {dayStats.rate}%
               </div>
@@ -1153,8 +1372,12 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
           {matchingStudents.length === 0 ? (
             <EmptyState
               Icon={CheckSquare}
-              title={`No students in ${classLevel}`}
-              subtitle={`Students enrolled in ${classLevel} (${group}) will appear here for daily attendance.`}
+              title={isAllClasses ? 'No students enrolled' : `No students in ${classLevel}`}
+              subtitle={
+                isAllClasses
+                  ? 'Enroll students in any class to mark daily attendance.'
+                  : `Students enrolled in ${classLevel} (${group}) will appear here for daily attendance.`
+              }
             />
           ) : (
             <div className="space-y-2.5">
@@ -1163,21 +1386,21 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleMarkAllAttendance(false)}
-                  className="glass-cta pressable min-h-[40px] rounded-[12px] px-3 text-xs font-semibold whitespace-nowrap"
+                  className="glass-cta pressable min-h-[40px] rounded-[12px] px-3.5 text-xs font-semibold whitespace-nowrap"
                 >
                   Mark All Present
                 </button>
                 <button
                   type="button"
                   onClick={() => handleMarkAllAttendance(true)}
-                  className="pressable min-h-[40px] rounded-[12px] border border-[var(--border)] px-3 text-xs font-semibold text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
+                  className="pressable min-h-[40px] rounded-[12px] border border-[var(--border)] px-3.5 text-xs font-semibold text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
                 >
                   Unmarked → P
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClearAttOpen(true)}
-                  className="pressable min-h-[40px] rounded-[12px] border border-[var(--border)] px-3 text-xs font-semibold text-[var(--bad)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
+                  className="pressable min-h-[40px] rounded-[12px] border border-[var(--border)] px-3.5 text-xs font-semibold text-[var(--bad)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
                 >
                   Clear Day
                 </button>
@@ -1188,7 +1411,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       onPreviewPdf(
                         generateAttendanceReportPdf({
                           branding: db.settings.branding,
-                          classLabel: `${classLevel} (${group})`,
+                          classLabel: isAllClasses ? 'All Classes' : `${classLevel} (${group})`,
                           monthIso: calMonthIso,
                           students: matchingStudents,
                           attendance: db.attendance,
@@ -1211,16 +1434,16 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 </div>
               </div>
 
-              {matchingStudents.length > 4 && (
-                <SearchField
-                  value={attSearch}
-                  onChange={setAttSearch}
-                  placeholder="Search student by name or roll #"
-                />
-              )}
+              <SearchField
+                value={attSearch}
+                onChange={setAttSearch}
+                placeholder="Search student by name, roll #, or class"
+              />
 
               {filteredAttendanceStudents.map((stu) => {
                 const status = attendanceMapForDay.get(stu.id);
+                const stuSys = normalizeEducationSystem(stu.system);
+                const stuGrp = normalizeGroupForClass(stuSys, stu.classLevel, stu.group);
                 return (
                   <div
                     key={stu.id}
@@ -1228,11 +1451,14 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   >
                     <EmsAvatar name={stu.name} imageUrl={stu.photoDataUrl} size="sm" />
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="truncate text-sm font-semibold text-[var(--text)]">
-                        {stu.name}
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-[var(--text)]">
+                          {stu.name}
+                        </span>
+                        <StatusLabel text={stu.classLevel} tone="accent" />
                       </div>
-                      <div className="text-xs text-[var(--muted)]">
-                        Roll #{stu.rollNo || '—'}
+                      <div className="truncate text-xs text-[var(--muted)]">
+                        Roll #{stu.rollNo || '—'} · {stuGrp}
                       </div>
                     </div>
                     <div className="flex shrink-0 gap-1">
@@ -1312,34 +1538,76 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 )}
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {db.students.map((s) => {
-                  const selected = selectedRcStudent?.id === s.id;
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setRcStudentId(s.id)}
-                      className="pressable min-h-[34px] rounded-[10px] px-3 text-xs font-semibold whitespace-nowrap"
-                      style={
-                        selected
-                          ? {
-                              backgroundColor: 'var(--accent-container)',
-                              border: '1px solid var(--accent)',
-                              color: 'var(--accent)',
-                            }
-                          : {
-                              backgroundColor: 'var(--surface-subtle)',
-                              border: '1px solid var(--border-subtle)',
-                              color: 'var(--muted)',
-                            }
-                      }
-                    >
-                      {s.name}
-                    </button>
-                  );
-                })}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Class Filter
+                </label>
+                <select
+                  aria-label="Class Filter"
+                  value={rcClassFilter}
+                  onChange={(e) => setRcClassFilter(e.target.value)}
+                  className="glass-input"
+                >
+                  {rcClassOptions.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              <SearchField
+                value={rcStudentSearch}
+                onChange={setRcStudentSearch}
+                placeholder="Search student by name, roll #, or class"
+              />
+
+              {filteredRcStudents.length === 0 ? (
+                <p className="text-xs text-[var(--muted)]">
+                  No students match "{rcStudentSearch}".
+                </p>
+              ) : (
+                <div className="max-h-56 divide-y divide-[var(--border-subtle)] overflow-y-auto rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+                  {filteredRcStudents.map((s) => {
+                    const selected = selectedRcStudent?.id === s.id;
+                    const sSys = normalizeEducationSystem(s.system);
+                    const sGrp = normalizeGroupForClass(sSys, s.classLevel, s.group);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setRcStudentId(s.id)}
+                        className="pressable flex w-full items-center gap-2.5 px-3 py-2 text-start transition-colors"
+                        style={
+                          selected
+                            ? { backgroundColor: 'var(--accent-container)' }
+                            : undefined
+                        }
+                      >
+                        <EmsAvatar name={s.name} imageUrl={s.photoDataUrl} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className="truncate text-xs font-semibold"
+                            style={{ color: selected ? 'var(--accent)' : 'var(--text)' }}
+                          >
+                            {s.name}
+                          </div>
+                          <div className="truncate text-[11px] text-[var(--muted)]">
+                            Roll #{s.rollNo || '—'} · {sGrp}
+                          </div>
+                        </div>
+                        {selected ? (
+                          <StatusLabel text={s.classLevel} tone="accent" />
+                        ) : (
+                          <span className="shrink-0 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
+                            {s.classLevel}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {selectedRcStudent && (
                 <p className="text-xs text-[var(--muted)]">
@@ -1349,9 +1617,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 </p>
               )}
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
                     Exam Title
                   </label>
                   <input
@@ -1362,7 +1630,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
                     Result Date
                   </label>
                   <input
@@ -1575,9 +1843,12 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       className="flex items-center justify-between gap-2 py-2.5 text-xs"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-[var(--text)]">
-                          {st.name} — {rc.examTitle}
-                        </p>
+                        <div className="flex items-start gap-1.5">
+                          <p className="line-clamp-2 font-semibold leading-snug text-[var(--text)]">
+                            {st.name} — {rc.examTitle}
+                          </p>
+                          <StatusLabel text={st.classLevel} tone="accent" />
+                        </div>
                         <p className="tabular-nums text-[11px] text-[var(--muted)]">
                           {rc.termDate} · {rc.totalObtained}/{rc.totalMax} ({rc.percentage.toFixed(1)}%) · Grade {rc.grade}
                         </p>
@@ -1652,51 +1923,74 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               className="pressable flex min-h-[46px] items-center justify-center gap-2 rounded-[16px] border border-[var(--border)] px-3 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
             >
               <Sparkles className="h-4 w-4 shrink-0" />
-              <span>Load {getSystemLabel(system, true)} Subjects</span>
+              <span>
+                {isAllClasses
+                  ? `Load All (${visibleSubjects.length})`
+                  : `Load ${getSystemLabel(system, true)} Subjects`}
+              </span>
             </button>
           </div>
 
-          {matchingSubjects.length === 0 ? (
+          {matchingSubjects.length > 0 && (
+            <SearchField
+              value={subjSearch}
+              onChange={setSubjSearch}
+              placeholder="Search subject, class, or stream"
+            />
+          )}
+
+          {visibleSubjects.length === 0 ? (
             <EmptyState
               Icon={BookOpen}
-              title="No subjects configured"
-              subtitle={`Tap "Load Board Subjects" to populate standard ${getSystemLabel(system, true)} subjects for ${classLevel} (${group}), or add subjects manually.`}
-              actionLabel="Load Board Subjects"
-              onAction={handleLoadBoardSubjects}
+              title={matchingSubjects.length === 0 ? 'No subjects configured' : 'No matching subjects'}
+              subtitle={
+                isAllClasses
+                  ? 'Tap "Load All" to populate board subjects for your enrolled classes, or add subjects manually.'
+                  : `Tap "Load Board Subjects" to populate standard ${getSystemLabel(system, true)} subjects for ${classLevel} (${group}), or add them manually.`
+              }
+              actionLabel={matchingSubjects.length === 0 ? 'Load Board Subjects' : undefined}
+              onAction={matchingSubjects.length === 0 ? handleLoadBoardSubjects : undefined}
             />
           ) : (
             <div className="space-y-2.5">
-              {matchingSubjects.map((sub) => (
-                <div
-                  key={sub.id}
-                  className="glass-card flex items-center justify-between gap-3 rounded-[16px] px-4 py-3 text-start"
-                >
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <h3 className="truncate text-sm font-semibold text-[var(--text)]">
-                      {sub.name}
-                    </h3>
-                    <p className="tabular-nums text-xs text-[var(--muted)]">
-                      Max Marks: {sub.maxMarks} · Pass: {Math.round(sub.maxMarks * 0.4)}
-                    </p>
+              {visibleSubjects.map((sub) => {
+                const subSys = normalizeEducationSystem(sub.system);
+                const subGrp = normalizeGroupForClass(subSys, sub.classLevel, sub.group);
+                return (
+                  <div
+                    key={sub.id}
+                    className="glass-card flex items-center justify-between gap-3 rounded-[16px] px-4 py-3 text-start"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="truncate text-sm font-semibold text-[var(--text)]">
+                          {sub.name}
+                        </h3>
+                        <StatusLabel text={sub.classLevel} tone="accent" />
+                      </div>
+                      <p className="tabular-nums truncate text-xs text-[var(--muted)]">
+                        {getSystemLabel(subSys, true)} · {subGrp} · Max {sub.maxMarks} (Pass {Math.round(sub.maxMarks * 0.4)})
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditSubject(sub)}
+                        className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteSubjectCandidate(sub)}
+                        className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-semibold text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEditSubject(sub)}
-                      className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteSubjectCandidate(sub)}
-                      className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-semibold text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -1721,7 +2015,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   {editingSubjId ? 'Edit Subject' : 'Add Subject'}
                 </h3>
                 <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
-                  {getSystemLabel(system, true)} · {classLevel} ({group})
+                  {getSystemLabel(subjDlgSys, true)} · {subjDlgClass} ({subjDlgGroup})
                 </p>
               </div>
               <button
@@ -1736,7 +2030,66 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="space-y-3 p-4 text-start">
+            <div className="space-y-3 overflow-y-auto p-4 text-start">
+              {(isAllClasses || Boolean(editingSubjId)) && (
+                <div className="space-y-2">
+                  <SegmentedControl
+                    options={BOARD_SYSTEMS.map((b) => ({ id: b.id, label: b.compactLabel }))}
+                    selectedId={subjDlgSys}
+                    onSelect={(id) => {
+                      const nextSys = id as EducationSystem;
+                      setSubjDlgSys(nextSys);
+                      const valid = getClassesForSystem(nextSys);
+                      const nextCls = valid.includes(subjDlgClass)
+                        ? subjDlgClass
+                        : valid.includes('9th')
+                          ? '9th'
+                          : valid[0];
+                      setSubjDlgClass(nextCls);
+                      setSubjDlgGroup(normalizeGroupForClass(nextSys, nextCls, subjDlgGroup));
+                    }}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                        Class
+                      </label>
+                      <select
+                        value={subjDlgClass}
+                        onChange={(e) => {
+                          const nextCls = e.target.value;
+                          setSubjDlgClass(nextCls);
+                          setSubjDlgGroup(normalizeGroupForClass(subjDlgSys, nextCls, subjDlgGroup));
+                        }}
+                        className="glass-input"
+                      >
+                        {getClassesForSystem(subjDlgSys).map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                        Stream
+                      </label>
+                      <select
+                        value={subjDlgGroup}
+                        onChange={(e) => setSubjDlgGroup(e.target.value)}
+                        className="glass-input"
+                      >
+                        {getGroupsForClass(subjDlgSys, subjDlgClass).map((g) => (
+                          <option key={g} value={g}>
+                            {g}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
                   Subject Name *
@@ -1811,7 +2164,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   {editingSchedId ? 'Edit Paper' : 'Schedule Paper'}
                 </h3>
                 <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
-                  {getSystemLabel(system, true)} · {classLevel} ({group})
+                  {getSystemLabel(schedDlgSys, true)} · {schedDlgClass} ({schedDlgGroup})
                 </p>
               </div>
               <button
@@ -1827,6 +2180,91 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             <div className="ems-divider" />
 
             <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-start">
+              {(isAllClasses || schedScope === 'all' || Boolean(editingSchedId)) && (
+                <div className="space-y-2">
+                  <SegmentedControl
+                    options={BOARD_SYSTEMS.map((b) => ({ id: b.id, label: b.compactLabel }))}
+                    selectedId={schedDlgSys}
+                    onSelect={(id) => {
+                      const nextSys = id as EducationSystem;
+                      setSchedDlgSys(nextSys);
+                      const valid = getClassesForSystem(nextSys);
+                      const nextCls = valid.includes(schedDlgClass)
+                        ? schedDlgClass
+                        : valid.includes('9th')
+                          ? '9th'
+                          : valid[0];
+                      const nextGrp = normalizeGroupForClass(nextSys, nextCls, schedDlgGroup);
+                      setSchedDlgClass(nextCls);
+                      setSchedDlgGroup(nextGrp);
+                      const firstSub = db.subjects.find(
+                        (s) =>
+                          normalizeEducationSystem(s.system) === nextSys &&
+                          s.classLevel === nextCls &&
+                          normalizeGroupForClass(nextSys, nextCls, s.group) === nextGrp
+                      );
+                      setSchedSubjectId(firstSub?.id || '');
+                    }}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                        Class
+                      </label>
+                      <select
+                        value={schedDlgClass}
+                        onChange={(e) => {
+                          const nextCls = e.target.value;
+                          const nextGrp = normalizeGroupForClass(schedDlgSys, nextCls, schedDlgGroup);
+                          setSchedDlgClass(nextCls);
+                          setSchedDlgGroup(nextGrp);
+                          const firstSub = db.subjects.find(
+                            (s) =>
+                              normalizeEducationSystem(s.system) === schedDlgSys &&
+                              s.classLevel === nextCls &&
+                              normalizeGroupForClass(schedDlgSys, nextCls, s.group) === nextGrp
+                          );
+                          setSchedSubjectId(firstSub?.id || '');
+                        }}
+                        className="glass-input"
+                      >
+                        {getClassesForSystem(schedDlgSys).map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                        Stream
+                      </label>
+                      <select
+                        value={schedDlgGroup}
+                        onChange={(e) => {
+                          const nextGrp = e.target.value;
+                          setSchedDlgGroup(nextGrp);
+                          const firstSub = db.subjects.find(
+                            (s) =>
+                              normalizeEducationSystem(s.system) === schedDlgSys &&
+                              s.classLevel === schedDlgClass &&
+                              normalizeGroupForClass(schedDlgSys, schedDlgClass, s.group) === nextGrp
+                          );
+                          setSchedSubjectId(firstSub?.id || '');
+                        }}
+                        className="glass-input"
+                      >
+                        {getGroupsForClass(schedDlgSys, schedDlgClass).map((g) => (
+                          <option key={g} value={g}>
+                            {g}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
                   Exam Type
@@ -1877,7 +2315,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 />
               </div>
 
-              {matchingSubjects.length > 0 && (
+              {schedDlgSubjects.length > 0 && (
                 <div>
                   <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
                     Subject
@@ -1887,7 +2325,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     onChange={(e) => {
                       const nextId = e.target.value;
                       setSchedSubjectId(nextId);
-                      const sub = matchingSubjects.find((x) => x.id === nextId);
+                      const sub = schedDlgSubjects.find((x) => x.id === nextId);
                       if (sub) {
                         setSchedTotalMarks(String(sub.maxMarks));
                         setSchedPassingMarks(String(Math.round(sub.maxMarks * 0.4)));
@@ -1895,7 +2333,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     }}
                     className="glass-input"
                   >
-                    {matchingSubjects.map((s) => (
+                    {schedDlgSubjects.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name} (Max {s.maxMarks})
                       </option>
@@ -1905,7 +2343,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 </div>
               )}
 
-              {(!schedSubjectId || matchingSubjects.length === 0) && (
+              {(!schedSubjectId || schedDlgSubjects.length === 0) && (
                 <div>
                   <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
                     Subject Name *
@@ -2241,7 +2679,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       <ConfirmDialog
         open={confirmClearAttOpen}
         title="Clear Day Attendance?"
-        message={`Remove marked attendance on ${attDate} for ${classLevel} (${group})?`}
+        message={`Remove marked attendance on ${attDate} for ${isAllClasses ? 'All Classes' : `${classLevel} (${group})`}?`}
         confirmLabel="Clear Day"
         onDismiss={() => setConfirmClearAttOpen(false)}
         onConfirm={() => {

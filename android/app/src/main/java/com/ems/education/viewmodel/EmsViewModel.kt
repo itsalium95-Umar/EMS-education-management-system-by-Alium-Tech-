@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ems.education.backup.EmsBackupManager
+import com.ems.education.data.DemoDataSeeder
 import com.ems.education.data.EmsDatabase
 import com.ems.education.data.SettingsDataStore
 import com.ems.education.model.*
@@ -93,6 +94,17 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
     init {
         runCatching {
             EmsNotificationWorker.schedulePeriodic(application)
+        }
+        viewModelScope.launch {
+            runCatching {
+                val seeded = settings.demoSeededFlow.first()
+                if (!seeded) {
+                    if (dao.getAllStudents().isEmpty()) {
+                        dao.insertAllStudents(DemoDataSeeder.buildDemoStudents())
+                    }
+                    settings.setDemoSeeded(true)
+                }
+            }
         }
     }
 
@@ -233,12 +245,41 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
     fun resetAllData() {
         viewModelScope.launch {
             runCatching {
+                settings.setDemoSeeded(true)
                 dao.clearAllTablesData()
                 settings.setBranding(InstituteBranding())
             }.onSuccess {
                 _statusBanner.value = "All local data cleared."
             }.onFailure {
                 _statusBanner.value = "Reset failed: ${it.message}"
+            }
+        }
+    }
+
+    fun loadDemoStudents() {
+        viewModelScope.launch {
+            runCatching {
+                val demos = DemoDataSeeder.buildDemoStudents()
+                dao.insertAllStudents(demos)
+                settings.setDemoSeeded(true)
+                demos.size
+            }.onSuccess { count ->
+                _statusBanner.value = "Loaded $count sample students across all classes."
+            }.onFailure {
+                _statusBanner.value = "Could not load sample students: ${it.message}"
+            }
+        }
+    }
+
+    fun removeDemoStudents() {
+        viewModelScope.launch {
+            runCatching {
+                settings.setDemoSeeded(true)
+                dao.removeDemoStudentsData()
+            }.onSuccess {
+                _statusBanner.value = "Sample students removed."
+            }.onFailure {
+                _statusBanner.value = "Could not remove sample students: ${it.message}"
             }
         }
     }

@@ -40,6 +40,7 @@ interface SegmentedControlProps {
   options: Array<{ id: string; label: string }>;
   selectedId: string;
   onSelect: (id: string) => void;
+  scrollable?: boolean;
   className?: string;
 }
 
@@ -47,11 +48,14 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
   options,
   selectedId,
   onSelect,
+  scrollable = false,
   className = '',
 }) => (
   <div
-    className={`glass-card grid gap-1 rounded-[16px] p-1 ${className}`}
-    style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    className={`glass-card rounded-[16px] p-1 ${
+      scrollable ? 'flex items-center gap-1 overflow-x-auto' : 'grid gap-1'
+    } ${className}`}
+    style={scrollable ? undefined : { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     role="tablist"
   >
     {options.map((opt) => {
@@ -63,13 +67,15 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
           role="tab"
           aria-selected={selected}
           onClick={() => onSelect(opt.id)}
-          className={`pressable flex min-h-[40px] items-center justify-center rounded-[12px] px-2 text-xs font-semibold leading-none whitespace-nowrap truncate transition-colors ${
+          className={`pressable flex min-h-[40px] items-center justify-center rounded-[12px] text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
+            scrollable ? 'min-w-[82px] flex-1 shrink-0 px-3' : 'px-2 truncate'
+          } ${
             selected
               ? 'glass-cta font-bold'
               : 'text-[var(--muted)] hover:text-[var(--text)]'
           }`}
         >
-          <span className="truncate">{opt.label}</span>
+          <span className={scrollable ? '' : 'truncate'}>{opt.label}</span>
         </button>
       );
     })}

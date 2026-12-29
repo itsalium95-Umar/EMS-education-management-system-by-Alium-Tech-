@@ -35,6 +35,7 @@ class SettingsDataStore(private val context: Context) {
         val NOTIF_PAPER = booleanPreferencesKey("notif_paper")
         val NOTIF_ATT = booleanPreferencesKey("notif_att")
         val NOTIF_PAYROLL = booleanPreferencesKey("notif_payroll")
+        val DEMO_SEEDED = booleanPreferencesKey("demo_students_seeded_v1")
     }
 
     private val safeData: Flow<Preferences> = context.dataStore.data
@@ -73,6 +74,10 @@ class SettingsDataStore(private val context: Context) {
         )
     }
 
+    val demoSeededFlow: Flow<Boolean> = safeData.map {
+        it[Keys.DEMO_SEEDED] ?: false
+    }
+
     suspend fun setTheme(skin: ThemeSkin) {
         try {
             context.dataStore.edit { it[Keys.THEME] = skin.key }
@@ -108,6 +113,13 @@ class SettingsDataStore(private val context: Context) {
                 it[Keys.NOTIF_ATT] = prefs.dailyAttendanceEnabled
                 it[Keys.NOTIF_PAYROLL] = prefs.staffPayrollEnabled
             }
+        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun setDemoSeeded(seeded: Boolean) {
+        try {
+            context.dataStore.edit { it[Keys.DEMO_SEEDED] = seeded }
         } catch (_: Exception) {
         }
     }

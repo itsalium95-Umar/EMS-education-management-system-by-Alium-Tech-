@@ -1,4 +1,5 @@
 import { EMSDatabase, ThemeSkin, normalizeEducationSystem } from '../types';
+import { buildDemoStudents, isDemoStudentId } from './demoData';
 
 const DB_NAME = 'ems_offline_db';
 const DB_VERSION = 1;
@@ -6,6 +7,7 @@ const STORE_NAME = 'ems_store';
 const STATE_KEY = 'ems_full_state_v1';
 const LOCAL_FALLBACK_KEY = 'ems_offline_fallback_v1';
 const THEME_CACHE_KEY = 'ems_theme';
+const DEMO_SEEDED_KEY = 'ems_demo_students_seeded_v1';
 
 export function createEmptyDatabase(theme: ThemeSkin = 'amoled'): EMSDatabase {
   return {
@@ -111,6 +113,7 @@ function sanitizeDatabase(raw: Partial<EMSDatabase> | null | undefined): EMSData
 }
 
 export async function loadDatabase(): Promise<EMSDatabase> {
+  let loaded: EMSDatabase | null = null;
   try {
     const db = await openDB();
     const result = await new Promise<EMSDatabase | null>((resolve, reject) => {
@@ -121,21 +124,35 @@ export async function loadDatabase(): Promise<EMSDatabase> {
       req.onerror = () => reject(req.error);
     });
     db.close();
-    if (result) return result;
+    if (result) loaded = result;
   } catch {
     // Fallback to localStorage below
   }
 
-  try {
-    const ls = localStorage.getItem(LOCAL_FALLBACK_KEY);
-    if (ls) {
-      return sanitizeDatabase(JSON.parse(ls));
+  if (!loaded) {
+    try {
+      const ls = localStorage.getItem(LOCAL_FALLBACK_KEY);
+      if (ls) {
+        loaded = sanitizeDatabase(JSON.parse(ls));
+      }
+    } catch {
+      // Ignore parse error
     }
-  } catch {
-    // Ignore parse error
   }
 
-  return createEmptyDatabase();
+  const base = loaded ?? createEmptyDatabase();
+  const alreadySeeded = localStorage.getItem(DEMO_SEEDED_KEY) === '1';
+  if (!alreadySeeded && base.students.length === 0) {
+    const seededDb: EMSDatabase = {
+      ...base,
+      students: buildDemoStudents(),
+    };
+    localStorage.setItem(DEMO_SEEDED_KEY, '1');
+    await saveDatabase(seededDb);
+    return seededDb;
+  }
+
+  return base;
 }
 
 export async function saveDatabase(data: EMSDatabase): Promise<void> {
@@ -185,7 +202,30 @@ export function parseBackupJson(jsonText: string): EMSDatabase {
 }
 
 export async function resetAllDatabase(keepTheme: ThemeSkin): Promise<EMSDatabase> {
+  localStorage.setItem(DEMO_SEEDED_KEY, '1');
   const fresh = createEmptyDatabase(keepTheme);
   await saveDatabase(fresh);
   return fresh;
+}
+
+export function addDemoStudentsToDb(prev: EMSDatabase): EMSDatabase {
+  const existingIds = new Set(prev.students.map((s) => s.id));
+  const demos = buildDemoStudents().filter((d) => !existingIds.has(d.id));
+  localStorage.setItem(DEMO_SEEDED_KEY, '1');
+  if (demos.length === 0) return prev;
+  return {
+    ...prev,
+    students: [...prev.students, ...demos],
+  };
+}
+
+export function removeDemoStudentsFromDb(prev: EMSDatabase): EMSDatabase {
+  localStorage.setItem(DEMO_SEEDED_KEY, '1');
+  return {
+    ...prev,
+    students: prev.students.filter((s) => !isDemoStudentId(s.id)),
+    fees: prev.fees.filter((f) => !isDemoStudentId(f.studentId)),
+    attendance: prev.attendance.filter((a) => !isDemoStudentId(a.studentId)),
+    reportCards: prev.reportCards.filter((r) => !isDemoStudentId(r.studentId)),
+  };
 }

@@ -159,6 +159,19 @@ interface EmsDao {
         clearFees()
         clearStudents()
     }
+
+    @Query("DELETE FROM students WHERE id LIKE 'demo_stu_%'") suspend fun deleteDemoStudents()
+    @Query("DELETE FROM fee_payments WHERE studentId LIKE 'demo_stu_%'") suspend fun deleteDemoFees()
+    @Query("DELETE FROM attendance WHERE studentId LIKE 'demo_stu_%'") suspend fun deleteDemoAttendance()
+    @Query("DELETE FROM report_cards WHERE studentId LIKE 'demo_stu_%'") suspend fun deleteDemoReportCards()
+
+    @Transaction
+    suspend fun removeDemoStudentsData() {
+        deleteDemoReportCards()
+        deleteDemoAttendance()
+        deleteDemoFees()
+        deleteDemoStudents()
+    }
 }
 
 @Database(

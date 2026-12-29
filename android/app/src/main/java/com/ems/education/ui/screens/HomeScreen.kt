@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ems.education.model.*
 import com.ems.education.ui.components.EmsDivider
 import com.ems.education.ui.components.EmsEmptyState
@@ -57,9 +58,11 @@ fun HomeScreen(
         fees.filter { it.month == month }.sumOf { it.amount }
     }
 
+    val navBottomPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance),
+        contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance + navBottomPad),
         verticalArrangement = Arrangement.spacedBy(EmsSpacing.md)
     ) {
         item {
@@ -197,24 +200,28 @@ private fun KpiCell(
     val p = LocalGlassPalette.current
     Column(
         modifier = modifier
-            .defaultMinSize(minHeight = 84.dp)
+            .defaultMinSize(minHeight = 92.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(EmsSpacing.md),
+            .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.md),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.Start
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
             color = p.muted,
             textAlign = TextAlign.Start,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(EmsSpacing.xs))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = 18.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Bold
+            ),
             color = valueColor,
             textAlign = TextAlign.Start,
             maxLines = 1,
@@ -231,18 +238,18 @@ private fun QuickActionCell(
     onClick: () -> Unit
 ) {
     val p = LocalGlassPalette.current
-    Row(
+    Column(
         modifier = modifier
-            .defaultMinSize(minHeight = 64.dp)
+            .defaultMinSize(minHeight = 92.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
+            .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.md),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(EmsRadius.xs))
+                .size(38.dp)
+                .clip(RoundedCornerShape(EmsRadius.sm))
                 .background(p.accentContainer),
             contentAlignment = Alignment.Center
         ) {
@@ -253,14 +260,19 @@ private fun QuickActionCell(
                 modifier = Modifier.size(EmsSize.iconMd)
             )
         }
+        Spacer(Modifier.height(EmsSpacing.xs))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.SemiBold
+            ),
             color = p.text,
-            textAlign = TextAlign.Start,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Info } from 'lucide-react';
 import { BottomDock } from './components/BottomDock';
 import { HomeView } from './components/HomeView';
+import { MasterSheetView } from './components/MasterSheetView';
 import { NotificationDrawer, OfflineAlertItem } from './components/NotificationDrawer';
 import { PdfPreviewModal } from './components/PdfPreviewModal';
 import { SettingsView } from './components/SettingsView';
@@ -10,8 +11,10 @@ import { StudentsView } from './components/StudentsView';
 import { TopHeader } from './components/TopHeader';
 import { AcademicsView } from './components/AcademicsView';
 import {
+  addDemoStudentsToDb,
   createEmptyDatabase,
   loadDatabase,
+  removeDemoStudentsFromDb,
   resetAllDatabase,
   saveDatabase,
 } from './db/storage';
@@ -57,6 +60,7 @@ export default function App() {
   const [addStaffTrigger, setAddStaffTrigger] = useState(0);
 
   const [notifOpen, setNotifOpen] = useState(false);
+  const [masterSheetOpen, setMasterSheetOpen] = useState(false);
   const [activePdf, setActivePdf] = useState<GeneratedPdf | null>(null);
   const [notifPermission, setNotifPermission] = useState<string>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
@@ -317,6 +321,10 @@ export default function App() {
                 fees: prev.fees.filter((f) => f.id !== feeId),
               }))
             }
+            onRemoveDemoStudents={() => {
+              setDb((prev) => removeDemoStudentsFromDb(prev));
+              showBanner('Sample students removed.');
+            }}
             onPreviewPdf={(pdf) => setActivePdf(pdf)}
             onShowMessage={showBanner}
           />
@@ -460,10 +468,19 @@ export default function App() {
               const fresh = await resetAllDatabase(db.settings.theme);
               setDb(fresh);
             }}
+            onLoadDemoStudents={() => {
+              setDb((prev) => addDemoStudentsToDb(prev));
+              showBanner('Loaded 50 sample students across all classes.');
+            }}
+            onRemoveDemoStudents={() => {
+              setDb((prev) => removeDemoStudentsFromDb(prev));
+              showBanner('Sample students removed.');
+            }}
             onOpenSubjectsManager={() => {
               setAcademicsSubTab('subjects');
               setActiveTab('academics');
             }}
+            onOpenMasterSheet={() => setMasterSheetOpen(true)}
             onShowMessage={showBanner}
           />
         )}
@@ -479,6 +496,14 @@ export default function App() {
         onEnableDeviceAlerts={handleEnableDeviceAlerts}
         permissionStatus={notifPermission}
       />
+
+      {masterSheetOpen && (
+        <MasterSheetView
+          db={db}
+          onClose={() => setMasterSheetOpen(false)}
+          onPreviewPdf={(pdf) => setActivePdf(pdf)}
+        />
+      )}
 
       <PdfPreviewModal pdf={activePdf} onClose={() => setActivePdf(null)} />
     </div>

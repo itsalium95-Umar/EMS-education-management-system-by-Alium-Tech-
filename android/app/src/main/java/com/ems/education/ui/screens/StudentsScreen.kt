@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.ems.education.data.DemoDataSeeder
 import com.ems.education.model.*
 import com.ems.education.pdf.EmsPdfGenerator
 import com.ems.education.ui.components.*
@@ -52,6 +53,7 @@ fun StudentsScreen(
     onDeleteStudent: (String) -> Unit,
     onAddFee: (FeePaymentEntity) -> Unit,
     onDeleteFee: (String) -> Unit,
+    onRemoveDemoStudents: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val p = LocalGlassPalette.current
@@ -99,10 +101,15 @@ fun StudentsScreen(
         }
     }
 
+    val navBottomPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance),
+            contentPadding = PaddingValues(
+                bottom = if (feeMode) EmsSize.bottomDockClearance + navBottomPad
+                else EmsSize.fabListBottomClearance + navBottomPad
+            ),
             verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
         ) {
             item {
@@ -162,6 +169,36 @@ fun StudentsScreen(
                         FeeStatColumn("Collected", "Rs $collected", p.good, Modifier.weight(1f))
                         Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
                         FeeStatColumn("Pending", "$defaulters", p.bad, Modifier.weight(1f))
+                    }
+                }
+            }
+
+            val demoCount = remember(students) { students.count { DemoDataSeeder.isDemoStudentId(it.id) } }
+            if (!feeMode && demoCount > 0) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .crystalGlass(p, EmsRadius.md)
+                            .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
+                    ) {
+                        Text(
+                            text = "$demoCount sample students loaded",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.muted,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        TextButton(
+                            onClick = onRemoveDemoStudents,
+                            contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                            modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                        ) {
+                            Text("Remove Sample", style = MaterialTheme.typography.labelMedium, color = p.bad)
+                        }
                     }
                 }
             }
@@ -333,6 +370,7 @@ fun StudentsScreen(
                 shape = RoundedCornerShape(EmsRadius.md),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
                     .padding(bottom = EmsSize.fabBottomOffset)
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Enroll Student")

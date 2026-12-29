@@ -6,6 +6,7 @@ import android.graphics.*
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.ems.education.R
 import com.ems.education.model.*
 import org.json.JSONArray
 import java.io.File
@@ -15,6 +16,21 @@ import java.util.Locale
 object EmsPdfGenerator {
     private const val A4_WIDTH = 595
     private const val A4_HEIGHT = 842
+    private const val LANDSCAPE_WIDTH = 842
+    private const val LANDSCAPE_HEIGHT = 595
+
+    data class PdfTableColumn(
+        val title: String,
+        val weight: Float,
+        val alignRight: Boolean = false
+    )
+
+    data class PdfTableSection(
+        val title: String,
+        val subtitle: String = "",
+        val columns: List<PdfTableColumn>,
+        val rows: List<List<String>>
+    )
 
     fun generateStudentFullRecord(
         context: Context,
@@ -545,6 +561,256 @@ object EmsPdfGenerator {
             }
             context.startActivity(Intent.createChooser(intent, "Share PDF via WhatsApp or App"))
         } catch (_: Exception) {
+        }
+    }
+
+    fun generateLandscapeReport(
+        context: Context,
+        branding: InstituteBranding,
+        reportTitle: String,
+        reportSubtitle: String,
+        sections: List<PdfTableSection>,
+        fileNamePrefix: String
+    ): File {
+        val doc = PdfDocument()
+        try {
+            val margin = 28f
+            val usableWidth = LANDSCAPE_WIDTH - margin * 2f
+            val generatedDate = AcademicLevels.todayIso()
+            var pageNum = 1
+            var page = doc.startPage(
+                PdfDocument.PageInfo.Builder(LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, pageNum).create()
+            )
+            var canvas = page.canvas
+            var y = drawLandscapeHeader(context, canvas, branding, reportTitle, reportSubtitle, generatedDate)
+
+            fun startNewPage() {
+                drawLandscapeFooter(canvas, branding, generatedDate, pageNum)
+                doc.finishPage(page)
+                pageNum++
+                page = doc.startPage(
+                    PdfDocument.PageInfo.Builder(LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, pageNum).create()
+                )
+                canvas = page.canvas
+                y = drawLandscapeHeader(context, canvas, branding, reportTitle, reportSubtitle, generatedDate)
+            }
+
+            val linePaint = Paint().apply {
+                color = Color.rgb(226, 232, 240)
+                strokeWidth = 0.8f
+            }
+            val zebraPaint = Paint().apply { color = Color.rgb(248, 250, 252) }
+            val sectionBgPaint = Paint().apply { color = Color.rgb(241, 245, 249) }
+            val headerBandPaint = Paint().apply { color = Color.rgb(10, 22, 46) }
+
+            sections.forEachIndexed { secIdx, section ->
+                if (secIdx > 0) {
+                    if (y > LANDSCAPE_HEIGHT - 130f) {
+                        startNewPage()
+                    } else {
+                        y += 14f
+                    }
+                }
+
+                // Section Title Bar
+                canvas.drawRoundRect(margin, y, LANDSCAPE_WIDTH - margin, y + 22f, 4f, 4f, sectionBgPaint)
+                canvas.drawText(
+                    section.title,
+                    margin + 8f,
+                    y + 15f,
+                    textPaint(10.5f, true, Color.rgb(15, 23, 42))
+                )
+                if (section.subtitle.isNotBlank()) {
+                    canvas.drawText(
+                        section.subtitle.take(70),
+                        LANDSCAPE_WIDTH - margin - 8f,
+                        y + 15f,
+                        textPaint(8.5f, false, Color.rgb(71, 85, 105)).apply { textAlign = Paint.Align.RIGHT }
+                    )
+                }
+                y += 28f
+
+                val totalWeight = section.columns.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(1f)
+                val colWidths = section.columns.map { (it.weight / totalWeight) * usableWidth }
+
+                fun drawColHeader(topY: Float): Float {
+                    canvas.drawRect(margin, topY, LANDSCAPE_WIDTH - margin, topY + 20f, headerBandPaint)
+                    var curX = margin
+                    section.columns.forEachIndexed { i, col ->
+                        val cw = colWidths[i]
+                        val p = textPaint(8.5f, true, Color.WHITE).apply {
+                            textAlign = if (col.alignRight) Paint.Align.RIGHT else Paint.Align.LEFT
+                        }
+                        val fitted = fitPdfText(col.title, p, cw - 8f)
+                        val tx = if (col.alignRight) curX + cw - 4f else curX + 4f
+                        canvas.drawText(fitted, tx, topY + 13.5f, p)
+                        curX += cw
+                    }
+                    return topY + 22f
+                }
+
+                if (y > LANDSCAPE_HEIGHT - 80f) {
+                    startNewPage()
+                }
+                y = drawColHeader(y)
+
+                if (section.rows.isEmpty()) {
+                    canvas.drawText(
+                        "No records found for current filter.",
+                        margin + 8f,
+                        y + 14f,
+                        textPaint(9f, false, Color.rgb(100, 116, 139))
+                    )
+                    y += 22f
+                } else {
+                    section.rows.forEachIndexed { rowIdx, cells ->
+                        if (y > LANDSCAPE_HEIGHT - 54f) {
+                            startNewPage()
+                            canvas.drawText(
+                                "${section.title} (cont.)",
+                                margin + 4f,
+                                y + 10f,
+                                textPaint(9f, true, Color.rgb(71, 85, 105))
+                            )
+                            y += 14f
+                            y = drawColHeader(y)
+                        }
+                        if (rowIdx % 2 == 1) {
+                            canvas.drawRect(margin, y, LANDSCAPE_WIDTH - margin, y + 18f, zebraPaint)
+                        }
+                        var curX = margin
+                        section.columns.forEachIndexed { colIdx, col ->
+                            val cw = colWidths[colIdx]
+                            val rawVal = cells.getOrNull(colIdx).orEmpty()
+                            val cellPaint = textPaint(
+                                8.5f,
+                                colIdx == 0,
+                                if (colIdx == 0) Color.rgb(15, 23, 42) else Color.rgb(51, 65, 85)
+                            ).apply {
+                                textAlign = if (col.alignRight) Paint.Align.RIGHT else Paint.Align.LEFT
+                            }
+                            val fitted = fitPdfText(rawVal, cellPaint, cw - 8f)
+                            val tx = if (col.alignRight) curX + cw - 4f else curX + 4f
+                            canvas.drawText(fitted, tx, y + 12.5f, cellPaint)
+                            curX += cw
+                        }
+                        canvas.drawLine(margin, y + 18f, LANDSCAPE_WIDTH - margin, y + 18f, linePaint)
+                        y += 18f
+                    }
+                }
+            }
+
+            drawLandscapeFooter(canvas, branding, generatedDate, pageNum)
+            doc.finishPage(page)
+            return writePdfFile(context, doc, "${safeName(fileNamePrefix)}_$generatedDate.pdf")
+        } finally {
+            runCatching { doc.close() }
+        }
+    }
+
+    private fun fitPdfText(text: String, paint: Paint, maxWidth: Float): String {
+        if (maxWidth <= 4f || text.isEmpty()) return ""
+        val clean = text.replace('\n', ' ').trim()
+        if (paint.measureText(clean) <= maxWidth) return clean
+        val ellipsis = "…"
+        val ellW = paint.measureText(ellipsis)
+        val count = paint.breakText(clean, true, (maxWidth - ellW).coerceAtLeast(1f), null)
+        return if (count > 0) clean.substring(0, count) + ellipsis else clean.take(1)
+    }
+
+    private fun drawLandscapeHeader(
+        context: Context,
+        canvas: Canvas,
+        branding: InstituteBranding,
+        title: String,
+        subtitle: String,
+        generatedDate: String
+    ): Float {
+        val margin = 28f
+        val bgPaint = Paint().apply { color = Color.rgb(10, 22, 46) }
+        val accentPaint = Paint().apply { color = Color.rgb(56, 189, 248) }
+        canvas.drawRect(0f, 0f, LANDSCAPE_WIDTH.toFloat(), 72f, bgPaint)
+        canvas.drawRect(0f, 72f, LANDSCAPE_WIDTH.toFloat(), 75f, accentPaint)
+
+        val customLogo = drawImageFile(canvas, branding.logoPath, margin, 12f, 48f, 48f)
+        val defaultLogo = if (!customLogo && (branding.name.isBlank() || branding.name.trim().equals("EMS", ignoreCase = true))) {
+            drawBrandResourceLogo(context, canvas, margin, 12f, 48f, 48f)
+        } else false
+
+        if (!customLogo && !defaultLogo) {
+            canvas.drawRoundRect(margin, 12f, margin + 48f, 60f, 10f, 10f, accentPaint)
+            val initP = textPaint(20f, true, Color.rgb(2, 16, 25)).apply { textAlign = Paint.Align.CENTER }
+            canvas.drawText(branding.name.take(1).uppercase().ifBlank { "E" }, margin + 24f, 43f, initP)
+        }
+
+        val textX = margin + 60f
+        canvas.drawText(branding.name.ifBlank { "EMS" }.take(40), textX, 31f, textPaint(15f, true, Color.WHITE))
+        canvas.drawText(branding.tagline.take(56), textX, 46f, textPaint(9f, false, Color.rgb(148, 163, 184)))
+        val contact = listOf(branding.phone, branding.address).filter { it.isNotBlank() }.joinToString(" | ")
+        if (contact.isNotBlank()) {
+            canvas.drawText(contact.take(64), textX, 59f, textPaint(8.5f, false, Color.rgb(148, 163, 184)))
+        }
+
+        canvas.drawText(
+            title,
+            LANDSCAPE_WIDTH - margin,
+            30f,
+            textPaint(12f, true, Color.rgb(56, 189, 248)).apply { textAlign = Paint.Align.RIGHT }
+        )
+        canvas.drawText(
+            subtitle.take(52),
+            LANDSCAPE_WIDTH - margin,
+            45f,
+            textPaint(9f, false, Color.rgb(203, 213, 225)).apply { textAlign = Paint.Align.RIGHT }
+        )
+        canvas.drawText(
+            "Generated: $generatedDate",
+            LANDSCAPE_WIDTH - margin,
+            58f,
+            textPaint(8.5f, false, Color.rgb(148, 163, 184)).apply { textAlign = Paint.Align.RIGHT }
+        )
+        return 86f
+    }
+
+    private fun drawLandscapeFooter(
+        canvas: Canvas,
+        branding: InstituteBranding,
+        generatedDate: String,
+        pageNum: Int
+    ) {
+        val margin = 28f
+        val p = Paint().apply { color = Color.rgb(203, 213, 225); strokeWidth = 1f }
+        canvas.drawLine(margin, LANDSCAPE_HEIGHT - 32f, LANDSCAPE_WIDTH - margin, LANDSCAPE_HEIGHT - 32f, p)
+        canvas.drawText(
+            "${branding.name.ifBlank { "EMS" }} — Master Institute Sheet ($generatedDate)",
+            margin,
+            LANDSCAPE_HEIGHT - 16f,
+            textPaint(8.5f, false, Color.rgb(100, 116, 139))
+        )
+        canvas.drawText(
+            "Page $pageNum",
+            LANDSCAPE_WIDTH - margin,
+            LANDSCAPE_HEIGHT - 16f,
+            textPaint(8.5f, false, Color.rgb(100, 116, 139)).apply { textAlign = Paint.Align.RIGHT }
+        )
+    }
+
+    private fun drawBrandResourceLogo(
+        context: Context,
+        canvas: Canvas,
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float
+    ): Boolean {
+        return try {
+            val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+            val bmp = BitmapFactory.decodeResource(context.resources, R.drawable.ems_brand_logo, opts) ?: return false
+            canvas.drawBitmap(bmp, null, RectF(x, y, x + w, y + h), null)
+            bmp.recycle()
+            true
+        } catch (_: Throwable) {
+            false
         }
     }
 

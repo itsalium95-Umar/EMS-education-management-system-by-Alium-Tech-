@@ -25,11 +25,8 @@ import {
   normalizeEducationSystem,
   normalizeGroupForClass,
 } from '../types';
-import {
-  GeneratedPdf,
-  generateFeeReceiptPdf,
-  generateStudentFullRecordPdf,
-} from '../utils/pdfGenerator';
+import { GeneratedPdf, generateFeeReceiptPdf, generateStudentFullRecordPdf } from '../utils/pdfGenerator';
+import { isDemoStudentId } from '../db/demoData';
 import { compressImageFile, dialPhone, openWhatsAppText } from '../utils/share';
 import {
   ConfirmDialog,
@@ -50,6 +47,7 @@ interface StudentsViewProps {
   onDeleteStudent: (studentId: string) => void;
   onAddFee: (fee: FeePayment) => void;
   onDeleteFee: (feeId: string) => void;
+  onRemoveDemoStudents: () => void;
   onPreviewPdf: (pdf: GeneratedPdf) => void;
   onShowMessage: (msg: string) => void;
 }
@@ -64,9 +62,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   onDeleteStudent,
   onAddFee,
   onDeleteFee,
+  onRemoveDemoStudents,
   onPreviewPdf,
   onShowMessage,
 }) => {
+  const demoCount = useMemo(
+    () => db.students.filter((s) => isDemoStudentId(s.id)).length,
+    [db.students]
+  );
   const [subMode, setSubMode] = useState<'directory' | 'fees'>(initialMode);
   const [search, setSearch] = useState('');
   const [systemFilter, setSystemFilter] = useState<'ALL' | EducationSystem>('ALL');
@@ -486,6 +489,21 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         </div>
       )}
 
+      {subMode === 'directory' && demoCount > 0 && (
+        <div className="glass-card flex items-center justify-between gap-2 rounded-[16px] px-4 py-2 text-start">
+          <span className="truncate text-xs font-medium text-[var(--muted)]">
+            {demoCount} sample students loaded
+          </span>
+          <button
+            type="button"
+            onClick={onRemoveDemoStudents}
+            className="pressable shrink-0 rounded-[10px] px-2.5 py-1.5 text-xs font-semibold text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
+          >
+            Remove Sample
+          </button>
+        </div>
+      )}
+
       {/* STUDENT CARDS */}
       {displayedList.length === 0 ? (
         <EmptyState
@@ -502,7 +520,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className={`space-y-3 ${subMode === 'directory' ? 'pb-24' : 'pb-4'}`}>
           {displayedList.map((stu) => {
             const monthPayments = paidInMonthMap.get(stu.id) || [];
             const paidThisMonth = monthPayments.reduce((sum, p) => sum + p.amount, 0);
@@ -656,7 +674,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-start">
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 text-start">
               {/* Photo Picker */}
               <div className="flex items-center gap-3">
                 <EmsAvatar name={name || 'S'} imageUrl={photoDataUrl} size="md" />
@@ -683,7 +701,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               {photoError && <p className="text-xs text-[var(--bad)]">{photoError}</p>}
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
                   Student Name *
                 </label>
                 <input
@@ -848,13 +866,17 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </div>
             </div>
 
+            <div className="flex items-center justify-center gap-1 bg-[var(--accent-container)] px-4 py-1 text-[11px] font-semibold text-[var(--accent)]">
+              <span>Scroll down to review all fields</span>
+            </div>
+
             <div className="ems-divider" />
 
-            <div className="flex items-center justify-end gap-2 px-4 py-3">
+            <div className="flex items-center justify-end gap-2 bg-[var(--glass-strong-lo)] px-5 py-3">
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                className="pressable min-h-[46px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
               >
                 Cancel
               </button>

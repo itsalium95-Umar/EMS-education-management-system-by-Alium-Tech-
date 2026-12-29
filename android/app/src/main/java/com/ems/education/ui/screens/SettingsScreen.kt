@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ems.education.model.*
 import com.ems.education.ui.components.*
 import com.ems.education.ui.theme.*
@@ -41,13 +43,17 @@ fun SettingsScreen(
     branding: InstituteBranding,
     notifPrefs: NotificationPreferences,
     subjectCount: Int,
+    demoCount: Int,
     onSelectTheme: (ThemeSkin) -> Unit,
     onSelectDefaultSystem: (EducationSystem) -> Unit,
     onSaveBranding: (InstituteBranding) -> Unit,
     onSaveNotifPrefs: (NotificationPreferences) -> Unit,
     onOpenSubjectsManager: () -> Unit,
+    onOpenMasterSheet: () -> Unit,
     onCreateBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
+    onLoadDemoStudents: () -> Unit,
+    onRemoveDemoStudents: () -> Unit,
     onResetAll: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
@@ -76,9 +82,11 @@ fun SettingsScreen(
         }
     }
 
+    val navBottomPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance),
+        contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance + navBottomPad),
         verticalArrangement = Arrangement.spacedBy(EmsSpacing.md)
     ) {
         // Appearance
@@ -103,7 +111,7 @@ fun SettingsScreen(
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 68.dp)
+                                        .defaultMinSize(minHeight = 76.dp)
                                         .clip(RoundedCornerShape(EmsRadius.md))
                                         .background(if (active) p.accentContainer else p.surfaceSubtle)
                                         .border(
@@ -141,10 +149,14 @@ fun SettingsScreen(
                                     Spacer(Modifier.height(EmsSpacing.xs))
                                     Text(
                                         text = skin.label,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = 12.sp,
+                                            lineHeight = 15.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
                                         color = p.text,
                                         textAlign = TextAlign.Start,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -343,6 +355,57 @@ fun SettingsScreen(
             }
         }
 
+        // Reports (Master Institute Sheet)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                EmsSectionHeader(title = "Reports")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .crystalGlass(p, EmsRadius.lg)
+                        .padding(EmsSpacing.md)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(EmsRadius.sm))
+                            .clickable(role = Role.Button, onClick = onOpenMasterSheet)
+                            .padding(vertical = EmsSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.TableChart,
+                            contentDescription = null,
+                            tint = p.accent,
+                            modifier = Modifier.size(EmsSize.iconMd)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Master Institute Sheet (Excel View)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = p.text
+                            )
+                            Text(
+                                text = "Spreadsheet view of all data & Landscape PDF export",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.muted
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = p.muted,
+                            modifier = Modifier.size(EmsSize.iconMd)
+                        )
+                    }
+                }
+            }
+        }
+
         // Backup & Data
         item {
             Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
@@ -374,6 +437,20 @@ fun SettingsScreen(
                         ) {
                             Text("Restore Backup", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }
+                    OutlinedButton(
+                        onClick = if (demoCount > 0) onRemoveDemoStudents else onLoadDemoStudents,
+                        shape = RoundedCornerShape(EmsRadius.md),
+                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                    ) {
+                        Text(
+                            text = if (demoCount > 0) "Remove Sample Students ($demoCount)" else "Load 50 Sample Students",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (demoCount > 0) p.bad else p.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     EmsDivider()
                     TextButton(

@@ -62,10 +62,12 @@ fun StaffScreen(
         }
     }
 
+    val navBottomPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance),
+            contentPadding = PaddingValues(bottom = EmsSize.fabListBottomClearance + navBottomPad),
             verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
         ) {
             item {
@@ -219,6 +221,7 @@ fun StaffScreen(
             shape = RoundedCornerShape(EmsRadius.md),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
                 .padding(bottom = EmsSize.fabBottomOffset)
         ) {
             Icon(Icons.Rounded.Add, contentDescription = "Add Staff")

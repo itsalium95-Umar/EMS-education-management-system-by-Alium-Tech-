@@ -5,7 +5,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Search
@@ -21,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -105,38 +110,79 @@ fun EmsSegmentedControl(
     options: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    scrollable: Boolean = false
 ) {
     val p = LocalGlassPalette.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .crystalGlass(p, EmsRadius.md, strong = false)
-            .padding(EmsSpacing.xxs),
-        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
-    ) {
-        options.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = EmsSize.compactButtonHeight)
-                    .then(
-                        if (selected) Modifier.toneGradientSurface(p, EmsRadius.sm)
-                        else Modifier.clip(RoundedCornerShape(EmsRadius.sm))
+    if (scrollable) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .crystalGlass(p, EmsRadius.md, strong = false)
+                .horizontalScroll(rememberScrollState())
+                .padding(EmsSpacing.xxs),
+            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
+        ) {
+            options.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .widthIn(min = 84.dp)
+                        .defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                        .then(
+                            if (selected) Modifier.toneGradientSurface(p, EmsRadius.sm)
+                            else Modifier.clip(RoundedCornerShape(EmsRadius.sm))
+                        )
+                        .clickable(role = Role.Tab) { onSelect(index) }
+                        .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        ),
+                        color = if (selected) p.accentInk else p.muted,
+                        maxLines = 1,
+                        softWrap = false
                     )
-                    .clickable(role = Role.Tab) { onSelect(index) }
-                    .padding(horizontal = EmsSpacing.xs, vertical = EmsSpacing.xs),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (selected) p.accentInk else p.muted,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+                }
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .crystalGlass(p, EmsRadius.md, strong = false)
+                .padding(EmsSpacing.xxs),
+            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
+        ) {
+            options.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                        .then(
+                            if (selected) Modifier.toneGradientSurface(p, EmsRadius.sm)
+                            else Modifier.clip(RoundedCornerShape(EmsRadius.sm))
+                        )
+                        .clickable(role = Role.Tab) { onSelect(index) }
+                        .padding(horizontal = EmsSpacing.xs, vertical = EmsSpacing.xs),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                        ),
+                        color = if (selected) p.accentInk else p.muted,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -186,6 +232,15 @@ fun EmsSearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         shape = RoundedCornerShape(EmsRadius.md),
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = p.text),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = p.text,
+            unfocusedTextColor = p.text,
+            focusedContainerColor = p.surfaceSubtle.copy(alpha = 0.5f),
+            unfocusedContainerColor = p.surfaceSubtle.copy(alpha = 0.35f),
+            focusedBorderColor = p.accent,
+            unfocusedBorderColor = p.borderSubtle,
+            cursorColor = p.accent
+        ),
         modifier = modifier.fillMaxWidth()
     )
 }
@@ -328,6 +383,7 @@ fun EmsStatusLabel(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EmsDropdownField(
     label: String,
@@ -352,7 +408,7 @@ fun EmsDropdownField(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = EmsSize.buttonHeight)
                     .clip(RoundedCornerShape(EmsRadius.md))
-                    .background(p.surfaceSubtle)
+                    .background(p.surfaceSubtle.copy(alpha = 0.72f))
                     .border(EmsSize.borderThin, p.border, RoundedCornerShape(EmsRadius.md))
                     .clickable(role = Role.Button) { expanded = true }
                     .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
@@ -375,26 +431,98 @@ fun EmsDropdownField(
                 )
             }
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = option,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = if (option == selectedValue) FontWeight.SemiBold else FontWeight.Normal
-                        )
-                    },
-                    onClick = {
-                        onSelect(option)
-                        expanded = false
+
+        if (expanded) {
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { expanded = false },
+                sheetState = sheetState,
+                containerColor = p.glassStrong,
+                contentColor = p.text,
+                shape = RoundedCornerShape(topStart = EmsRadius.lg, topEnd = EmsRadius.lg)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(bottom = EmsSpacing.md)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = p.text
+                            )
+                            Text(
+                                text = "${options.size} option(s)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = p.muted
+                            )
+                        }
+                        IconButton(onClick = { expanded = false }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close",
+                                tint = p.muted,
+                                modifier = Modifier.size(EmsSize.iconMd)
+                            )
+                        }
                     }
-                )
+                    EmsDivider()
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp),
+                        contentPadding = PaddingValues(vertical = EmsSpacing.xs)
+                    ) {
+                        itemsIndexed(options) { idx, option ->
+                            val isSelected = option == selectedValue
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = EmsSize.minTouchTarget)
+                                    .background(if (isSelected) p.accentContainer else Color.Transparent)
+                                    .clickable(role = Role.RadioButton) {
+                                        onSelect(option)
+                                        expanded = false
+                                    }
+                                    .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = option,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                    ),
+                                    color = if (isSelected) p.accent else p.text,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (isSelected) {
+                                    Spacer(Modifier.width(EmsSpacing.xs))
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "Selected",
+                                        tint = p.accent,
+                                        modifier = Modifier.size(EmsSize.iconMd)
+                                    )
+                                }
+                            }
+                            if (idx < options.lastIndex) {
+                                EmsDivider(modifier = Modifier.padding(horizontal = EmsSpacing.md))
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -414,24 +542,45 @@ fun EmsTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     val p = LocalGlassPalette.current
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-        placeholder = placeholder?.let {
-            { Text(it, style = MaterialTheme.typography.bodyMedium, color = p.muted) }
-        },
-        isError = isError,
-        supportingText = if (isError && !errorMessage.isNullOrBlank()) {
-            { Text(errorMessage, style = MaterialTheme.typography.bodySmall, color = p.bad) }
-        } else null,
-        singleLine = singleLine,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        shape = RoundedCornerShape(EmsRadius.md),
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = p.text),
-        modifier = modifier.fillMaxWidth()
-    )
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+            color = if (isError) p.bad else p.muted,
+            textAlign = TextAlign.Start
+        )
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = placeholder?.let {
+                { Text(it, style = MaterialTheme.typography.bodyMedium, color = p.muted.copy(alpha = 0.78f)) }
+            },
+            isError = isError,
+            supportingText = if (isError && !errorMessage.isNullOrBlank()) {
+                { Text(errorMessage, style = MaterialTheme.typography.bodySmall, color = p.bad) }
+            } else null,
+            singleLine = singleLine,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            shape = RoundedCornerShape(EmsRadius.md),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = p.text),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = p.text,
+                unfocusedTextColor = p.text,
+                disabledTextColor = p.muted,
+                focusedContainerColor = p.surfaceSubtle.copy(alpha = 0.65f),
+                unfocusedContainerColor = p.surfaceSubtle.copy(alpha = 0.42f),
+                focusedBorderColor = p.accent,
+                unfocusedBorderColor = p.border,
+                errorBorderColor = p.bad,
+                cursorColor = p.accent
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
 
 @Composable
@@ -576,10 +725,34 @@ fun EmsFormDialog(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .verticalScroll(scrollState)
-                            .padding(EmsSpacing.md),
-                        verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
+                            .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(EmsSpacing.md),
                         content = content
                     )
+
+                    if (scrollState.canScrollForward) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(p.accentContainer.copy(alpha = 0.45f))
+                                .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xxs),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = p.accent,
+                                modifier = Modifier.size(EmsSize.iconSm)
+                            )
+                            Spacer(Modifier.width(EmsSpacing.xxs))
+                            Text(
+                                text = "Scroll down for more fields",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = p.accent
+                            )
+                        }
+                    }
 
                     EmsDivider()
 
@@ -587,13 +760,14 @@ fun EmsFormDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .background(p.glassStrongLo)
                             .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.sm),
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TextButton(
                             onClick = onDismiss,
-                            modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                            modifier = Modifier.defaultMinSize(minHeight = EmsSize.buttonHeight)
                         ) {
                             Text(dismissLabel, style = MaterialTheme.typography.labelLarge)
                         }

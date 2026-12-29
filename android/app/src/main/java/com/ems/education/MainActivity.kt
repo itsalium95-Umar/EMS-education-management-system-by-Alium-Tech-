@@ -41,9 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ems.education.data.DemoDataSeeder
 import com.ems.education.model.AcademicLevels
 import com.ems.education.ui.components.EmsAvatar
 import com.ems.education.ui.components.EmsDivider
@@ -101,6 +103,7 @@ class MainActivity : ComponentActivity() {
             var collectFeeTrigger by remember { mutableIntStateOf(0) }
             var addStaffTrigger by remember { mutableIntStateOf(0) }
             var showNotifications by remember { mutableStateOf(false) }
+            var showMasterSheet by remember { mutableStateOf(false) }
 
             EmsLiquidGlassTheme(skin = skin) {
                 val p = LocalGlassPalette.current
@@ -306,6 +309,7 @@ class MainActivity : ComponentActivity() {
                                         onDeleteStudent = vm::deleteStudent,
                                         onAddFee = vm::addFee,
                                         onDeleteFee = vm::deleteFee,
+                                        onRemoveDemoStudents = vm::removeDemoStudents,
                                         onShowMessage = vm::showBanner
                                     )
                                     2 -> StaffScreen(
@@ -345,6 +349,7 @@ class MainActivity : ComponentActivity() {
                                         branding = branding,
                                         notifPrefs = notifPrefs,
                                         subjectCount = subjects.size,
+                                        demoCount = students.count { DemoDataSeeder.isDemoStudentId(it.id) },
                                         onSelectTheme = vm::setTheme,
                                         onSelectDefaultSystem = vm::setDefaultSystem,
                                         onSaveBranding = vm::saveBranding,
@@ -353,12 +358,17 @@ class MainActivity : ComponentActivity() {
                                             academicsSubTab = 3
                                             activeTab = 3
                                         },
+                                        onOpenMasterSheet = {
+                                            showMasterSheet = true
+                                        },
                                         onCreateBackup = {
                                             backupExportLauncher.launch("EMS_Backup_${AcademicLevels.todayIso()}.json")
                                         },
                                         onRestoreBackup = {
                                             backupImportLauncher.launch(arrayOf("application/json", "*/*"))
                                         },
+                                        onLoadDemoStudents = vm::loadDemoStudents,
+                                        onRemoveDemoStudents = vm::removeDemoStudents,
                                         onResetAll = vm::resetAllData,
                                         onShowMessage = vm::showBanner
                                     )
@@ -410,7 +420,7 @@ class MainActivity : ComponentActivity() {
                                                 activeTab = idx
                                                 if (idx == 1) studentsFeeMode = false
                                             }
-                                            .padding(vertical = EmsSpacing.xs, horizontal = EmsSpacing.xxs),
+                                            .padding(vertical = EmsSpacing.xs, horizontal = 2.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center
                                     ) {
@@ -424,6 +434,9 @@ class MainActivity : ComponentActivity() {
                                         Text(
                                             text = label,
                                             style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.5.sp,
+                                                lineHeight = 13.sp,
+                                                letterSpacing = (-0.1).sp,
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                             ),
                                             color = if (selected) p.accentInk else p.muted,
@@ -499,6 +512,20 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
+
+                    if (showMasterSheet) {
+                        MasterSheetScreen(
+                            students = students,
+                            staff = staff,
+                            fees = fees,
+                            payroll = payroll,
+                            attendance = attendance,
+                            reportCards = reportCards,
+                            branding = branding,
+                            onClose = { showMasterSheet = false },
+                            onShowMessage = vm::showBanner
+                        )
                     }
                 }
             }

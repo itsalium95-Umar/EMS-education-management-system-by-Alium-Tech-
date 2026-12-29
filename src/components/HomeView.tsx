@@ -89,9 +89,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('students')}
-            className="pressable flex min-h-[84px] flex-col items-start justify-between p-4 text-start hover:bg-[var(--surface-subtle)]"
+            className="pressable flex min-h-[92px] flex-col items-start justify-between p-4 text-start hover:bg-[var(--surface-subtle)]"
           >
-            <span className="truncate text-xs text-[var(--muted)]">Students</span>
+            <span className="line-clamp-2 text-xs leading-snug text-[var(--muted)]">Students</span>
             <span className="tabular-nums mt-2 text-[18px] font-bold leading-tight text-[var(--accent)]">
               {totalStudents}
             </span>
@@ -100,9 +100,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('academics', 'attendance')}
-            className="pressable flex min-h-[84px] flex-col items-start justify-between p-4 text-start hover:bg-[var(--surface-subtle)]"
+            className="pressable flex min-h-[92px] flex-col items-start justify-between p-4 text-start hover:bg-[var(--surface-subtle)]"
           >
-            <span className="truncate text-xs text-[var(--muted)]">Attendance Today</span>
+            <span className="line-clamp-2 text-xs leading-snug text-[var(--muted)]">
+              Attendance Today
+            </span>
             <span className="tabular-nums mt-2 text-[18px] font-bold leading-tight text-[var(--text)]">
               {attendancePct}%
             </span>
@@ -115,9 +117,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <button
             type="button"
             onClick={onQuickCollectFee}
-            className="pressable flex min-h-[84px] flex-col items-start justify-between p-4 text-start hover:bg-[var(--surface-subtle)]"
+            className="pressable flex min-h-[92px] flex-col items-start justify-between p-4 text-start hover:bg-[var(--surface-subtle)]"
           >
-            <span className="truncate text-xs text-[var(--muted)]">Fees This Month</span>
+            <span className="line-clamp-2 text-xs leading-snug text-[var(--muted)]">
+              Fees This Month
+            </span>
             <span className="tabular-nums mt-2 text-[18px] font-bold leading-tight text-[var(--good)]">
               Rs {monthlyCollected.toLocaleString()}
             </span>
@@ -126,9 +130,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('staff')}
-            className="pressable flex min-h-[84px] flex-col items-start justify-between p-4 text-start hover:bg-[var(--surface-subtle)]"
+            className="pressable flex min-h-[92px] flex-col items-start justify-between p-4 text-start hover:bg-[var(--surface-subtle)]"
           >
-            <span className="truncate text-xs text-[var(--muted)]">Staff</span>
+            <span className="line-clamp-2 text-xs leading-snug text-[var(--muted)]">Staff</span>
             <span className="tabular-nums mt-2 text-[18px] font-bold leading-tight text-[var(--text)]">
               {totalStaff}
             </span>
@@ -138,7 +142,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       <SectionHeader title="Quick Actions" />
 
-      {/* Clean 2-Column Action Grid inside a single grouped surface */}
+      {/* Clean 2-Column Centered Action Grid matching Android HomeScreen.kt */}
       <div className="glass-card overflow-hidden rounded-[20px]">
         {[0, 2, 4].map((startIdx, rowIdx) => (
           <React.Fragment key={startIdx}>
@@ -149,10 +153,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   key={label}
                   type="button"
                   onClick={onClick}
-                  className="pressable flex min-h-[64px] items-center gap-3 px-4 py-3 text-start hover:bg-[var(--surface-subtle)]"
+                  className="pressable flex min-h-[92px] flex-col items-center justify-center gap-2 px-3 py-4 text-center hover:bg-[var(--surface-subtle)]"
                 >
                   <span
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px]"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px]"
                     style={{
                       background: 'var(--accent-container)',
                       color: 'var(--accent)',
@@ -160,7 +164,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   >
                     <Icon className="h-5 w-5" />
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text)]">
+                  <span className="line-clamp-2 w-full text-[13px] font-semibold leading-snug text-[var(--text)]">
                     {label}
                   </span>
                 </button>
