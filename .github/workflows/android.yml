@@ -7,82 +7,90 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Android SDK (No deprecated tools)
+      - name: Set up Android SDK (Platform 35 & Build Tools)
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
-      - name: Update Android SDK (Platform 35 & Build Tools)
+      - name: Accept Android SDK Licenses
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
 
       - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: false
 
-      - name: Auto-fix Kotlin compilation errors
-        run: |
-          # 1. Fix onChange -> onValueChange in AcademicsScreen.kt (handles flexible spacing)
-          ACADEMICS="android/app/src/main/java/com/ems/education/ui/screens/AcademicsScreen.kt"
-          if [ -f "$ACADEMICS" ]; then
-            sed -i 's/\bonChange[[:space:]]*=[[:space:]]*{/onValueChange = {/g' "$ACADEMICS"
-            echo "Checked and updated $ACADEMICS"
-          fi
-
-          # 2. Add missing dp and sp imports across all UI screen and component files
-          for FILE in $(find android/app/src/main/java -name "*.kt"); do
-            if grep -q "\.dp\b" "$FILE" && ! grep -q "import androidx.compose.ui.unit.dp" "$FILE"; then
-              sed -i '/^package /a import androidx.compose.ui.unit.dp' "$FILE"
-              echo "Added missing dp import to $FILE"
-            fi
-            if grep -q "\.sp\b" "$FILE" && ! grep -q "import androidx.compose.ui.unit.sp" "$FILE"; then
-              sed -i '/^package /a import androidx.compose.ui.unit.sp' "$FILE"
-              echo "Added missing sp import to $FILE"
-            fi
-          done
-
-      - name: Grant execute permission for gradlew
-        run: |
-          if [ -f "android/gradlew" ]; then
-            chmod +x android/gradlew
-          elif [ -f "gradlew" ]; then
-            chmod +x gradlew
-          fi
-
-      - name: Build Debug APK
+      - name: Build & Test Debug APK
         env:
-          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8"
+          GRADLE_OPTS: "-Xmx3g -Dorg.gradle.daemon=false -Dkotlin.daemon.jvm.options=-Xmx1536m"
         run: |
           if [ -f "android/settings.gradle.kts" ] || [ -f "android/settings.gradle" ]; then
             cd android
+          elif [ ! -f "settings.gradle.kts" ] && [ ! -f "settings.gradle" ]; then
+            echo "::error::settings.gradle or settings.gradle.kts not found!"
+            exit 1
           fi
-          gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Locate Built APK
+          echo "Building inside: $(pwd)"
+
+          if [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
+            chmod +x ./gradlew
+            ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
+          else
+            gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace
+          fi
+
+      - name: Prepare EMS.apk
+        id: find_apk
         run: |
-          find . -name "*.apk" -type f
+          APK_PATH=$(find . -type f -path "*/build/outputs/apk/debug/*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::Debug APK file not found!"
+            exit 1
+          fi
+          mkdir -p release-assets
+          cp "$APK_PATH" release-assets/EMS.apk
+          echo "APK prepared at: release-assets/EMS.apk (source: $APK_PATH)"
+          echo "apk_path=release-assets/EMS.apk" >> $GITHUB_OUTPUT
 
-      - name: Upload EMS Debug APK
-        uses: actions/upload-artifact@v7
+      - name: Upload EMS Debug APK Artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: EMS-debug-apk
-          path: |
-            android/app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/debug/*.apk
-          archive: false
+          name: EMS-Debug-APK
+          path: ${{ steps.find_apk.outputs.apk_path }}
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish Debug APK to GitHub Releases
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.0-debug"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/EMS.apk --clobber
+          else
+            gh release create "$TAG" release-assets/EMS.apk \
+              --title "EMS Android Debug APK (v1.0.0)" \
+              --notes "Latest automated Debug APK build for EMS (Education Management System)." \
+              --prerelease
+          fi

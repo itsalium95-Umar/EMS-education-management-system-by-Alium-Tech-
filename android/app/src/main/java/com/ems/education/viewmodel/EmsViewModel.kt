@@ -99,119 +99,147 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
     fun showBanner(message: String) { _statusBanner.value = message }
     fun clearBanner() { _statusBanner.value = null }
 
-    fun setTheme(skin: ThemeSkin) = viewModelScope.launch { runCatching { settings.setTheme(skin) } }
-    fun setDefaultSystem(sys: EducationSystem) = viewModelScope.launch { runCatching { settings.setDefaultSystem(sys) } }
-    fun saveBranding(b: InstituteBranding) = viewModelScope.launch { runCatching { settings.setBranding(b) } }
-    fun saveNotifPrefs(p: NotificationPreferences) = viewModelScope.launch { runCatching { settings.setNotificationPrefs(p) } }
-
-    fun upsertStudent(s: StudentEntity) = viewModelScope.launch {
-        runCatching { dao.upsertStudent(s) }.onFailure { _statusBanner.value = "Could not save student: ${it.message}" }
+    fun setTheme(skin: ThemeSkin) {
+        viewModelScope.launch { runCatching { settings.setTheme(skin) } }
     }
-    fun deleteStudent(id: String) = viewModelScope.launch {
-        runCatching {
-            dao.deleteFeesForStudent(id)
-            dao.deleteAttendanceForStudent(id)
-            dao.deleteReportCardsForStudent(id)
-            dao.deleteStudentById(id)
-        }.onFailure { _statusBanner.value = "Could not delete student: ${it.message}" }
+    fun setDefaultSystem(sys: EducationSystem) {
+        viewModelScope.launch { runCatching { settings.setDefaultSystem(sys) } }
+    }
+    fun saveBranding(b: InstituteBranding) {
+        viewModelScope.launch { runCatching { settings.setBranding(b) } }
+    }
+    fun saveNotifPrefs(p: NotificationPreferences) {
+        viewModelScope.launch { runCatching { settings.setNotificationPrefs(p) } }
     }
 
-    fun addFee(fee: FeePaymentEntity) = viewModelScope.launch {
-        runCatching { dao.upsertFee(fee) }.onFailure { _statusBanner.value = "Could not record fee: ${it.message}" }
-    }
-    fun deleteFee(id: String) = viewModelScope.launch {
-        runCatching { dao.deleteFeeById(id) }
-    }
-
-    fun upsertStaff(s: StaffEntity) = viewModelScope.launch {
-        runCatching { dao.upsertStaff(s) }.onFailure { _statusBanner.value = "Could not save staff: ${it.message}" }
-    }
-    fun deleteStaff(id: String) = viewModelScope.launch {
-        runCatching {
-            dao.deletePayrollForStaff(id)
-            dao.deleteStaffById(id)
+    fun upsertStudent(s: StudentEntity) {
+        viewModelScope.launch {
+            runCatching { dao.upsertStudent(s) }.onFailure { _statusBanner.value = "Could not save student: ${it.message}" }
         }
     }
-    fun upsertPayroll(p: PayrollEntity) = viewModelScope.launch {
-        runCatching { dao.upsertPayroll(p) }
+    fun deleteStudent(id: String) {
+        viewModelScope.launch {
+            runCatching {
+                dao.deleteFeesForStudent(id)
+                dao.deleteAttendanceForStudent(id)
+                dao.deleteReportCardsForStudent(id)
+                dao.deleteStudentById(id)
+            }.onFailure { _statusBanner.value = "Could not delete student: ${it.message}" }
+        }
     }
 
-    fun upsertSubject(s: SubjectEntity) = viewModelScope.launch {
-        runCatching { dao.upsertSubject(s) }
+    fun addFee(fee: FeePaymentEntity) {
+        viewModelScope.launch {
+            runCatching { dao.upsertFee(fee) }.onFailure { _statusBanner.value = "Could not record fee: ${it.message}" }
+        }
     }
-    fun upsertSubjectsBatch(items: List<SubjectEntity>) = viewModelScope.launch {
-        runCatching { dao.insertAllSubjects(items) }
-    }
-    fun deleteSubject(id: String) = viewModelScope.launch {
-        runCatching { dao.deleteSubjectById(id) }
-    }
-
-    fun upsertSchedule(item: ExamScheduleEntity) = viewModelScope.launch {
-        runCatching { dao.upsertSchedule(item) }
-    }
-    fun deleteSchedule(id: String) = viewModelScope.launch {
-        runCatching { dao.deleteScheduleById(id) }
+    fun deleteFee(id: String) {
+        viewModelScope.launch { runCatching { dao.deleteFeeById(id) } }
     }
 
-    fun setAttendance(record: AttendanceEntity) = viewModelScope.launch {
-        runCatching { dao.upsertAttendance(record) }
+    fun upsertStaff(s: StaffEntity) {
+        viewModelScope.launch {
+            runCatching { dao.upsertStaff(s) }.onFailure { _statusBanner.value = "Could not save staff: ${it.message}" }
+        }
     }
-    fun setAttendanceBatch(records: List<AttendanceEntity>) = viewModelScope.launch {
-        runCatching { dao.insertAllAttendance(records) }
-    }
-    fun deleteAttendanceForDateAndStudents(date: String, studentIds: List<String>) = viewModelScope.launch {
-        runCatching {
-            if (studentIds.isNotEmpty()) {
-                dao.deleteAttendanceForDateAndStudents(date, studentIds)
+    fun deleteStaff(id: String) {
+        viewModelScope.launch {
+            runCatching {
+                dao.deletePayrollForStaff(id)
+                dao.deleteStaffById(id)
             }
         }
     }
-    fun saveReportCard(card: ReportCardEntity) = viewModelScope.launch {
-        runCatching {
-            val existing = reportCards.value.firstOrNull {
-                it.studentId == card.studentId &&
-                    it.examTitle == card.examTitle &&
-                    it.termDate == card.termDate
+    fun upsertPayroll(p: PayrollEntity) {
+        viewModelScope.launch { runCatching { dao.upsertPayroll(p) } }
+    }
+
+    fun upsertSubject(s: SubjectEntity) {
+        viewModelScope.launch { runCatching { dao.upsertSubject(s) } }
+    }
+    fun upsertSubjectsBatch(items: List<SubjectEntity>) {
+        viewModelScope.launch { runCatching { dao.insertAllSubjects(items) } }
+    }
+    fun deleteSubject(id: String) {
+        viewModelScope.launch { runCatching { dao.deleteSubjectById(id) } }
+    }
+
+    fun upsertSchedule(item: ExamScheduleEntity) {
+        viewModelScope.launch { runCatching { dao.upsertSchedule(item) } }
+    }
+    fun deleteSchedule(id: String) {
+        viewModelScope.launch { runCatching { dao.deleteScheduleById(id) } }
+    }
+
+    fun setAttendance(record: AttendanceEntity) {
+        viewModelScope.launch { runCatching { dao.upsertAttendance(record) } }
+    }
+    fun setAttendanceBatch(records: List<AttendanceEntity>) {
+        viewModelScope.launch { runCatching { dao.insertAllAttendance(records) } }
+    }
+    fun deleteAttendanceForDateAndStudents(date: String, studentIds: List<String>) {
+        viewModelScope.launch {
+            runCatching {
+                if (studentIds.isNotEmpty()) {
+                    dao.deleteAttendanceForDateAndStudents(date, studentIds)
+                }
             }
-            val toSave = if (existing != null) card.copy(id = existing.id) else card
-            dao.upsertReportCard(toSave)
-        }.onFailure { _statusBanner.value = "Could not save report card: ${it.message}" }
+        }
     }
-    fun deleteReportCard(id: String) = viewModelScope.launch {
-        runCatching { dao.deleteReportCardById(id) }
+    fun saveReportCard(card: ReportCardEntity) {
+        viewModelScope.launch {
+            runCatching {
+                val existing = reportCards.value.firstOrNull {
+                    it.studentId == card.studentId &&
+                        it.examTitle == card.examTitle &&
+                        it.termDate == card.termDate
+                }
+                val toSave = if (existing != null) card.copy(id = existing.id) else card
+                dao.upsertReportCard(toSave)
+            }.onFailure { _statusBanner.value = "Could not save report card: ${it.message}" }
+        }
+    }
+    fun deleteReportCard(id: String) {
+        viewModelScope.launch { runCatching { dao.deleteReportCardById(id) } }
     }
 
-    fun exportBackup(uri: Uri) = viewModelScope.launch {
-        runCatching {
-            EmsBackupManager.exportToUri(
-                getApplication(), uri, dao,
-                branding.value, themeSkin.value, defaultSystem.value, notifPrefs.value
-            )
-        }.onSuccess {
-            _statusBanner.value = "Backup exported successfully."
-        }.onFailure {
-            _statusBanner.value = "Backup failed: ${it.message}"
+    fun exportBackup(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                EmsBackupManager.exportToUri(
+                    getApplication(), uri, dao,
+                    branding.value, themeSkin.value, defaultSystem.value, notifPrefs.value
+                )
+            }.onSuccess {
+                _statusBanner.value = "Backup exported successfully."
+            }.onFailure {
+                _statusBanner.value = "Backup failed: ${it.message}"
+            }
         }
     }
 
-    fun importBackup(uri: Uri) = viewModelScope.launch {
-        runCatching {
-            EmsBackupManager.importFromUri(getApplication(), uri, dao, settings)
-        }.onSuccess { count ->
-            _statusBanner.value = "Backup restored ($count students)."
-        }.onFailure {
-            _statusBanner.value = "Restore failed: ${it.message}"
+    fun importBackup(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                EmsBackupManager.importFromUri(getApplication(), uri, dao, settings)
+            }.onSuccess { count ->
+                _statusBanner.value = "Backup restored ($count students)."
+            }.onFailure {
+                _statusBanner.value = "Restore failed: ${it.message}"
+            }
         }
     }
 
-    fun resetAllData() = viewModelScope.launch {
-        runCatching {
-            dao.clearAllTablesData()
-            settings.setBranding(InstituteBranding())
-        }.onSuccess {
-            _statusBanner.value = "All local data cleared."
-        }.onFailure {
-            _statusBanner.value = "Reset failed: ${it.message}"
+    fun resetAllData() {
+        viewModelScope.launch {
+            runCatching {
+                dao.clearAllTablesData()
+                settings.setBranding(InstituteBranding())
+            }.onSuccess {
+                _statusBanner.value = "All local data cleared."
+            }.onFailure {
+                _statusBanner.value = "Reset failed: ${it.message}"
+            }
         }
     }
 }

@@ -1333,7 +1333,7 @@ fun AcademicsScreen(
                             Text("Add Subject", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                         }
                         OutlinedButton(
-                            onClick = ::loadBoardSubjects,
+                            onClick = { loadBoardSubjects() },
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight),
                             shape = RoundedCornerShape(EmsRadius.md),
                             contentPadding = PaddingValues(horizontal = EmsSpacing.sm)
@@ -1351,7 +1351,7 @@ fun AcademicsScreen(
                             title = "No subjects configured",
                             subtitle = "Tap \"Load Board Subjects\" to populate standard ${system.shortLabel} subjects for $classLevel ($groupName), or add them manually.",
                             actionLabel = "Load Board Subjects",
-                            onAction = ::loadBoardSubjects
+                            onAction = { loadBoardSubjects() }
                         )
                     }
                 } else {
