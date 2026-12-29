@@ -328,11 +328,15 @@ class MainActivity : ComponentActivity() {
                                         subTab = academicsSubTab,
                                         onChangeSubTab = { academicsSubTab = it },
                                         onUpsertSubject = vm::upsertSubject,
+                                        onUpsertSubjectsBatch = vm::upsertSubjectsBatch,
                                         onDeleteSubject = vm::deleteSubject,
                                         onUpsertSchedule = vm::upsertSchedule,
                                         onDeleteSchedule = vm::deleteSchedule,
                                         onSetAttendance = vm::setAttendance,
+                                        onSetAttendanceBatch = vm::setAttendanceBatch,
+                                        onClearAttendanceForDate = vm::deleteAttendanceForDateAndStudents,
                                         onSaveReportCard = vm::saveReportCard,
+                                        onDeleteReportCard = vm::deleteReportCard,
                                         onShowMessage = vm::showBanner
                                     )
                                     4 -> SettingsScreen(

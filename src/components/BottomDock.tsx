@@ -19,7 +19,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({ activeTab, onSelectTab }
   return (
     <nav
       aria-label="Primary Navigation"
-      className="glass-dock fixed bottom-[max(12px,env(safe-area-inset-bottom))] left-1/2 z-40 grid w-[calc(100%-20px)] max-w-[520px] -translate-x-1/2 grid-cols-5 gap-1 rounded-[26px] p-1.5"
+      className="glass-dock fixed bottom-[max(8px,env(safe-area-inset-bottom))] left-1/2 z-40 grid w-[calc(100%-24px)] max-w-[520px] -translate-x-1/2 grid-cols-5 gap-1 rounded-[20px] p-1"
     >
       {TABS.map(({ id, label, Icon }) => {
         const isActive = activeTab === id;
@@ -28,12 +28,14 @@ export const BottomDock: React.FC<BottomDockProps> = ({ activeTab, onSelectTab }
             key={id}
             type="button"
             onClick={() => onSelectTab(id)}
-            className={`pressable flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-[20px] px-1 py-1.5 text-[10.5px] font-semibold leading-none tracking-tight whitespace-nowrap shrink-0 transition-all sm:text-[11px] ${
-              isActive ? 'glass-cta' : 'text-[var(--muted)] hover:text-[var(--text)]'
+            className={`pressable flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-[16px] px-1 py-2 text-[11px] leading-none whitespace-nowrap shrink-0 transition-colors ${
+              isActive
+                ? 'glass-cta font-bold'
+                : 'font-medium text-[var(--muted)] hover:text-[var(--text)]'
             }`}
           >
-            <Icon className="h-[19px] w-[19px] shrink-0" />
-            <span>{label}</span>
+            <Icon className="h-5 w-5 shrink-0" />
+            <span className="truncate">{label}</span>
           </button>
         );
       })}

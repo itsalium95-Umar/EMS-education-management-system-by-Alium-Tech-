@@ -271,7 +271,7 @@ fun SettingsScreen(
         // Academic System
         item {
             Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
-                EmsSectionHeader(title = "Academic System")
+                EmsSectionHeader(title = "Academic System", trailing = defaultSystem.label)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -279,11 +279,12 @@ fun SettingsScreen(
                         .padding(EmsSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
+                    val boardOptions = EducationSystem.entries
                     EmsSegmentedControl(
-                        options = listOf("PACTA (KG–12)", "Cambridge (O/A)"),
-                        selectedIndex = if (defaultSystem == EducationSystem.PACTA) 0 else 1,
+                        options = listOf("Punjab", "Federal", "Cambridge"),
+                        selectedIndex = boardOptions.indexOf(defaultSystem).coerceAtLeast(0),
                         onSelect = { idx ->
-                            val sys = if (idx == 0) EducationSystem.PACTA else EducationSystem.CAMBRIDGE
+                            val sys = boardOptions[idx]
                             onSelectDefaultSystem(sys)
                             onShowMessage("Default system set to ${sys.label}.")
                         }
@@ -360,16 +361,18 @@ fun SettingsScreen(
                         Button(
                             onClick = onCreateBackup,
                             shape = RoundedCornerShape(EmsRadius.md),
+                            contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
                         ) {
-                            Text("Export Backup", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            Text("Export Backup", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         OutlinedButton(
                             onClick = onRestoreBackup,
                             shape = RoundedCornerShape(EmsRadius.md),
+                            contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
                         ) {
-                            Text("Restore Backup", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            Text("Restore Backup", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     EmsDivider()

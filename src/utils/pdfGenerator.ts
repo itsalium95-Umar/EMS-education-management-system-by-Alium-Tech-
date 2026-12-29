@@ -6,7 +6,10 @@ import {
   InstituteBranding,
   ReportCard,
   Student,
+  calculateGrade,
   formatMonthLabel,
+  formatOrdinal,
+  getSystemLabel,
 } from '../types';
 
 export interface GeneratedPdf {
@@ -48,13 +51,11 @@ function drawInstituteHeader(
 ): number {
   const pageWidth = doc.internal.pageSize.getWidth();
 
-  // Deep navy academic header band
   doc.setFillColor(10, 22, 46);
   doc.rect(0, 0, pageWidth, 34, 'F');
   doc.setFillColor(56, 189, 248);
   doc.rect(0, 34, pageWidth, 1.4, 'F');
 
-  // Logo or monogram
   const hasLogo = addImageSafe(doc, branding.logoDataUrl, 14, 6, 22, 22);
   if (!hasLogo) {
     doc.setFillColor(56, 189, 248);
@@ -66,7 +67,6 @@ function drawInstituteHeader(
     doc.text(letter, 25, 20, { align: 'center' });
   }
 
-  // Institute Name & Tagline
   doc.setTextColor(248, 250, 252);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
@@ -83,7 +83,6 @@ function drawInstituteHeader(
     doc.text(contactParts.join('  |  ').slice(0, 74), 42, 26);
   }
 
-  // Right-aligned Document Title badge
   doc.setTextColor(56, 189, 248);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
@@ -92,7 +91,7 @@ function drawInstituteHeader(
   doc.setTextColor(203, 213, 225);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
-  doc.text(subtitle, pageWidth - 14, 21, { align: 'right' });
+  doc.text(subtitle.slice(0, 42), pageWidth - 14, 21, { align: 'right' });
   doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth - 14, 27, { align: 'right' });
 
   return 44;
@@ -119,11 +118,20 @@ function drawFooter(doc: jsPDF, branding: InstituteBranding): void {
   }
 }
 
-function ensureSpace(doc: jsPDF, y: number, needed: number, branding: InstituteBranding, title: string, sub: string): number {
+function ensureSpace(
+  doc: jsPDF,
+  y: number,
+  needed: number,
+  branding: InstituteBranding,
+  title: string,
+  sub: string,
+  onNewPage?: (nextY: number) => number
+): number {
   const pageHeight = doc.internal.pageSize.getHeight();
   if (y + needed > pageHeight - 20) {
     doc.addPage();
-    return drawInstituteHeader(doc, branding, title, sub);
+    const headerY = drawInstituteHeader(doc, branding, title, sub);
+    return onNewPage ? onNewPage(headerY) : headerY;
   }
   return y;
 }
@@ -168,12 +176,13 @@ export function generateStudentFullRecordPdf(params: {
   const { branding, student, attendance, fees, reportCards } = params;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
+  const sysLabel = getSystemLabel(student.system, true);
 
   let y = drawInstituteHeader(
     doc,
     branding,
     'Student Full Record',
-    `Roll #${student.rollNo || 'N/A'} | ${student.system}`
+    `Roll #${student.rollNo || 'N/A'} | ${sysLabel}`
   );
 
   // Bio Card + Photo
@@ -203,9 +212,9 @@ export function generateStudentFullRecordPdf(params: {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(51, 65, 85);
-  doc.text(`Class / Group: ${student.classLevel} (${student.group})   |   System: ${student.system}`, infoX, y + 16.5);
+  doc.text(`Class / Stream: ${student.classLevel} (${student.group})   |   ${sysLabel}`, infoX, y + 16.5);
   doc.text(`Roll No: ${student.rollNo || '-'}   |   Monthly Fee: Rs ${student.monthlyFee.toLocaleString()}`, infoX, y + 22);
-  doc.text(`Father / Guardian: ${student.guardianName || '-'}   |   Contact: ${student.guardianPhone || '-'}`, infoX, y + 27.5);
+  doc.text(`Guardian: ${student.guardianName || '-'}   |   Contact: ${student.guardianPhone || '-'}`, infoX, y + 27.5);
   doc.text(`Address: ${(student.address || '-').slice(0, 65)}`, infoX, y + 33);
   doc.text(`Admission Date: ${student.admissionDate || '-'}`, infoX, y + 38.5);
 
@@ -280,20 +289,23 @@ export function generateStudentFullRecordPdf(params: {
     doc.text('No fee payments recorded yet.', 16, y + 4);
     y += 10;
   } else {
-    doc.setFillColor(226, 232, 240);
-    doc.rect(14, y, pageWidth - 28, 7, 'F');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text('Receipt #', 16, y + 5);
-    doc.text('Month', 54, y + 5);
-    doc.text('Paid Date', 90, y + 5);
-    doc.text('Method', 124, y + 5);
-    doc.text('Amount', pageWidth - 16, y + 5, { align: 'right' });
-    y += 8;
+    const drawFeeHeader = (topY: number): number => {
+      doc.setFillColor(226, 232, 240);
+      doc.rect(14, topY, pageWidth - 28, 7, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Receipt #', 16, topY + 5);
+      doc.text('Month', 54, topY + 5);
+      doc.text('Paid Date', 90, topY + 5);
+      doc.text('Method', 124, topY + 5);
+      doc.text('Amount', pageWidth - 16, topY + 5, { align: 'right' });
+      return topY + 8;
+    };
+    y = drawFeeHeader(y);
 
     for (const fee of stFees) {
-      y = ensureSpace(doc, y, 8, branding, 'Student Full Record', student.name);
+      y = ensureSpace(doc, y, 8, branding, 'Student Full Record', student.name, drawFeeHeader);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
       doc.setTextColor(30, 41, 59);
@@ -348,14 +360,18 @@ export function generateStudentFullRecordPdf(params: {
 
       for (const s of rc.subjects) {
         y = ensureSpace(doc, y, 7, branding, 'Student Full Record', student.name);
-        const pct = s.maxMarks > 0 ? ((s.obtainedMarks / s.maxMarks) * 100).toFixed(0) : '0';
+        const pct = s.isAbsent
+          ? 'AB'
+          : s.maxMarks > 0
+            ? `${((s.obtainedMarks / s.maxMarks) * 100).toFixed(0)}%`
+            : '0%';
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.5);
         doc.setTextColor(51, 65, 85);
         doc.text(s.subjectName, 18, y + 3.8);
         doc.text(String(s.maxMarks), 120, y + 3.8, { align: 'right' });
-        doc.text(String(s.obtainedMarks), 154, y + 3.8, { align: 'right' });
-        doc.text(`${pct}%`, pageWidth - 18, y + 3.8, { align: 'right' });
+        doc.text(s.isAbsent ? 'AB' : String(s.obtainedMarks), 154, y + 3.8, { align: 'right' });
+        doc.text(pct, pageWidth - 18, y + 3.8, { align: 'right' });
         y += 5.5;
       }
       doc.setFont('helvetica', 'italic');
@@ -370,7 +386,7 @@ export function generateStudentFullRecordPdf(params: {
   const whatsappText = [
     `*${branding.name || 'EMS'} — Student Full Record*`,
     `Student: *${student.name}* (Roll #${student.rollNo || 'N/A'})`,
-    `Class: ${student.classLevel} (${student.group}) · ${student.system}`,
+    `Class: ${student.classLevel} (${student.group}) · ${sysLabel}`,
     `Attendance: ${attRate}% (${present}P / ${absent}A / ${late}L)`,
     `Total Fees Paid: Rs ${totalPaid.toLocaleString()}`,
     stReports[0]
@@ -394,6 +410,7 @@ export function generateFeeReceiptPdf(params: {
   const { branding, student, fee } = params;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
+  const sysLabel = getSystemLabel(student.system, true);
 
   let y = drawInstituteHeader(doc, branding, 'Official Fee Receipt', `Receipt #${fee.receiptNo}`);
 
@@ -408,7 +425,7 @@ export function generateFeeReceiptPdf(params: {
     ['Fee Month', formatMonthLabel(fee.month)],
     ['Student Name', student.name],
     ['Roll Number', student.rollNo || '-'],
-    ['Class / Level', `${student.classLevel} (${student.group}) — ${student.system}`],
+    ['Class / Stream', `${student.classLevel} (${student.group}) — ${sysLabel}`],
     ['Father / Guardian', `${student.guardianName || '-'} (${student.guardianPhone || '-'})`],
     ['Payment Method', fee.method],
     ['Amount Paid', `Rs ${fee.amount.toLocaleString()}`],
@@ -474,10 +491,12 @@ export function generateReportCardPdf(params: {
   branding: InstituteBranding;
   student: Student;
   reportCard: ReportCard;
+  attendance?: AttendanceRecord[];
 }): GeneratedPdf {
-  const { branding, student, reportCard } = params;
+  const { branding, student, reportCard, attendance = [] } = params;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
+  const sysLabel = getSystemLabel(student.system, true);
 
   let y = drawInstituteHeader(
     doc,
@@ -488,54 +507,83 @@ export function generateReportCardPdf(params: {
 
   // Student summary box
   doc.setFillColor(248, 250, 252);
-  doc.roundedRect(14, y, pageWidth - 28, 30, 3, 3, 'F');
+  doc.roundedRect(14, y, pageWidth - 28, 32, 3, 3, 'F');
   doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(14, y, pageWidth - 28, 30, 3, 3, 'S');
+  doc.roundedRect(14, y, pageWidth - 28, 32, 3, 3, 'S');
 
-  const hasPhoto = addImageSafe(doc, student.photoDataUrl, 18, y + 3, 22, 24);
+  const hasPhoto = addImageSafe(doc, student.photoDataUrl, 18, y + 4, 22, 24);
   const textX = hasPhoto ? 45 : 20;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(15, 23, 42);
-  doc.text(student.name, textX, y + 9);
+  doc.text(student.name, textX, y + 9.5);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
+  doc.setFontSize(8.8);
   doc.setTextColor(51, 65, 85);
-  doc.text(`Roll #: ${student.rollNo || '-'}   |   ${student.system} — ${student.classLevel} (${student.group})`, textX, y + 16);
-  doc.text(`Father / Guardian: ${student.guardianName || '-'}   |   Phone: ${student.guardianPhone || '-'}`, textX, y + 22.5);
+  doc.text(`Roll #: ${student.rollNo || '-'}   |   ${sysLabel} — ${student.classLevel} (${student.group})`, textX, y + 16);
+  doc.text(`Guardian: ${student.guardianName || '-'}   |   Phone: ${student.guardianPhone || '-'}`, textX, y + 22);
+
+  const stAtt = attendance.filter((a) => a.studentId === student.id);
+  const attP = stAtt.filter((a) => a.status === 'P').length;
+  const attA = stAtt.filter((a) => a.status === 'A').length;
+  const attL = stAtt.filter((a) => a.status === 'L').length;
+  const attPct = stAtt.length > 0 ? Math.round(((attP + attL * 0.5) / stAtt.length) * 100) : null;
+  if (attPct !== null) {
+    doc.text(`Attendance: ${attPct}% (${attP} Present · ${attA} Absent · ${attL} Late)`, textX, y + 28);
+  }
 
   y += 38;
 
-  // Marks Table
-  doc.setFillColor(10, 22, 46);
-  doc.rect(14, y, pageWidth - 28, 9, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(248, 250, 252);
-  doc.text('Subject', 18, y + 6);
-  doc.text('Max Marks', 118, y + 6, { align: 'right' });
-  doc.text('Obtained', 152, y + 6, { align: 'right' });
-  doc.text('Percentage', pageWidth - 18, y + 6, { align: 'right' });
-  y += 10;
+  const drawTableHeader = (topY: number): number => {
+    doc.setFillColor(10, 22, 46);
+    doc.rect(14, topY, pageWidth - 28, 9, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(248, 250, 252);
+    doc.text('Subject', 17, topY + 6);
+    doc.text('Max', 108, topY + 6, { align: 'right' });
+    doc.text('Pass', 128, topY + 6, { align: 'right' });
+    doc.text('Obtained', 152, topY + 6, { align: 'right' });
+    doc.text('%', 172, topY + 6, { align: 'right' });
+    doc.text('Grade', pageWidth - 17, topY + 6, { align: 'right' });
+    return topY + 10;
+  };
+  y = drawTableHeader(y);
 
   for (const sub of reportCard.subjects) {
-    y = ensureSpace(doc, y, 8, branding, 'Academic Report Card', reportCard.examTitle);
-    const pct = sub.maxMarks > 0 ? ((sub.obtainedMarks / sub.maxMarks) * 100).toFixed(1) : '0.0';
+    y = ensureSpace(doc, y, 8.5, branding, 'Academic Report Card', reportCard.examTitle, drawTableHeader);
+    const passM = sub.passingMarks ?? Math.round(sub.maxMarks * 0.4);
+    const pctNum = sub.maxMarks > 0 ? (sub.obtainedMarks / sub.maxMarks) * 100 : 0;
+    const { grade: subGrade } = calculateGrade(pctNum);
+    const isFail = sub.isAbsent || sub.obtainedMarks < passM;
+
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
+    doc.setFontSize(9);
     doc.setTextColor(15, 23, 42);
-    doc.text(sub.subjectName, 18, y + 5);
-    doc.text(String(sub.maxMarks), 118, y + 5, { align: 'right' });
+    doc.text(sub.subjectName.slice(0, 34), 17, y + 5.2);
+    doc.text(String(sub.maxMarks), 108, y + 5.2, { align: 'right' });
+    doc.setTextColor(100, 116, 139);
+    doc.text(String(passM), 128, y + 5.2, { align: 'right' });
+
     doc.setFont('helvetica', 'bold');
-    doc.text(String(sub.obtainedMarks), 152, y + 5, { align: 'right' });
+    doc.setTextColor(sub.isAbsent ? 220 : 15, sub.isAbsent ? 38 : 23, sub.isAbsent ? 38 : 42);
+    doc.text(sub.isAbsent ? 'AB' : String(sub.obtainedMarks), 152, y + 5.2, { align: 'right' });
+
     doc.setFont('helvetica', 'normal');
-    doc.text(`${pct}%`, pageWidth - 18, y + 5, { align: 'right' });
+    doc.setTextColor(51, 65, 85);
+    doc.text(sub.isAbsent ? '—' : `${pctNum.toFixed(1)}%`, 172, y + 5.2, { align: 'right' });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(isFail ? 220 : 2, isFail ? 38 : 132, isFail ? 38 : 199);
+    doc.text(sub.isAbsent ? 'AB' : subGrade, pageWidth - 17, y + 5.2, { align: 'right' });
+
     doc.setDrawColor(226, 232, 240);
     doc.line(14, y + 7.5, pageWidth - 14, y + 7.5);
     y += 8;
   }
 
   // Grand Total Band
+  y = ensureSpace(doc, y, 52, branding, 'Academic Report Card', reportCard.examTitle);
   y += 4;
   doc.setFillColor(241, 245, 249);
   doc.roundedRect(14, y, pageWidth - 28, 22, 2.5, 2.5, 'F');
@@ -547,31 +595,34 @@ export function generateReportCardPdf(params: {
   doc.setTextColor(15, 23, 42);
   doc.text(`Total Marks: ${reportCard.totalObtained} / ${reportCard.totalMax}`, 20, y + 9);
   doc.text(`Percentage: ${reportCard.percentage.toFixed(1)}%`, pageWidth / 2, y + 9, { align: 'center' });
-  doc.setTextColor(2, 132, 199);
+  doc.setTextColor(reportCard.grade === 'F' ? 220 : 2, reportCard.grade === 'F' ? 38 : 132, reportCard.grade === 'F' ? 38 : 199);
   doc.text(`Grade: ${reportCard.grade}`, pageWidth - 20, y + 9, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
+  doc.setFontSize(9);
   doc.setTextColor(51, 65, 85);
   doc.text(`Remarks: ${reportCard.remarks}`, 20, y + 17);
 
-  y += 42;
+  y += 40;
   doc.setDrawColor(148, 163, 184);
   doc.line(18, y, 74, y);
   doc.line(pageWidth - 74, y, pageWidth - 18, y);
   doc.setFontSize(8.5);
   doc.text('Class Teacher Signature', 46, y + 5, { align: 'center' });
-  doc.text('Principal Signature', pageWidth - 46, y + 5, { align: 'center' });
+  doc.text('Principal Signature & Stamp', pageWidth - 46, y + 5, { align: 'center' });
 
   const filename = `Report_Card_${safeFile(student.name)}_${safeFile(reportCard.examTitle)}.pdf`;
   const whatsappText = [
     `*${branding.name || 'EMS'} — Report Card*`,
     `Exam: *${reportCard.examTitle}* (${reportCard.termDate})`,
     `Student: *${student.name}* (Roll #${student.rollNo || 'N/A'})`,
-    `Class: ${student.classLevel} (${student.group})`,
+    `Class: ${student.classLevel} (${student.group}) · ${sysLabel}`,
     `Total: *${reportCard.totalObtained} / ${reportCard.totalMax}* (${reportCard.percentage.toFixed(1)}%)`,
     `Grade: *${reportCard.grade}* — ${reportCard.remarks}`,
-  ].join('\n');
+    attPct !== null ? `Attendance: ${attPct}%` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   return finalizePdf(doc, branding, filename, `${student.name} — Report Card`, whatsappText, student.guardianPhone);
 }
@@ -589,24 +640,26 @@ export function generateDateSheetPdf(params: {
   const pageWidth = doc.internal.pageSize.getWidth();
 
   let y = drawInstituteHeader(doc, branding, 'Exam Date Sheet', filterLabel);
+  const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 
-  const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date));
-
-  doc.setFillColor(10, 22, 46);
-  doc.rect(14, y, pageWidth - 28, 9, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(248, 250, 252);
-  doc.text('Date & Time', 17, y + 6);
-  doc.text('Class / Group', 60, y + 6);
-  doc.text('Subject & Syllabus', 102, y + 6);
-  doc.text('Marks', 158, y + 6, { align: 'right' });
-  doc.text('Room / Type', pageWidth - 17, y + 6, { align: 'right' });
-  y += 10;
+  const drawTableHeader = (topY: number): number => {
+    doc.setFillColor(10, 22, 46);
+    doc.rect(14, topY, pageWidth - 28, 9, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(248, 250, 252);
+    doc.text('Date & Time', 17, topY + 6);
+    doc.text('Class / Stream', 60, topY + 6);
+    doc.text('Subject & Syllabus', 106, topY + 6);
+    doc.text('Marks', 160, topY + 6, { align: 'right' });
+    doc.text('Room / Type', pageWidth - 17, topY + 6, { align: 'right' });
+    return topY + 10;
+  };
+  y = drawTableHeader(y);
 
   for (const item of sorted) {
     const hasSyllabus = Boolean(item.syllabus?.trim());
-    y = ensureSpace(doc, y, hasSyllabus ? 14 : 10, branding, 'Exam Date Sheet', filterLabel);
+    y = ensureSpace(doc, y, hasSyllabus ? 14 : 11, branding, 'Exam Date Sheet', filterLabel, drawTableHeader);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -617,27 +670,27 @@ export function generateDateSheetPdf(params: {
     doc.setTextColor(71, 85, 105);
     doc.text(`${item.time}${item.duration ? ` (${item.duration})` : ''}`.slice(0, 24), 17, y + 8.5);
 
-    doc.setFontSize(8.3);
+    doc.setFontSize(8.2);
     doc.setTextColor(15, 23, 42);
-    doc.text(`${item.classLevel} (${item.group})`.slice(0, 22), 60, y + 5.5);
+    doc.text(`${item.classLevel} (${item.group})`.slice(0, 24), 60, y + 5.5);
 
     doc.setFont('helvetica', 'bold');
-    doc.text(item.subjectName.slice(0, 24), 102, y + 4.5);
+    doc.text(item.subjectName.slice(0, 24), 106, y + 4.5);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.6);
     doc.setTextColor(71, 85, 105);
     doc.text(
-      (item.syllabus?.trim() || item.title || 'Standard Syllabus').slice(0, 32),
-      102,
+      (item.syllabus?.trim() || item.title || 'Standard Syllabus').slice(0, 30),
+      106,
       y + 8.5
     );
 
     const maxM = item.totalMarks ?? 100;
     const passM = item.passingMarks ?? Math.round(maxM * 0.4);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.3);
+    doc.setFontSize(8.2);
     doc.setTextColor(15, 23, 42);
-    doc.text(`${maxM} / ${passM}`, 158, y + 5.5, { align: 'right' });
+    doc.text(`${maxM} / ${passM}`, 160, y + 5.5, { align: 'right' });
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
@@ -679,7 +732,7 @@ export function generateDateSheetPdf(params: {
 }
 
 /* ============================================================
-   5. CLASS TEST / PAPER RESULT SHEET A4 PDF
+   5. CLASS TEST / PAPER RESULT SHEET A4 PDF (WITH RANK & AB)
    ============================================================ */
 export function generateTestResultSheetPdf(params: {
   branding: InstituteBranding;
@@ -691,6 +744,7 @@ export function generateTestResultSheetPdf(params: {
     passingMarks: number;
     grade: string;
     passed: boolean;
+    isAbsent?: boolean;
   }>;
 }): GeneratedPdf {
   const { branding, paper, rows } = params;
@@ -706,62 +760,105 @@ export function generateTestResultSheetPdf(params: {
     `${paper.subjectName} | ${paper.classLevel} (${paper.group})`
   );
 
-  // Paper Summary Card
-  doc.setFillColor(248, 250, 252);
-  doc.roundedRect(14, y, pageWidth - 28, 22, 2.5, 2.5, 'F');
-  doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(14, y, pageWidth - 28, 22, 2.5, 2.5, 'S');
-
-  const passedCount = rows.filter((r) => r.passed).length;
+  // Compute ranks among appeared students
+  const appearedRows = rows.filter((r) => !r.isAbsent);
+  const absentCount = rows.length - appearedRows.length;
+  const passedCount = appearedRows.filter((r) => r.passed).length;
+  const highest = appearedRows.reduce((m, r) => Math.max(m, r.obtainedMarks), 0);
   const avgPct =
-    rows.length > 0
-      ? rows.reduce((s, r) => s + (r.maxMarks > 0 ? (r.obtainedMarks / r.maxMarks) * 100 : 0), 0) /
-        rows.length
+    appearedRows.length > 0
+      ? appearedRows.reduce(
+          (s, r) => s + (r.maxMarks > 0 ? (r.obtainedMarks / r.maxMarks) * 100 : 0),
+          0
+        ) / appearedRows.length
       : 0;
 
+  const sortedScores = [...new Set(appearedRows.map((r) => r.obtainedMarks))].sort((a, b) => b - a);
+  const rankFor = (row: (typeof rows)[number]): string => {
+    if (row.isAbsent) return '—';
+    const idx = sortedScores.indexOf(row.obtainedMarks);
+    return idx >= 0 ? formatOrdinal(idx + 1) : '—';
+  };
+
+  // Summary Card
+  doc.setFillColor(248, 250, 252);
+  doc.roundedRect(14, y, pageWidth - 28, 23, 2.5, 2.5, 'F');
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(14, y, pageWidth - 28, 23, 2.5, 2.5, 'S');
+
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
+  doc.setFontSize(10.2);
   doc.setTextColor(15, 23, 42);
   doc.text(`${paper.title} (${paper.examType || 'Test'}) — ${paper.subjectName}`, 18, y + 8);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.8);
+  doc.setFontSize(8.5);
   doc.setTextColor(51, 65, 85);
   doc.text(
-    `Date: ${paper.date}   |   Max Marks: ${maxM}   |   Pass Marks: ${passM}   |   Passed: ${passedCount}/${rows.length}   |   Class Avg: ${avgPct.toFixed(1)}%`,
+    `Date: ${paper.date}   |   Max: ${maxM}   |   Pass: ${passM}   |   Appeared: ${appearedRows.length}   |   Absent: ${absentCount}`,
     18,
-    y + 15.5
+    y + 14.2
+  );
+  doc.text(
+    `Passed: ${passedCount}/${appearedRows.length}   |   Highest: ${highest}/${maxM}   |   Class Avg: ${avgPct.toFixed(1)}%`,
+    18,
+    y + 19.5
   );
   y += 28;
 
-  doc.setFillColor(10, 22, 46);
-  doc.rect(14, y, pageWidth - 28, 8.5, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(248, 250, 252);
-  doc.text('Roll #', 17, y + 5.8);
-  doc.text('Student Name', 42, y + 5.8);
-  doc.text('Obtained', 132, y + 5.8, { align: 'right' });
-  doc.text('%', 156, y + 5.8, { align: 'right' });
-  doc.text('Grade', 174, y + 5.8, { align: 'right' });
-  doc.text('Status', pageWidth - 17, y + 5.8, { align: 'right' });
-  y += 9.5;
-
-  for (const row of rows) {
-    y = ensureSpace(doc, y, 8, branding, 'Test Result Sheet', paper.subjectName);
-    const pct = row.maxMarks > 0 ? ((row.obtainedMarks / row.maxMarks) * 100).toFixed(1) : '0.0';
-    doc.setFont('helvetica', 'normal');
+  const drawTableHeader = (topY: number): number => {
+    doc.setFillColor(10, 22, 46);
+    doc.rect(14, topY, pageWidth - 28, 8.5, 'F');
+    doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(row.student.rollNo || '-', 17, y + 5);
+    doc.setTextColor(248, 250, 252);
+    doc.text('Pos', 17, topY + 5.8);
+    doc.text('Roll #', 32, topY + 5.8);
+    doc.text('Student Name', 54, topY + 5.8);
+    doc.text('Obtained', 132, topY + 5.8, { align: 'right' });
+    doc.text('%', 154, topY + 5.8, { align: 'right' });
+    doc.text('Grade', 172, topY + 5.8, { align: 'right' });
+    doc.text('Result', pageWidth - 17, topY + 5.8, { align: 'right' });
+    return topY + 9.5;
+  };
+  y = drawTableHeader(y);
+
+  const ordered = [...rows].sort((a, b) => {
+    if (Boolean(a.isAbsent) !== Boolean(b.isAbsent)) return a.isAbsent ? 1 : -1;
+    return b.obtainedMarks - a.obtainedMarks || a.student.name.localeCompare(b.student.name);
+  });
+
+  for (const row of ordered) {
+    y = ensureSpace(doc, y, 8, branding, 'Test Result Sheet', paper.subjectName, drawTableHeader);
+    const pct = row.maxMarks > 0 ? ((row.obtainedMarks / row.maxMarks) * 100).toFixed(1) : '0.0';
     doc.setFont('helvetica', 'bold');
-    doc.text(row.student.name.slice(0, 34), 42, y + 5);
-    doc.text(`${row.obtainedMarks} / ${row.maxMarks}`, 132, y + 5, { align: 'right' });
+    doc.setFontSize(8.3);
+    doc.setTextColor(2, 132, 199);
+    doc.text(rankFor(row), 17, y + 5);
+
     doc.setFont('helvetica', 'normal');
-    doc.text(`${pct}%`, 156, y + 5, { align: 'right' });
-    doc.text(row.grade, 174, y + 5, { align: 'right' });
+    doc.setTextColor(71, 85, 105);
+    doc.text(row.student.rollNo || '-', 32, y + 5);
+
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(row.passed ? 22 : 220, row.passed ? 163 : 38, row.passed ? 74 : 38);
-    doc.text(row.passed ? 'PASS' : 'FAIL', pageWidth - 17, y + 5, { align: 'right' });
+    doc.setTextColor(15, 23, 42);
+    doc.text(row.student.name.slice(0, 30), 54, y + 5);
+    doc.text(
+      row.isAbsent ? `AB / ${row.maxMarks}` : `${row.obtainedMarks} / ${row.maxMarks}`,
+      132,
+      y + 5,
+      { align: 'right' }
+    );
+    doc.setFont('helvetica', 'normal');
+    doc.text(row.isAbsent ? '—' : `${pct}%`, 154, y + 5, { align: 'right' });
+    doc.text(row.isAbsent ? 'AB' : row.grade, 172, y + 5, { align: 'right' });
+    doc.setFont('helvetica', 'bold');
+    if (row.isAbsent) {
+      doc.setTextColor(217, 119, 6);
+      doc.text('ABSENT', pageWidth - 17, y + 5, { align: 'right' });
+    } else {
+      doc.setTextColor(row.passed ? 22 : 220, row.passed ? 163 : 38, row.passed ? 74 : 38);
+      doc.text(row.passed ? 'PASS' : 'FAIL', pageWidth - 17, y + 5, { align: 'right' });
+    }
     doc.setDrawColor(226, 232, 240);
     doc.line(14, y + 7.2, pageWidth - 14, y + 7.2);
     y += 7.8;
@@ -772,8 +869,139 @@ export function generateTestResultSheetPdf(params: {
     `*${branding.name || 'EMS'} — ${paper.title} Result*`,
     `Subject: *${paper.subjectName}* (${paper.classLevel})`,
     `Date: ${paper.date} · Max: ${maxM} · Pass: ${passM}`,
-    `Passed: ${passedCount}/${rows.length} · Average: ${avgPct.toFixed(1)}%`,
+    `Appeared: ${appearedRows.length} · Absent: ${absentCount} · Passed: ${passedCount}`,
+    `Highest: ${highest}/${maxM} · Class Avg: ${avgPct.toFixed(1)}%`,
   ].join('\n');
 
   return finalizePdf(doc, branding, filename, `${paper.subjectName} Result Sheet`, whatsappText, '');
+}
+
+/* ============================================================
+   6. MONTHLY CLASS ATTENDANCE REPORT A4 PDF
+   ============================================================ */
+export function generateAttendanceReportPdf(params: {
+  branding: InstituteBranding;
+  classLabel: string;
+  monthIso: string; // YYYY-MM
+  students: Student[];
+  attendance: AttendanceRecord[];
+}): GeneratedPdf {
+  const { branding, classLabel, monthIso, students, attendance } = params;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const monthLabel = formatMonthLabel(monthIso);
+
+  let y = drawInstituteHeader(
+    doc,
+    branding,
+    'Monthly Attendance Report',
+    `${classLabel} | ${monthLabel}`
+  );
+
+  const monthRecords = attendance.filter((a) => a.date.startsWith(monthIso));
+  const studentIds = new Set(students.map((s) => s.id));
+  const classMonthRecords = monthRecords.filter((a) => studentIds.has(a.studentId));
+  const recordedDays = new Set(classMonthRecords.map((a) => a.date)).size;
+  const totalP = classMonthRecords.filter((a) => a.status === 'P').length;
+  const totalA = classMonthRecords.filter((a) => a.status === 'A').length;
+  const totalL = classMonthRecords.filter((a) => a.status === 'L').length;
+  const overallRate =
+    classMonthRecords.length > 0
+      ? Math.round(((totalP + totalL * 0.5) / classMonthRecords.length) * 100)
+      : 0;
+
+  doc.setFillColor(248, 250, 252);
+  doc.roundedRect(14, y, pageWidth - 28, 18, 2.5, 2.5, 'F');
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(14, y, pageWidth - 28, 18, 2.5, 2.5, 'S');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`${classLabel} — ${monthLabel} Summary`, 18, y + 7);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(51, 65, 85);
+  doc.text(
+    `Students: ${students.length}   |   Days Marked: ${recordedDays}   |   Present: ${totalP}   |   Absent: ${totalA}   |   Late: ${totalL}   |   Overall Rate: ${overallRate}%`,
+    18,
+    y + 13.5
+  );
+  y += 24;
+
+  const drawTableHeader = (topY: number): number => {
+    doc.setFillColor(10, 22, 46);
+    doc.rect(14, topY, pageWidth - 28, 8.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(248, 250, 252);
+    doc.text('Roll #', 17, topY + 5.8);
+    doc.text('Student Name', 42, topY + 5.8);
+    doc.text('P', 120, topY + 5.8, { align: 'right' });
+    doc.text('A', 136, topY + 5.8, { align: 'right' });
+    doc.text('L', 152, topY + 5.8, { align: 'right' });
+    doc.text('Rate %', 174, topY + 5.8, { align: 'right' });
+    doc.text('Status', pageWidth - 17, topY + 5.8, { align: 'right' });
+    return topY + 9.5;
+  };
+  y = drawTableHeader(y);
+
+  for (const stu of students) {
+    y = ensureSpace(doc, y, 8, branding, 'Monthly Attendance Report', `${classLabel} | ${monthLabel}`, drawTableHeader);
+    const logs = classMonthRecords.filter((a) => a.studentId === stu.id);
+    const p = logs.filter((a) => a.status === 'P').length;
+    const a = logs.filter((a) => a.status === 'A').length;
+    const l = logs.filter((a) => a.status === 'L').length;
+    const rate = logs.length > 0 ? Math.round(((p + l * 0.5) / logs.length) * 100) : 0;
+    const standing = logs.length === 0 ? 'N/A' : rate >= 75 ? 'GOOD' : 'LOW';
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(stu.rollNo || '-', 17, y + 5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text(stu.name.slice(0, 32), 42, y + 5);
+
+    doc.setTextColor(22, 163, 74);
+    doc.text(String(p), 120, y + 5, { align: 'right' });
+    doc.setTextColor(220, 38, 38);
+    doc.text(String(a), 136, y + 5, { align: 'right' });
+    doc.setTextColor(217, 119, 6);
+    doc.text(String(l), 152, y + 5, { align: 'right' });
+
+    doc.setTextColor(15, 23, 42);
+    doc.text(logs.length > 0 ? `${rate}%` : '—', 174, y + 5, { align: 'right' });
+
+    if (standing === 'GOOD') doc.setTextColor(22, 163, 74);
+    else if (standing === 'LOW') doc.setTextColor(220, 38, 38);
+    else doc.setTextColor(100, 116, 139);
+    doc.text(standing, pageWidth - 17, y + 5, { align: 'right' });
+
+    doc.setDrawColor(226, 232, 240);
+    doc.line(14, y + 7.2, pageWidth - 14, y + 7.2);
+    y += 7.8;
+  }
+
+  y = ensureSpace(doc, y, 26, branding, 'Monthly Attendance Report', monthLabel);
+  y += 14;
+  doc.setDrawColor(148, 163, 184);
+  doc.line(18, y, 74, y);
+  doc.line(pageWidth - 74, y, pageWidth - 18, y);
+  doc.setFontSize(8.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text('Class Teacher Signature', 46, y + 5, { align: 'center' });
+  doc.text('Principal Signature', pageWidth - 46, y + 5, { align: 'center' });
+
+  const filename = `Attendance_${safeFile(classLabel)}_${safeFile(monthIso)}.pdf`;
+  const whatsappText = [
+    `*${branding.name || 'EMS'} — Monthly Attendance Report*`,
+    `Class: *${classLabel}* · ${monthLabel}`,
+    `Students: ${students.length} · Days Recorded: ${recordedDays}`,
+    `Present: ${totalP} · Absent: ${totalA} · Late: ${totalL}`,
+    `Overall Class Attendance: *${overallRate}%*`,
+  ].join('\n');
+
+  return finalizePdf(doc, branding, filename, `${classLabel} — Attendance (${monthLabel})`, whatsappText, '');
 }

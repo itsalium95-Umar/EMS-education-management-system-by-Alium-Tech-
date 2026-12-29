@@ -107,6 +107,9 @@ interface EmsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAttendance(record: AttendanceEntity)
 
+    @Query("DELETE FROM attendance WHERE date = :date AND studentId IN (:studentIds)")
+    suspend fun deleteAttendanceForDateAndStudents(date: String, studentIds: List<String>)
+
     @Query("DELETE FROM attendance WHERE studentId = :studentId")
     suspend fun deleteAttendanceForStudent(studentId: String)
 

@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Info } from 'lucide-react';
 import { BottomDock } from './components/BottomDock';
 import { HomeView } from './components/HomeView';
 import { NotificationDrawer, OfflineAlertItem } from './components/NotificationDrawer';
@@ -36,10 +37,10 @@ import { GeneratedPdf } from './utils/pdfGenerator';
 
 const THEME_BAR_COLORS: Record<ThemeSkin, string> = {
   amoled: '#000000',
-  navy: '#061024',
-  daylight: '#edf4fc',
-  emerald: '#031411',
-  twilight: '#0b0718',
+  navy: '#071123',
+  daylight: '#f3f6fa',
+  emerald: '#041411',
+  twilight: '#0c0818',
   amber: '#120d08',
 };
 
@@ -60,8 +61,37 @@ export default function App() {
   const [notifPermission, setNotifPermission] = useState<string>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const bannerTimerRef = useRef<number | null>(null);
 
   const isOnline = useOnlineStatus();
+
+  const showBanner = useCallback((message: string) => {
+    setStatusBanner(message);
+    if (bannerTimerRef.current !== null) {
+      window.clearTimeout(bannerTimerRef.current);
+    }
+    bannerTimerRef.current = window.setTimeout(() => {
+      setStatusBanner(null);
+      bannerTimerRef.current = null;
+    }, 3600);
+  }, []);
+
+  const clearBanner = useCallback(() => {
+    if (bannerTimerRef.current !== null) {
+      window.clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = null;
+    }
+    setStatusBanner(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (bannerTimerRef.current !== null) {
+        window.clearTimeout(bannerTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -199,16 +229,36 @@ export default function App() {
   };
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-4xl px-4 pb-32 pt-3.5 sm:px-6 sm:pt-4">
+    <div className="mx-auto min-h-screen w-full max-w-4xl px-4 pb-28 pt-3 sm:px-6">
       <TopHeader
         branding={db.settings.branding}
         alertCount={alerts.length}
         onOpenNotifications={() => setNotifOpen(true)}
       />
 
+      {statusBanner && (
+        <div
+          role="status"
+          className="glass-strong mb-3 flex items-center gap-2 rounded-[16px] px-3 py-2 text-start"
+        >
+          <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+          <span className="min-w-0 flex-1 text-xs leading-snug text-[var(--text)]">
+            {statusBanner}
+          </span>
+          <button
+            type="button"
+            onClick={clearBanner}
+            className="pressable min-h-[32px] shrink-0 rounded-[8px] px-2 text-xs font-semibold text-[var(--accent)]"
+          >
+            OK
+          </button>
+        </div>
+      )}
+
       {!isOnline && (
-        <div className="glass-card mb-3.5 rounded-[16px] px-4 py-2.5 text-center text-xs font-semibold leading-snug text-[var(--accent)]">
-          Offline Mode Active — All records saved locally on this device.
+        <div className="glass-strong mb-3 flex items-center gap-2 rounded-[16px] px-3 py-2 text-start text-xs font-medium text-[var(--muted)]">
+          <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+          <span>Offline mode active — records saved locally on this device.</span>
         </div>
       )}
 
@@ -268,6 +318,7 @@ export default function App() {
               }))
             }
             onPreviewPdf={(pdf) => setActivePdf(pdf)}
+            onShowMessage={showBanner}
           />
         )}
 
@@ -302,6 +353,7 @@ export default function App() {
                 };
               })
             }
+            onShowMessage={showBanner}
           />
         )}
 
@@ -312,6 +364,9 @@ export default function App() {
             onChangeSubTab={setAcademicsSubTab}
             onAddSubject={(sub: SubjectItem) =>
               setDb((prev) => ({ ...prev, subjects: [...prev.subjects, sub] }))
+            }
+            onAddSubjectsBatch={(items: SubjectItem[]) =>
+              setDb((prev) => ({ ...prev, subjects: [...prev.subjects, ...items] }))
             }
             onUpdateSubject={(sub: SubjectItem) =>
               setDb((prev) => ({
@@ -351,6 +406,24 @@ export default function App() {
                 };
               })
             }
+            onSetAttendanceBatch={(records: AttendanceRecord[]) =>
+              setDb((prev) => {
+                const map = new Map(prev.attendance.map((a) => [a.id, a]));
+                for (const rec of records) map.set(rec.id, rec);
+                return { ...prev, attendance: Array.from(map.values()) };
+              })
+            }
+            onClearAttendanceForDate={(date: string, studentIds: string[]) =>
+              setDb((prev) => {
+                const idSet = new Set(studentIds);
+                return {
+                  ...prev,
+                  attendance: prev.attendance.filter(
+                    (a) => !(a.date === date && idSet.has(a.studentId))
+                  ),
+                };
+              })
+            }
             onSaveReportCard={(rc: ReportCard) =>
               setDb((prev) => {
                 const idx = prev.reportCards.findIndex(
@@ -374,6 +447,7 @@ export default function App() {
               }))
             }
             onPreviewPdf={(pdf) => setActivePdf(pdf)}
+            onShowMessage={showBanner}
           />
         )}
 
@@ -390,6 +464,7 @@ export default function App() {
               setAcademicsSubTab('subjects');
               setActiveTab('academics');
             }}
+            onShowMessage={showBanner}
           />
         )}
       </main>

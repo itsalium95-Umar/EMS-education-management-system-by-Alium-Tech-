@@ -1,29 +1,29 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
-  Edit3,
   FileText,
+  GraduationCap,
   MessageCircle,
   Phone,
   Plus,
-  Search,
-  Trash2,
-  User,
   Wallet,
   X,
 } from 'lucide-react';
 import {
+  BOARD_SYSTEMS,
   EMSDatabase,
   EducationSystem,
   FeePayment,
   PaymentMethod,
   Student,
-  formatMonthLabel,
   generateId,
   getClassesForSystem,
   getCurrentMonthISO,
   getGroupsForClass,
+  getSystemLabel,
   getTodayISO,
+  normalizeEducationSystem,
+  normalizeGroupForClass,
 } from '../types';
 import {
   GeneratedPdf,
@@ -31,6 +31,14 @@ import {
   generateStudentFullRecordPdf,
 } from '../utils/pdfGenerator';
 import { compressImageFile, dialPhone, openWhatsAppText } from '../utils/share';
+import {
+  ConfirmDialog,
+  EmsAvatar,
+  EmptyState,
+  SearchField,
+  SegmentedControl,
+  StatusLabel,
+} from './EmsUi';
 
 interface StudentsViewProps {
   db: EMSDatabase;
@@ -43,6 +51,7 @@ interface StudentsViewProps {
   onAddFee: (fee: FeePayment) => void;
   onDeleteFee: (feeId: string) => void;
   onPreviewPdf: (pdf: GeneratedPdf) => void;
+  onShowMessage: (msg: string) => void;
 }
 
 export const StudentsView: React.FC<StudentsViewProps> = ({
@@ -56,6 +65,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   onAddFee,
   onDeleteFee,
   onPreviewPdf,
+  onShowMessage,
 }) => {
   const [subMode, setSubMode] = useState<'directory' | 'fees'>(initialMode);
   const [search, setSearch] = useState('');
@@ -83,10 +93,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [guardianPhone, setGuardianPhone] = useState('');
   const [photoDataUrl, setPhotoDataUrl] = useState('');
   const [admissionDate, setAdmissionDate] = useState(getTodayISO());
-  const [formError, setFormError] = useState('');
+  const [attemptedStudentSubmit, setAttemptedStudentSubmit] = useState(false);
+  const [photoError, setPhotoError] = useState('');
 
-  // Profile Drawer State
+  // Profile & Confirm Dialog State
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [deleteCandidate, setDeleteCandidate] = useState<Student | null>(null);
+  const [voidFeeCandidate, setVoidFeeCandidate] = useState<FeePayment | null>(null);
 
   // Fee Ledger & Collect Modal State
   const [feeMonth, setFeeMonth] = useState(getCurrentMonthISO());
@@ -97,7 +110,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [feeMethod, setFeeMethod] = useState<PaymentMethod>('Cash');
   const [feeDate, setFeeDate] = useState(getTodayISO());
   const [feeNotes, setFeeNotes] = useState('');
-  const [feeError, setFeeError] = useState('');
+  const [attemptedFeeSubmit, setAttemptedFeeSubmit] = useState(false);
 
   useEffect(() => {
     setSubMode(initialMode);
@@ -113,7 +126,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   useEffect(() => {
     if (openCollectTrigger > 0) {
       setSubMode('fees');
-      openCollectFeeModal(db.students[0]?.id || '');
+      if (db.students.length === 0) {
+        onShowMessage('Enroll a student first to collect fees.');
+      } else {
+        openCollectFeeModal(db.students[0].id);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openCollectTrigger]);
@@ -135,7 +152,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         s.name.toLowerCase().includes(q) ||
         s.rollNo.toLowerCase().includes(q) ||
         s.guardianName.toLowerCase().includes(q) ||
-        s.guardianPhone.toLowerCase().includes(q)
+        s.guardianPhone.toLowerCase().includes(q) ||
+        s.group.toLowerCase().includes(q)
       );
     });
   }, [db.students, search, systemFilter, classFilter]);
@@ -157,11 +175,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     const collected = db.fees
       .filter((f) => f.month === feeMonth)
       .reduce((s, f) => s + f.amount, 0);
-    const pending = Math.max(0, expected - collected);
     const defaulters = db.students.filter(
       (st) => st.monthlyFee > 0 && !(paidInMonthMap.get(st.id)?.length)
     ).length;
-    return { expected, collected, pending, defaulters };
+    return { expected, collected, defaulters };
   }, [db.students, db.fees, feeMonth, paidInMonthMap]);
 
   const filteredFeeStudents = useMemo(() => {
@@ -175,7 +192,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   }, [filteredStudents, paidInMonthMap, feeFilter]);
 
   function openCreateStudent() {
-    const defSys = db.settings.defaultSystem;
+    const defSys = normalizeEducationSystem(db.settings.defaultSystem);
     const cls = getClassesForSystem(defSys)[0];
     const grp = getGroupsForClass(defSys, cls)[0];
     setEditingId(null);
@@ -190,24 +207,27 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setGuardianPhone('');
     setPhotoDataUrl('');
     setAdmissionDate(getTodayISO());
-    setFormError('');
+    setAttemptedStudentSubmit(false);
+    setPhotoError('');
     setFormOpen(true);
   }
 
   function openEditStudent(s: Student) {
+    const normSys = normalizeEducationSystem(s.system);
     setEditingId(s.id);
     setName(s.name);
     setRollNo(s.rollNo);
-    setSystem(s.system);
+    setSystem(normSys);
     setClassLevel(s.classLevel);
-    setGroup(s.group);
-    setMonthlyFee(String(s.monthlyFee || ''));
+    setGroup(normalizeGroupForClass(normSys, s.classLevel, s.group));
+    setMonthlyFee(s.monthlyFee > 0 ? String(s.monthlyFee) : '');
     setAddress(s.address);
     setGuardianName(s.guardianName);
     setGuardianPhone(s.guardianPhone);
     setPhotoDataUrl(s.photoDataUrl);
     setAdmissionDate(s.admissionDate || getTodayISO());
-    setFormError('');
+    setAttemptedStudentSubmit(false);
+    setPhotoError('');
     setFormOpen(true);
   }
 
@@ -232,21 +252,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     try {
       const dataUrl = await compressImageFile(file, 320);
       setPhotoDataUrl(dataUrl);
+      setPhotoError('');
     } catch {
-      setFormError('Could not process selected photo.');
+      setPhotoError('Could not process selected photo.');
     }
   };
 
   const handleSubmitStudent = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      setFormError('Student name is required.');
-      return;
-    }
-    if (!guardianPhone.trim()) {
-      setFormError('Parent / Guardian phone number is required.');
-      return;
-    }
+    setAttemptedStudentSubmit(true);
+    if (!name.trim() || !guardianPhone.trim()) return;
 
     const payload: Student = {
       id: editingId || generateId('stu'),
@@ -268,8 +283,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
     if (editingId) {
       onUpdateStudent(payload);
+      onShowMessage(`${payload.name} updated.`);
     } else {
       onAddStudent(payload);
+      onShowMessage(`${payload.name} enrolled.`);
     }
     setFormOpen(false);
   };
@@ -277,26 +294,21 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   function openCollectFeeModal(studentId: string) {
     const stu = db.students.find((s) => s.id === studentId) || db.students[0];
     setFeeStudentId(stu?.id || '');
-    setFeeAmount(stu ? String(stu.monthlyFee || '') : '');
+    setFeeAmount(stu && stu.monthlyFee > 0 ? String(stu.monthlyFee) : '');
     setFeeMethod('Cash');
     setFeeDate(getTodayISO());
     setFeeNotes('');
-    setFeeError('');
+    setAttemptedFeeSubmit(false);
     setCollectModalOpen(true);
   }
 
   const handleSaveFee = (e: React.FormEvent) => {
     e.preventDefault();
+    setAttemptedFeeSubmit(true);
     const stu = db.students.find((s) => s.id === feeStudentId);
-    if (!stu) {
-      setFeeError('Please select a student.');
-      return;
-    }
-    const amt = Number(feeAmount);
-    if (!amt || amt <= 0) {
-      setFeeError('Enter a valid fee amount greater than 0.');
-      return;
-    }
+    const amt = Number(feeAmount) || 0;
+    if (!stu || amt <= 0) return;
+
     const receiptNo = `RCP-${Date.now().toString().slice(-6)}`;
     const newFee: FeePayment = {
       id: generateId('fee'),
@@ -310,6 +322,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       createdAt: Date.now(),
     };
     onAddFee(newFee);
+    onShowMessage(`Fee recorded: Rs ${amt.toLocaleString()}`);
     setCollectModalOpen(false);
 
     const pdf = generateFeeReceiptPdf({
@@ -321,6 +334,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   };
 
   const selectedStudent = db.students.find((s) => s.id === selectedStudentId) || null;
+  const collectTargetStudent = db.students.find((s) => s.id === feeStudentId) || null;
 
   const handleExportStudentFullPdf = (stu: Student) => {
     const pdf = generateStudentFullRecordPdf({
@@ -333,64 +347,70 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     onPreviewPdf(pdf);
   };
 
+  const displayedList = subMode === 'fees' ? filteredFeeStudents : filteredStudents;
+
   return (
-    <div className="space-y-4">
-      {/* Sub-mode Segmented Switcher */}
-      <div className="glass-card grid grid-cols-2 gap-1.5 rounded-[22px] p-1.5">
-        <button
-          type="button"
-          onClick={() => setSubMode('directory')}
-          className={`pressable min-h-[44px] rounded-[16px] px-2 text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
-            subMode === 'directory' ? 'glass-cta' : 'text-[var(--muted)] hover:text-[var(--text)]'
-          }`}
-        >
-          Students
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubMode('fees')}
-          className={`pressable min-h-[44px] rounded-[16px] px-2 text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
-            subMode === 'fees' ? 'glass-cta' : 'text-[var(--muted)] hover:text-[var(--text)]'
-          }`}
-        >
-          Fee Ledger
-        </button>
-      </div>
+    <div className="space-y-3">
+      <SegmentedControl
+        options={[
+          { id: 'directory', label: 'Directory' },
+          { id: 'fees', label: 'Fee Ledger' },
+        ]}
+        selectedId={subMode}
+        onSelect={(id) => setSubMode(id as 'directory' | 'fees')}
+      />
 
-      {/* Search & Filters */}
-      <div className="glass-card space-y-3 rounded-[22px] p-4">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, roll no, or phone..."
-            className="glass-input pl-10"
-          />
-        </div>
+      {/* Search & Filters directly on canvas */}
+      <div className="space-y-2">
+        <SearchField
+          value={search}
+          onChange={setSearch}
+          placeholder="Search name, roll no, or phone"
+        />
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <select
-            aria-label="Filter by education system"
-            value={systemFilter}
-            onChange={(e) => {
-              const val = e.target.value as 'ALL' | EducationSystem;
-              setSystemFilter(val);
-              setClassFilter('ALL');
-            }}
-            className="glass-input"
-          >
-            <option value="ALL">All Systems (PACTA & O/A)</option>
-            <option value="PACTA">PACTA (KG–12)</option>
-            <option value="CAMBRIDGE">Cambridge (O/A-Level)</option>
-          </select>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { code: 'ALL', label: 'All' },
+                ...BOARD_SYSTEMS.map((b) => ({ code: b.id, label: b.shortLabel })),
+              ] as Array<{ code: 'ALL' | EducationSystem; label: string }>
+            ).map(({ code, label }) => {
+              const selected = systemFilter === code;
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => {
+                    setSystemFilter(code);
+                    setClassFilter('ALL');
+                  }}
+                  className="pressable min-h-[34px] rounded-[10px] px-3 text-xs font-semibold whitespace-nowrap"
+                  style={
+                    selected
+                      ? {
+                          backgroundColor: 'var(--accent-container)',
+                          border: '1px solid var(--accent)',
+                          color: 'var(--accent)',
+                        }
+                      : {
+                          backgroundColor: 'var(--surface-subtle)',
+                          border: '1px solid var(--border-subtle)',
+                          color: 'var(--muted)',
+                        }
+                  }
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
 
           <select
             aria-label="Filter by class"
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
-            className="glass-input"
+            className="glass-input min-h-[36px] w-auto py-1.5 text-xs"
           >
             <option value="ALL">All Classes</option>
             {availableClassesForFilter.map((c) => (
@@ -402,366 +422,294 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         </div>
       </div>
 
-      {/* DIRECTORY MODE */}
-      {subMode === 'directory' && (
-        <>
-          {filteredStudents.length === 0 ? (
-            <div className="glass-card rounded-[22px] px-4 py-10 text-center">
-              <p className="text-sm font-semibold text-[var(--text)]">
-                {db.students.length === 0 ? 'No Students Added Yet' : 'No Matching Students'}
-              </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
-                {db.students.length === 0
-                  ? 'Tap the + button below to enroll your first student.'
-                  : 'Try clearing your search or changing class filters.'}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {filteredStudents.map((stu) => {
-                const currentPaid = (paidInMonthMap.get(stu.id) || []).reduce(
-                  (sum, p) => sum + p.amount,
-                  0
-                );
-                const isPaid = currentPaid > 0 || stu.monthlyFee === 0;
-                return (
-                  <div key={stu.id} className="glass-card rounded-[22px] p-4">
-                    <div className="flex items-start gap-3">
-                      {stu.photoDataUrl ? (
-                        <img
-                          src={stu.photoDataUrl}
-                          alt={stu.name}
-                          referrerPolicy="no-referrer"
-                          className="h-12 w-12 shrink-0 rounded-[14px] border border-[var(--border)] object-cover"
-                        />
-                      ) : (
-                        <div className="glass-strong grid h-12 w-12 shrink-0 place-items-center rounded-[14px] text-base font-bold text-[var(--accent)]">
-                          {stu.name.charAt(0).toUpperCase()}
-                        </div>
-                      )}
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedStudentId(stu.id)}
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <h3 className="truncate text-[15px] font-bold leading-snug text-[var(--text)]">
-                              {stu.name}
-                            </h3>
-                            <p className="mt-0.5 truncate text-xs leading-snug text-[var(--muted)]">
-                              Roll #{stu.rollNo || 'N/A'} · {stu.system} · {stu.classLevel} ({stu.group})
-                            </p>
-                          </button>
-
-                          <span
-                            className="tabular-nums shrink-0 text-xs font-bold leading-snug"
-                            style={{ color: isPaid ? 'var(--good)' : 'var(--warn)' }}
-                          >
-                            {isPaid ? 'Fee Paid' : `Due Rs ${stu.monthlyFee.toLocaleString()}`}
-                          </span>
-                        </div>
-
-                        <p className="mt-1.5 truncate text-xs text-[var(--muted)]">
-                          Guardian: {stu.guardianName || '-'} · {stu.guardianPhone}
-                        </p>
-
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => dialPhone(stu.guardianPhone)}
-                            className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)] whitespace-nowrap shrink-0"
-                          >
-                            <Phone className="h-3.5 w-3.5 text-[var(--accent)]" />
-                            <span>Call</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openWhatsAppText(
-                                stu.guardianPhone,
-                                `Assalam-o-Alaikum, message from ${db.settings.branding.name || 'EMS'} regarding ${stu.name} (${stu.classLevel}).`
-                              )
-                            }
-                            className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)] whitespace-nowrap shrink-0"
-                          >
-                            <MessageCircle className="h-3.5 w-3.5 text-[var(--good)]" />
-                            <span>WhatsApp</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleExportStudentFullPdf(stu)}
-                            className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)] whitespace-nowrap shrink-0"
-                          >
-                            <FileText className="h-3.5 w-3.5 text-[var(--accent)]" />
-                            <span>Full PDF</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedStudentId(stu.id)}
-                            className="glass-cta pressable ml-auto flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-bold whitespace-nowrap shrink-0"
-                          >
-                            <User className="h-3.5 w-3.5" />
-                            <span>Profile</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Floating + Button */}
-          <button
-            type="button"
-            onClick={openCreateStudent}
-            aria-label="Add Student"
-            className="glass-cta pressable fixed bottom-[102px] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-[18px] shadow-xl sm:right-[max(24px,calc(50%-424px))]"
-          >
-            <Plus className="h-6 w-6" />
-          </button>
-        </>
-      )}
-
-      {/* FEE LEDGER MODE */}
+      {/* Fee Ledger Compact Stat Strip & Filter */}
       {subMode === 'fees' && (
-        <div className="space-y-3.5">
-          <div className="glass-card space-y-3.5 rounded-[22px] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div>
-                <h2 className="text-[15px] font-bold leading-snug text-[var(--text)]">
-                  Fee Dashboard ({formatMonthLabel(feeMonth)})
-                </h2>
-                <p className="mt-0.5 text-xs text-[var(--muted)]">
-                  Select month to view defaulters or print A4 receipts
-                </p>
-              </div>
-              <input
-                type="month"
-                aria-label="Fee Month"
-                value={feeMonth}
-                onChange={(e) => setFeeMonth(e.target.value)}
-                className="glass-input w-auto font-mono-data text-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="glass-strong rounded-[16px] p-3.5">
-                <div className="text-[11px] font-medium text-[var(--muted)]">Expected</div>
-                <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--text)] sm:text-sm">
-                  Rs {feeStats.expected.toLocaleString()}
-                </div>
-              </div>
-              <div className="glass-strong rounded-[16px] p-3.5">
-                <div className="text-[11px] font-medium text-[var(--muted)]">Collected</div>
-                <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--good)] sm:text-sm">
-                  Rs {feeStats.collected.toLocaleString()}
-                </div>
-              </div>
-              <div className="glass-strong rounded-[16px] p-3.5">
-                <div className="text-[11px] font-medium text-[var(--muted)]">Pending</div>
-                <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--warn)] sm:text-sm">
-                  Rs {feeStats.pending.toLocaleString()}
-                </div>
-              </div>
-              <div className="glass-strong rounded-[16px] p-3.5">
-                <div className="text-[11px] font-medium text-[var(--muted)]">Defaulters</div>
-                <div className="tabular-nums mt-1 text-[13px] font-extrabold text-[var(--bad)] sm:text-sm">
-                  {feeStats.defaulters}
-                </div>
+        <div className="space-y-2.5">
+          <div className="glass-card grid grid-cols-3 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[16px] py-3">
+            <div className="px-3 text-start">
+              <div className="text-[11px] font-medium text-[var(--muted)]">Expected</div>
+              <div className="tabular-nums mt-0.5 truncate text-sm font-bold text-[var(--text)]">
+                Rs {feeStats.expected.toLocaleString()}
               </div>
             </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {(['all', 'defaulters', 'paid'] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setFeeFilter(f)}
-                  className={`pressable min-h-[42px] rounded-[12px] text-xs font-bold capitalize whitespace-nowrap ${
-                    feeFilter === f
-                      ? 'glass-cta'
-                      : 'glass-strong border border-[var(--border)] text-[var(--text)]'
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
+            <div className="px-3 text-start">
+              <div className="text-[11px] font-medium text-[var(--muted)]">Collected</div>
+              <div className="tabular-nums mt-0.5 truncate text-sm font-bold text-[var(--good)]">
+                Rs {feeStats.collected.toLocaleString()}
+              </div>
+            </div>
+            <div className="px-3 text-start">
+              <div className="text-[11px] font-medium text-[var(--muted)]">Pending</div>
+              <div className="tabular-nums mt-0.5 truncate text-sm font-bold text-[var(--bad)]">
+                {feeStats.defaulters}
+              </div>
             </div>
           </div>
 
-          {filteredFeeStudents.length === 0 ? (
-            <div className="glass-card rounded-[20px] px-4 py-10 text-center">
-              <p className="text-sm font-semibold text-[var(--text)]">No Records in This View</p>
-              <p className="mt-1 text-xs text-[var(--muted)]">
-                Add students first, then collect monthly fees to generate A4 PDF receipts.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {filteredFeeStudents.map((stu) => {
-                const payments = paidInMonthMap.get(stu.id) || [];
-                const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
-                const latestPayment = payments[payments.length - 1];
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              {(['all', 'defaulters', 'paid'] as const).map((f) => {
+                const active = feeFilter === f;
                 return (
-                  <div key={stu.id} className="glass-card rounded-[20px] p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-[15px] font-bold text-[var(--text)]">{stu.name}</h3>
-                        <p className="truncate text-xs text-[var(--muted)]">
-                          Roll #{stu.rollNo || 'N/A'} · {stu.classLevel} ({stu.group})
-                        </p>
-                        <p className="tabular-nums mt-1 text-xs text-[var(--muted)]">
-                          Monthly Fee: Rs {stu.monthlyFee.toLocaleString()} · Paid:{' '}
-                          <span style={{ color: totalPaid > 0 ? 'var(--good)' : 'var(--warn)' }}>
-                            Rs {totalPaid.toLocaleString()}
-                          </span>
-                        </p>
-                      </div>
-
-                      <div className="flex shrink-0 flex-col items-end gap-2">
-                        {latestPayment ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onPreviewPdf(
-                                generateFeeReceiptPdf({
-                                  branding: db.settings.branding,
-                                  student: stu,
-                                  fee: latestPayment,
-                                })
-                              )
-                            }
-                            className="glass-strong pressable flex min-h-[38px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-semibold text-[var(--accent)] whitespace-nowrap"
-                          >
-                            <FileText className="h-3.5 w-3.5" />
-                            <span>Receipt PDF</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => openCollectFeeModal(stu.id)}
-                            className="glass-cta pressable flex min-h-[38px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-bold whitespace-nowrap"
-                          >
-                            <Wallet className="h-3.5 w-3.5" />
-                            <span>Collect</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {payments.length > 0 && (
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 text-[11px] text-[var(--muted)]">
-                        <span className="font-mono-data">
-                          {latestPayment.receiptNo} · {latestPayment.method} · {latestPayment.paidDate}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openCollectFeeModal(stu.id)}
-                            className="font-semibold text-[var(--accent)]"
-                          >
-                            + Add Payment
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDeleteFee(latestPayment.id)}
-                            className="font-semibold text-[var(--bad)]"
-                          >
-                            Void
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setFeeFilter(f)}
+                    className="pressable min-h-[34px] rounded-[10px] px-3 text-xs font-semibold capitalize whitespace-nowrap"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--accent-container)',
+                            border: '1px solid var(--accent)',
+                            color: 'var(--accent)',
+                          }
+                        : {
+                            backgroundColor: 'var(--surface-subtle)',
+                            border: '1px solid var(--border-subtle)',
+                            color: 'var(--muted)',
+                          }
+                    }
+                  >
+                    {f === 'all' ? 'All' : f === 'defaulters' ? 'Pending' : 'Paid'}
+                  </button>
                 );
               })}
             </div>
-          )}
+            <input
+              type="month"
+              aria-label="Fee Month"
+              value={feeMonth}
+              onChange={(e) => setFeeMonth(e.target.value)}
+              className="glass-input min-h-[36px] w-auto py-1.5 font-mono-data text-xs"
+            />
+          </div>
         </div>
       )}
 
-      {/* STUDENT ADD / EDIT MODAL */}
+      {/* STUDENT CARDS */}
+      {displayedList.length === 0 ? (
+        <EmptyState
+          Icon={GraduationCap}
+          title={db.students.length === 0 ? 'No students enrolled' : 'No matching students'}
+          subtitle={
+            db.students.length === 0
+              ? 'Enroll your first student to manage classes, fee receipts, and report cards.'
+              : 'Adjust your search or system filter.'
+          }
+          actionLabel={db.students.length === 0 && subMode === 'directory' ? 'Enroll Student' : undefined}
+          onAction={
+            db.students.length === 0 && subMode === 'directory' ? openCreateStudent : undefined
+          }
+        />
+      ) : (
+        <div className="space-y-3">
+          {displayedList.map((stu) => {
+            const monthPayments = paidInMonthMap.get(stu.id) || [];
+            const paidThisMonth = monthPayments.reduce((sum, p) => sum + p.amount, 0);
+            const latestPayment = monthPayments[monthPayments.length - 1];
+            const isPaid = paidThisMonth > 0 || stu.monthlyFee === 0;
+
+            return (
+              <div
+                key={stu.id}
+                className="glass-card space-y-3 rounded-[20px] p-4 text-start"
+              >
+                <div className="flex items-center gap-3">
+                  <EmsAvatar name={stu.name} imageUrl={stu.photoDataUrl} size="md" />
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStudentId(stu.id)}
+                    className="min-w-0 flex-1 text-start"
+                  >
+                    <h3 className="truncate text-[16px] font-semibold leading-snug text-[var(--text)]">
+                      {stu.name}
+                    </h3>
+                    <p className="mt-0.5 truncate text-xs leading-snug text-[var(--muted)]">
+                      Roll #{stu.rollNo || '—'} · {stu.classLevel} ({stu.group})
+                    </p>
+                  </button>
+
+                  <StatusLabel
+                    text={isPaid ? 'Paid' : `Due Rs ${stu.monthlyFee.toLocaleString()}`}
+                    tone={isPaid ? 'good' : 'warn'}
+                  />
+                </div>
+
+                <div className="ems-divider" />
+
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => dialPhone(stu.guardianPhone)}
+                    className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                  >
+                    <Phone className="h-4 w-4 shrink-0" />
+                    <span>Call</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openWhatsAppText(
+                        stu.guardianPhone,
+                        `Assalam-o-Alaikum, message from ${db.settings.branding.name || 'EMS'} regarding ${stu.name} (${stu.classLevel}).`
+                      )
+                    }
+                    className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                  >
+                    <MessageCircle className="h-4 w-4 shrink-0" />
+                    <span>WhatsApp</span>
+                  </button>
+
+                  <div className="ml-auto flex items-center gap-1.5">
+                    {subMode === 'fees' && latestPayment ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setVoidFeeCandidate(latestPayment)}
+                          className="pressable min-h-[40px] rounded-[10px] px-2 text-xs font-medium text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
+                        >
+                          Void
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPreviewPdf(
+                              generateFeeReceiptPdf({
+                                branding: db.settings.branding,
+                                student: stu,
+                                fee: latestPayment,
+                              })
+                            )
+                          }
+                          className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                        >
+                          <FileText className="h-4 w-4 shrink-0" />
+                          <span>Receipt</span>
+                        </button>
+                      </>
+                    ) : subMode === 'fees' ? (
+                      <button
+                        type="button"
+                        onClick={() => openCollectFeeModal(stu.id)}
+                        className="glass-cta pressable inline-flex min-h-[40px] items-center gap-1 rounded-[12px] px-3 text-xs font-semibold whitespace-nowrap"
+                      >
+                        <Wallet className="h-4 w-4 shrink-0" />
+                        <span>Collect</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleExportStudentFullPdf(stu)}
+                        className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                      >
+                        <FileText className="h-4 w-4 shrink-0" />
+                        <span>Record PDF</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Floating + Button in Directory mode */}
+      {subMode === 'directory' && (
+        <button
+          type="button"
+          onClick={openCreateStudent}
+          aria-label="Enroll Student"
+          className="glass-cta pressable fixed bottom-[92px] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-[16px] shadow-lg sm:right-[max(24px,calc(50%-424px))]"
+        >
+          <Plus className="h-6 w-6" />
+        </button>
+      )}
+
+      {/* STUDENT ADD / EDIT DIALOG */}
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label={editingId ? 'Edit Student' : 'Add Student'}
+          aria-label={editingId ? 'Edit Student' : 'Enroll Student'}
         >
           <form
             onSubmit={handleSubmitStudent}
-            className="glass-strong flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
+            noValidate
+            className="glass-strong flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[20px]"
           >
-            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
-              <h2 className="text-[15px] font-bold text-[var(--text)]">
-                {editingId ? 'Edit Student Profile' : 'Enroll New Student'}
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <h2 className="truncate text-[18px] font-bold text-[var(--text)]">
+                {editingId ? 'Edit Student' : 'Enroll Student'}
               </h2>
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                aria-label="Close form"
-                className="glass-card grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
+                aria-label="Close"
+                className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-[var(--muted)] hover:text-[var(--text)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4">
+            <div className="ems-divider" />
+
+            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-start">
               {/* Photo Picker */}
               <div className="flex items-center gap-3">
-                {photoDataUrl ? (
-                  <img
-                    src={photoDataUrl}
-                    alt="Student preview"
-                    referrerPolicy="no-referrer"
-                    className="h-16 w-16 rounded-[16px] border border-[var(--border)] object-cover"
+                <EmsAvatar name={name || 'S'} imageUrl={photoDataUrl} size="md" />
+                <label className="pressable flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[var(--border)] px-3 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]">
+                  <Camera className="h-4 w-4 shrink-0" />
+                  <span>{photoDataUrl ? 'Change Photo' : 'Add Student Photo'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
                   />
-                ) : (
-                  <div className="glass-card grid h-16 w-16 place-items-center rounded-[16px] text-[var(--muted)]">
-                    <Camera className="h-6 w-6" />
-                  </div>
+                </label>
+                {photoDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setPhotoDataUrl('')}
+                    className="pressable min-h-[46px] rounded-[12px] px-3 text-xs font-semibold text-[var(--bad)]"
+                  >
+                    Remove
+                  </button>
                 )}
-                <div className="flex flex-wrap gap-2">
-                  <label className="glass-card pressable flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)]">
-                    <Camera className="h-4 w-4 text-[var(--accent)]" />
-                    <span>{photoDataUrl ? 'Change Photo' : 'Upload Photo'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handlePhotoUpload}
-                      className="hidden"
-                    />
-                  </label>
-                  {photoDataUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setPhotoDataUrl('')}
-                      className="glass-card min-h-[42px] rounded-[12px] px-3.5 text-xs font-semibold text-[var(--bad)]"
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
+              </div>
+              {photoError && <p className="text-xs text-[var(--bad)]">{photoError}</p>}
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Student Name *
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Ayesha Khan"
+                  className="glass-input"
+                  style={
+                    attemptedStudentSubmit && !name.trim()
+                      ? { borderColor: 'var(--bad)' }
+                      : undefined
+                  }
+                />
+                {attemptedStudentSubmit && !name.trim() && (
+                  <p className="mt-1 text-xs text-[var(--bad)]">
+                    Enter student&apos;s full name
+                  </p>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Student Full Name *</label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Ayesha Khan"
-                    className="glass-input"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Roll Number</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Roll No
+                  </label>
                   <input
                     type="text"
                     value={rollNo}
@@ -770,31 +718,42 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     className="glass-input"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Education System</label>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {(['PACTA', 'CAMBRIDGE'] as const).map((sys) => (
-                    <button
-                      key={sys}
-                      type="button"
-                      onClick={() => handleSystemChange(sys)}
-                      className={`pressable min-h-[44px] rounded-[14px] px-2 text-xs font-bold whitespace-nowrap ${
-                        system === sys
-                          ? 'glass-cta'
-                          : 'glass-strong border border-[var(--border)] text-[var(--text)]'
-                      }`}
-                    >
-                      {sys === 'PACTA' ? 'PACTA (KG–12)' : 'Cambridge O/A'}
-                    </button>
-                  ))}
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Monthly Fee (Rs)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={monthlyFee}
+                    onChange={(e) => setMonthlyFee(e.target.value)}
+                    placeholder="e.g. 5000"
+                    className="glass-input"
+                  />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-medium text-[var(--muted)]">
+                    Education Board
+                  </label>
+                  <span className="truncate text-[11px] font-medium text-[var(--accent)]">
+                    {getSystemLabel(system)}
+                  </span>
+                </div>
+                <SegmentedControl
+                  options={BOARD_SYSTEMS.map((b) => ({ id: b.id, label: b.compactLabel }))}
+                  selectedId={system}
+                  onSelect={(id) => handleSystemChange(id as EducationSystem)}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Class / Level</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Class / Level
+                  </label>
                   <select
                     value={classLevel}
                     onChange={(e) => handleClassChange(e.target.value)}
@@ -809,7 +768,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Group / Stream</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Group / Stream
+                  </label>
                   <select
                     value={group}
                     onChange={(e) => setGroup(e.target.value)}
@@ -824,20 +785,46 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Guardian Name
+                </label>
+                <input
+                  type="text"
+                  value={guardianName}
+                  onChange={(e) => setGuardianName(e.target.value)}
+                  placeholder="Guardian full name"
+                  className="glass-input"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Monthly Fee (Rs)</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Guardian Phone *
+                  </label>
                   <input
-                    type="number"
-                    min="0"
-                    value={monthlyFee}
-                    onChange={(e) => setMonthlyFee(e.target.value)}
-                    placeholder="e.g. 5000"
+                    type="tel"
+                    value={guardianPhone}
+                    onChange={(e) => setGuardianPhone(e.target.value)}
+                    placeholder="03XX-XXXXXXX"
                     className="glass-input"
+                    style={
+                      attemptedStudentSubmit && !guardianPhone.trim()
+                        ? { borderColor: 'var(--bad)' }
+                        : undefined
+                    }
                   />
+                  {attemptedStudentSubmit && !guardianPhone.trim() && (
+                    <p className="mt-1 text-xs text-[var(--bad)]">
+                      Enter guardian contact number
+                    </p>
+                  )}
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Admission Date</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Admission Date
+                  </label>
                   <input
                     type="date"
                     value={admissionDate}
@@ -847,32 +834,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Father / Guardian Name</label>
-                  <input
-                    type="text"
-                    value={guardianName}
-                    onChange={(e) => setGuardianName(e.target.value)}
-                    placeholder="Guardian full name"
-                    className="glass-input"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Parent / Guardian Phone *</label>
-                  <input
-                    type="tel"
-                    value={guardianPhone}
-                    onChange={(e) => setGuardianPhone(e.target.value)}
-                    placeholder="03XX-XXXXXXX"
-                    className="glass-input"
-                    required
-                  />
-                </div>
-              </div>
-
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Home Address</label>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Address
+                </label>
                 <input
                   type="text"
                   value={address}
@@ -881,269 +846,209 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   className="glass-input"
                 />
               </div>
-
-              {formError && <p className="text-xs font-semibold text-[var(--bad)]">{formError}</p>}
             </div>
 
-            <div className="flex gap-3 border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+            <div className="ems-divider" />
+
+            <div className="flex items-center justify-end gap-2 px-4 py-3">
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="glass-card pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold text-[var(--text)]"
+                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="glass-cta pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold"
+                className="glass-cta pressable min-h-[46px] rounded-[12px] px-5 text-sm font-semibold"
               >
-                {editingId ? 'Save Changes' : 'Save Student'}
+                {editingId ? 'Save Changes' : 'Enroll'}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* STUDENT FULL PROFILE DRAWER */}
+      {/* STUDENT PROFILE DIALOG */}
       {selectedStudent && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label={selectedStudent.name}
         >
-          <div className="glass-strong flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]">
-            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
-              <div className="flex min-w-0 items-center gap-3">
-                {selectedStudent.photoDataUrl ? (
-                  <img
-                    src={selectedStudent.photoDataUrl}
-                    alt={selectedStudent.name}
-                    referrerPolicy="no-referrer"
-                    className="h-11 w-11 shrink-0 rounded-[12px] border border-[var(--border)] object-cover"
-                  />
-                ) : (
-                  <div
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] text-sm font-bold"
-                    style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-                  >
-                    {selectedStudent.name.charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <h2 className="truncate text-sm font-bold text-[var(--text)]">
-                    {selectedStudent.name}
-                  </h2>
-                  <p className="truncate text-xs text-[var(--muted)]">
-                    Roll #{selectedStudent.rollNo || 'N/A'} · {selectedStudent.system} · {selectedStudent.classLevel} ({selectedStudent.group})
-                  </p>
-                </div>
+          <div className="glass-strong flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[20px]">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1 text-start">
+                <h2 className="truncate text-[18px] font-bold text-[var(--text)]">
+                  {selectedStudent.name}
+                </h2>
+                <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                  Roll #{selectedStudent.rollNo || '—'} · {selectedStudent.classLevel} (
+                  {selectedStudent.group})
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedStudentId(null)}
-                className="glass-card grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-[var(--text)]"
+                aria-label="Close"
+                className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-[var(--muted)] hover:text-[var(--text)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4">
-              {/* Primary Export Full Record PDF CTA */}
-              <button
-                type="button"
-                onClick={() => handleExportStudentFullPdf(selectedStudent)}
-                className="glass-cta pressable flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[16px] px-4 text-sm font-bold"
-              >
-                <FileText className="h-4 w-4 shrink-0" />
-                <span>Export Full Record (PDF) & Share</span>
-              </button>
+            <div className="ems-divider" />
 
-              {/* Contact & Bio Card */}
-              <div className="glass-card space-y-2.5 rounded-[22px] p-4 text-xs">
-                <div className="flex justify-between gap-3">
-                  <span className="shrink-0 text-[var(--muted)]">Guardian</span>
-                  <span className="text-right font-semibold text-[var(--text)]">
-                    {selectedStudent.guardianName || '-'}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span className="shrink-0 text-[var(--muted)]">Phone</span>
-                  <span className="font-mono-data text-right font-semibold text-[var(--text)]">
+            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-start">
+              <div className="flex items-center gap-4">
+                <EmsAvatar
+                  name={selectedStudent.name}
+                  imageUrl={selectedStudent.photoDataUrl}
+                  size="lg"
+                />
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="truncate text-sm font-semibold text-[var(--text)]">
+                    {selectedStudent.guardianName || 'Guardian Not Set'}
+                  </p>
+                  <p className="font-mono-data text-xs text-[var(--muted)]">
                     {selectedStudent.guardianPhone}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span className="shrink-0 text-[var(--muted)]">Monthly Fee</span>
-                  <span className="tabular-nums text-right font-semibold text-[var(--text)]">
-                    Rs {selectedStudent.monthlyFee.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span className="shrink-0 text-[var(--muted)]">Address</span>
-                  <span className="break-words text-right text-[var(--text)]">
-                    {selectedStudent.address || '-'}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => dialPhone(selectedStudent.guardianPhone)}
-                    className="glass-strong pressable flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] px-2 font-semibold text-[var(--text)]"
-                  >
-                    <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-                    <span>Call</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openWhatsAppText(
-                        selectedStudent.guardianPhone,
-                        `Assalam-o-Alaikum, update from ${db.settings.branding.name || 'EMS'} for ${selectedStudent.name}.`
-                      )
-                    }
-                    className="glass-strong pressable flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] px-2 font-semibold text-[var(--text)]"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[var(--good)]" />
-                    <span>WhatsApp</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const sId = selectedStudent.id;
-                      setSelectedStudentId(null);
-                      openCollectFeeModal(sId);
-                    }}
-                    className="glass-strong pressable flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] px-2 font-semibold text-[var(--accent)]"
-                  >
-                    <Wallet className="h-3.5 w-3.5 shrink-0" />
-                    <span>Collect</span>
-                  </button>
+                  </p>
+                  {selectedStudent.address && (
+                    <p className="line-clamp-2 text-xs text-[var(--muted)]">
+                      {selectedStudent.address}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {/* Attendance Summary */}
+              <div className="ems-divider" />
+
               {(() => {
                 const stAtt = db.attendance.filter((a) => a.studentId === selectedStudent.id);
-                const p = stAtt.filter((a) => a.status === 'P').length;
-                const a = stAtt.filter((a) => a.status === 'A').length;
-                const l = stAtt.filter((a) => a.status === 'L').length;
-                const pct = stAtt.length > 0 ? Math.round(((p + l * 0.5) / stAtt.length) * 100) : 0;
-                return (
-                  <div className="glass-card rounded-[22px] p-4">
-                    <h3 className="mb-2.5 text-xs font-bold text-[var(--text)]">
-                      Attendance Record ({stAtt.length} days)
-                    </h3>
-                    <div className="grid grid-cols-2 gap-2 text-center text-xs sm:grid-cols-4">
-                      <div className="glass-strong rounded-[14px] p-2.5">
-                        <div className="text-[11px] text-[var(--muted)]">Present</div>
-                        <div className="mt-0.5 tabular-nums font-bold text-[var(--good)]">{p}</div>
-                      </div>
-                      <div className="glass-strong rounded-[14px] p-2.5">
-                        <div className="text-[11px] text-[var(--muted)]">Absent</div>
-                        <div className="mt-0.5 tabular-nums font-bold text-[var(--bad)]">{a}</div>
-                      </div>
-                      <div className="glass-strong rounded-[14px] p-2.5">
-                        <div className="text-[11px] text-[var(--muted)]">Late</div>
-                        <div className="mt-0.5 tabular-nums font-bold text-[var(--warn)]">{l}</div>
-                      </div>
-                      <div className="glass-strong rounded-[14px] p-2.5">
-                        <div className="text-[11px] text-[var(--muted)]">Rate</div>
-                        <div className="mt-0.5 tabular-nums font-bold text-[var(--accent)]">{pct}%</div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Fee History */}
-              {(() => {
+                const pCount = stAtt.filter((a) => a.status === 'P').length;
+                const aCount = stAtt.filter((a) => a.status === 'A').length;
+                const lCount = stAtt.filter((a) => a.status === 'L').length;
                 const stFees = db.fees
                   .filter((f) => f.studentId === selectedStudent.id)
                   .sort((a, b) => b.paidDate.localeCompare(a.paidDate));
-                return (
-                  <div className="glass-card rounded-[22px] p-4">
-                    <h3 className="mb-2.5 text-xs font-bold text-[var(--text)]">
-                      Fee History ({stFees.length})
-                    </h3>
-                    {stFees.length === 0 ? (
-                      <p className="text-xs text-[var(--muted)]">No fee payments recorded yet.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {stFees.map((f) => (
-                          <div
-                            key={f.id}
-                            className="glass-strong flex items-center justify-between gap-3 rounded-[14px] px-3.5 py-2.5 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-semibold text-[var(--text)]">
-                                {formatMonthLabel(f.month)} · Rs {f.amount.toLocaleString()}
-                              </div>
-                              <div className="font-mono-data text-[11px] text-[var(--muted)]">
-                                {f.receiptNo} · {f.method} · {f.paidDate}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onPreviewPdf(
-                                  generateFeeReceiptPdf({
-                                    branding: db.settings.branding,
-                                    student: selectedStudent,
-                                    fee: f,
-                                  })
-                                )
-                              }
-                              className="glass-card pressable min-h-[36px] shrink-0 rounded-[10px] px-3 text-xs font-semibold text-[var(--accent)]"
-                            >
-                              Receipt
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* Exam Results */}
-              {(() => {
                 const stReports = db.reportCards.filter(
                   (r) => r.studentId === selectedStudent.id
                 );
+
                 return (
-                  <div className="glass-card rounded-[22px] p-4">
-                    <h3 className="mb-2.5 text-xs font-bold text-[var(--text)]">
-                      Exam Results ({stReports.length})
-                    </h3>
-                    {stReports.length === 0 ? (
-                      <p className="text-xs text-[var(--muted)]">No report cards saved yet.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {stReports.map((rc) => (
-                          <div
-                            key={rc.id}
-                            className="glass-strong flex items-center justify-between gap-2 rounded-[14px] px-3.5 py-2.5 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-semibold text-[var(--text)]">
-                                {rc.examTitle} ({rc.termDate})
+                  <div className="space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[var(--muted)]">Attendance</span>
+                      <span className="font-medium text-[var(--text)]">
+                        {pCount} Present · {aCount} Absent · {lCount} Leave
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[var(--muted)]">Fees Paid</span>
+                      <span className="tabular-nums font-medium text-[var(--text)]">
+                        Rs {stFees.reduce((s, f) => s + f.amount, 0).toLocaleString()} (
+                        {stFees.length} receipt(s))
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[var(--muted)]">Report Cards</span>
+                      <span className="font-medium text-[var(--text)]">
+                        {stReports.length} saved
+                      </span>
+                    </div>
+
+                    {stFees.length > 0 && (
+                      <>
+                        <div className="ems-divider my-2" />
+                        <p className="text-xs font-semibold text-[var(--text)]">
+                          Recent Receipts
+                        </p>
+                        <div className="divide-y divide-[var(--border-subtle)]">
+                          {stFees.slice(0, 4).map((f) => (
+                            <div
+                              key={f.id}
+                              className="flex items-center justify-between gap-2 py-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-[var(--text)]">
+                                  {f.month} · Rs {f.amount.toLocaleString()}
+                                </p>
+                                <p className="font-mono-data text-[11px] text-[var(--muted)]">
+                                  {f.receiptNo} · {f.method} · {f.paidDate}
+                                </p>
                               </div>
-                              <div className="tabular-nums text-[11px] text-[var(--muted)]">
-                                {rc.totalObtained}/{rc.totalMax} · {rc.percentage.toFixed(1)}% · Grade {rc.grade}
-                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onPreviewPdf(
+                                    generateFeeReceiptPdf({
+                                      branding: db.settings.branding,
+                                      student: selectedStudent,
+                                      fee: f,
+                                    })
+                                  )
+                                }
+                                className="pressable min-h-[34px] shrink-0 rounded-[10px] px-2.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                              >
+                                Receipt
+                              </button>
                             </div>
-                          </div>
-                        ))}
-                      </div>
+                          ))}
+                        </div>
+                      </>
                     )}
                   </div>
                 );
               })()}
+
+              <div className="ems-divider" />
+
+              <button
+                type="button"
+                onClick={() => handleExportStudentFullPdf(selectedStudent)}
+                className="glass-cta pressable flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[16px] text-sm font-semibold"
+              >
+                <FileText className="h-4 w-4 shrink-0" />
+                <span>Export Full Record (PDF)</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sId = selectedStudent.id;
+                    setSelectedStudentId(null);
+                    openCollectFeeModal(sId);
+                  }}
+                  className="pressable min-h-[46px] flex-1 rounded-[16px] border border-[var(--border)] text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                >
+                  Collect Fee
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const stu = selectedStudent;
+                    setSelectedStudentId(null);
+                    setDeleteCandidate(stu);
+                  }}
+                  className="pressable min-h-[46px] rounded-[16px] px-4 text-sm font-semibold text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
+                >
+                  Delete
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+            <div className="ems-divider" />
+
+            <div className="flex items-center justify-end gap-2 px-4 py-3">
+              <button
+                type="button"
+                onClick={() => setSelectedStudentId(null)}
+                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+              >
+                Close
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -1151,132 +1056,146 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   setSelectedStudentId(null);
                   openEditStudent(target);
                 }}
-                className="glass-card pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[14px] text-xs font-bold text-[var(--text)]"
+                className="glass-cta pressable min-h-[46px] rounded-[12px] px-5 text-sm font-semibold"
               >
-                <Edit3 className="h-4 w-4" />
-                <span>Edit Bio</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const id = selectedStudent.id;
-                  setSelectedStudentId(null);
-                  onDeleteStudent(id);
-                }}
-                className="glass-card pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[14px] text-xs font-bold text-[var(--bad)]"
-              >
-                <Trash2 className="h-4 w-4" />
-                <span>Delete Student</span>
+                Edit
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* COLLECT FEE MODAL */}
+      {/* COLLECT FEE DIALOG */}
       {collectModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Collect Fee"
         >
           <form
             onSubmit={handleSaveFee}
-            className="glass-strong flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
+            noValidate
+            className="glass-strong flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-[20px]"
           >
-            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
-              <h2 className="text-[15px] font-bold text-[var(--text)]">Collect Monthly Fee</h2>
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1 text-start">
+                <h2 className="truncate text-[18px] font-bold text-[var(--text)]">
+                  Collect Fee
+                </h2>
+                {collectTargetStudent && (
+                  <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                    {collectTargetStudent.name} · {collectTargetStudent.classLevel}
+                  </p>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setCollectModalOpen(false)}
-                aria-label="Close fee dialog"
-                className="glass-card grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
+                aria-label="Close"
+                className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-[var(--muted)] hover:text-[var(--text)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4">
+            <div className="ems-divider" />
+
+            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-start">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Student *</label>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Student *
+                </label>
                 <select
                   value={feeStudentId}
                   onChange={(e) => {
                     const id = e.target.value;
                     setFeeStudentId(id);
                     const s = db.students.find((x) => x.id === id);
-                    if (s) setFeeAmount(String(s.monthlyFee || ''));
+                    if (s) setFeeAmount(s.monthlyFee > 0 ? String(s.monthlyFee) : '');
                   }}
                   className="glass-input"
-                  required
                 >
                   <option value="">Select student...</option>
                   {db.students.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} ({s.classLevel} · Roll #{s.rollNo || 'N/A'})
+                      {s.name} ({s.classLevel} · Roll #{s.rollNo || '—'})
                     </option>
                   ))}
                 </select>
+                {attemptedFeeSubmit && !collectTargetStudent && (
+                  <p className="mt-1 text-xs text-[var(--bad)]">Please select a student</p>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Fee Month</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Month (YYYY-MM)
+                  </label>
                   <input
                     type="month"
                     value={feeMonth}
                     onChange={(e) => setFeeMonth(e.target.value)}
                     className="glass-input"
-                    required
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Amount (Rs) *</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Amount (Rs) *
+                  </label>
                   <input
                     type="number"
                     min="1"
                     value={feeAmount}
                     onChange={(e) => setFeeAmount(e.target.value)}
                     className="glass-input"
-                    required
+                    style={
+                      attemptedFeeSubmit && (Number(feeAmount) || 0) <= 0
+                        ? { borderColor: 'var(--bad)' }
+                        : undefined
+                    }
                   />
+                  {attemptedFeeSubmit && (Number(feeAmount) || 0) <= 0 && (
+                    <p className="mt-1 text-xs text-[var(--bad)]">
+                      Enter an amount greater than 0
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Payment Method</label>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {(['Cash', 'Easypaisa', 'JazzCash', 'Bank'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setFeeMethod(m)}
-                      className={`pressable min-h-[42px] rounded-[12px] px-2 text-xs font-bold whitespace-nowrap ${
-                        feeMethod === m
-                          ? 'glass-cta'
-                          : 'glass-strong border border-[var(--border)] text-[var(--text)]'
-                      }`}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Payment Method
+                </label>
+                <SegmentedControl
+                  options={[
+                    { id: 'Cash', label: 'Cash' },
+                    { id: 'Easypaisa', label: 'Easypaisa' },
+                    { id: 'JazzCash', label: 'JazzCash' },
+                    { id: 'Bank', label: 'Bank' },
+                  ]}
+                  selectedId={feeMethod}
+                  onSelect={(m) => setFeeMethod(m as PaymentMethod)}
+                />
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Payment Date</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Payment Date
+                  </label>
                   <input
                     type="date"
                     value={feeDate}
                     onChange={(e) => setFeeDate(e.target.value)}
                     className="glass-input"
-                    required
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Notes</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Notes (Optional)
+                  </label>
                   <input
                     type="text"
                     value={feeNotes}
@@ -1286,28 +1205,66 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   />
                 </div>
               </div>
-
-              {feeError && <p className="text-xs font-semibold text-[var(--bad)]">{feeError}</p>}
             </div>
 
-            <div className="flex gap-3 border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+            <div className="ems-divider" />
+
+            <div className="flex items-center justify-end gap-2 px-4 py-3">
               <button
                 type="button"
                 onClick={() => setCollectModalOpen(false)}
-                className="glass-card pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold text-[var(--text)]"
+                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="glass-cta pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold"
+                className="glass-cta pressable min-h-[46px] rounded-[12px] px-4 text-sm font-semibold whitespace-nowrap"
               >
-                Save &amp; Print Receipt
+                Save &amp; Receipt PDF
               </button>
             </div>
           </form>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteCandidate)}
+        title="Delete Student?"
+        message={
+          deleteCandidate
+            ? `Remove ${deleteCandidate.name} along with their fee receipts, attendance, and report cards?`
+            : ''
+        }
+        confirmLabel="Delete"
+        onDismiss={() => setDeleteCandidate(null)}
+        onConfirm={() => {
+          if (deleteCandidate) {
+            onDeleteStudent(deleteCandidate.id);
+            onShowMessage(`${deleteCandidate.name} removed.`);
+          }
+          setDeleteCandidate(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(voidFeeCandidate)}
+        title="Void Fee Receipt?"
+        message={
+          voidFeeCandidate
+            ? `Delete receipt ${voidFeeCandidate.receiptNo} (Rs ${voidFeeCandidate.amount.toLocaleString()})?`
+            : ''
+        }
+        confirmLabel="Void Receipt"
+        onDismiss={() => setVoidFeeCandidate(null)}
+        onConfirm={() => {
+          if (voidFeeCandidate) {
+            onDeleteFee(voidFeeCandidate.id);
+            onShowMessage(`Receipt ${voidFeeCandidate.receiptNo} removed.`);
+          }
+          setVoidFeeCandidate(null);
+        }}
+      />
     </div>
   );
 };

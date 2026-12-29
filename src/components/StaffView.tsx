@@ -1,13 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  CheckCircle2,
-  Clock,
   Edit3,
   MessageCircle,
   Phone,
   Plus,
-  Search,
-  Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -15,12 +12,18 @@ import {
   PaymentMethod,
   StaffMember,
   StaffPayrollRecord,
-  formatMonthLabel,
   generateId,
   getCurrentMonthISO,
   getTodayISO,
 } from '../types';
 import { dialPhone, openWhatsAppText } from '../utils/share';
+import {
+  ConfirmDialog,
+  EmsAvatar,
+  EmptyState,
+  SearchField,
+  StatusLabel,
+} from './EmsUi';
 
 interface StaffViewProps {
   db: EMSDatabase;
@@ -29,6 +32,7 @@ interface StaffViewProps {
   onUpdateStaff: (staff: StaffMember) => void;
   onDeleteStaff: (staffId: string) => void;
   onUpsertPayroll: (record: StaffPayrollRecord) => void;
+  onShowMessage: (msg: string) => void;
 }
 
 export const StaffView: React.FC<StaffViewProps> = ({
@@ -38,6 +42,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
   onUpdateStaff,
   onDeleteStaff,
   onUpsertPayroll,
+  onShowMessage,
 }) => {
   const [search, setSearch] = useState('');
   const [payrollMonth, setPayrollMonth] = useState(getCurrentMonthISO());
@@ -52,7 +57,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
   const [address, setAddress] = useState('');
   const [monthlySalary, setMonthlySalary] = useState('');
   const [joiningDate, setJoiningDate] = useState(getTodayISO());
-  const [formError, setFormError] = useState('');
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
+
+  const [deleteCandidate, setDeleteCandidate] = useState<StaffMember | null>(null);
 
   useEffect(() => {
     if (openAddTrigger > 0) {
@@ -116,7 +123,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
     setAddress('');
     setMonthlySalary('');
     setJoiningDate(getTodayISO());
-    setFormError('');
+    setAttemptedSubmit(false);
     setFormOpen(true);
   }
 
@@ -127,22 +134,17 @@ export const StaffView: React.FC<StaffViewProps> = ({
     setSubject(st.subject);
     setPhone(st.phone);
     setAddress(st.address);
-    setMonthlySalary(String(st.monthlySalary || ''));
+    setMonthlySalary(st.monthlySalary > 0 ? String(st.monthlySalary) : '');
     setJoiningDate(st.joiningDate || getTodayISO());
-    setFormError('');
+    setAttemptedSubmit(false);
     setFormOpen(true);
   }
 
   const handleSaveStaff = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      setFormError('Staff member name is required.');
-      return;
-    }
-    if (!designation.trim()) {
-      setFormError('Designation / Role is required.');
-      return;
-    }
+    setAttemptedSubmit(true);
+    if (!name.trim() || !designation.trim()) return;
+
     const member: StaffMember = {
       id: editingId || generateId('stf'),
       name: name.trim(),
@@ -158,8 +160,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
     };
     if (editingId) {
       onUpdateStaff(member);
+      onShowMessage('Staff member updated.');
     } else {
       onAddStaff(member);
+      onShowMessage('Staff member added.');
     }
     setFormOpen(false);
   };
@@ -176,153 +180,145 @@ export const StaffView: React.FC<StaffViewProps> = ({
       paidDate: nextStatus === 'Paid' ? getTodayISO() : '',
       method,
     });
+    onShowMessage(`${st.name}: Salary marked ${nextStatus}`);
   };
 
   return (
-    <div className="space-y-4">
-      {/* Payroll Overview Card */}
-      <div className="glass-card space-y-3.5 rounded-[22px] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <h2 className="text-[15px] font-bold leading-snug text-[var(--text)]">
-              Staff &amp; Payroll ({formatMonthLabel(payrollMonth)})
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--muted)]">
-              Manage teachers, salaries &amp; monthly disbursement
-            </p>
-          </div>
-          <input
-            type="month"
-            aria-label="Payroll Month"
-            value={payrollMonth}
-            onChange={(e) => setPayrollMonth(e.target.value)}
-            className="glass-input w-auto font-mono-data text-xs"
-          />
-        </div>
+    <div className="space-y-3">
+      <SearchField
+        value={search}
+        onChange={setSearch}
+        placeholder="Search staff by name, role, or subject"
+      />
 
-        <div className="grid grid-cols-3 gap-2.5">
-          <div className="glass-strong rounded-[16px] p-3.5">
-            <div className="text-[11px] font-medium text-[var(--muted)]">Total Payroll</div>
-            <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--text)] sm:text-sm">
-              Rs {totals.totalSalary.toLocaleString()}
+      {db.staff.length > 0 && (
+        <div className="space-y-2.5">
+          <div className="glass-card grid grid-cols-3 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[16px] py-3">
+            <div className="px-3 text-start">
+              <div className="text-[11px] font-medium text-[var(--muted)]">Total Payroll</div>
+              <div className="tabular-nums mt-0.5 truncate text-sm font-bold text-[var(--text)]">
+                Rs {totals.totalSalary.toLocaleString()}
+              </div>
+            </div>
+            <div className="px-3 text-start">
+              <div className="text-[11px] font-medium text-[var(--muted)]">
+                Paid ({totals.paidCount})
+              </div>
+              <div className="tabular-nums mt-0.5 truncate text-sm font-bold text-[var(--good)]">
+                Rs {totals.paid.toLocaleString()}
+              </div>
+            </div>
+            <div className="px-3 text-start">
+              <div className="text-[11px] font-medium text-[var(--muted)]">
+                Pending ({totals.pendingCount})
+              </div>
+              <div className="tabular-nums mt-0.5 truncate text-sm font-bold text-[var(--warn)]">
+                Rs {totals.pending.toLocaleString()}
+              </div>
             </div>
           </div>
-          <div className="glass-strong rounded-[16px] p-3.5">
-            <div className="text-[11px] font-medium text-[var(--muted)]">Paid ({totals.paidCount})</div>
-            <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--good)] sm:text-sm">
-              Rs {totals.paid.toLocaleString()}
-            </div>
-          </div>
-          <div className="glass-strong rounded-[16px] p-3.5">
-            <div className="text-[11px] font-medium text-[var(--muted)]">Pending ({totals.pendingCount})</div>
-            <div className="tabular-nums mt-1 break-words text-[13px] font-extrabold text-[var(--warn)] sm:text-sm">
-              Rs {totals.pending.toLocaleString()}
-            </div>
-          </div>
-        </div>
 
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search staff by name, role, or subject..."
-            className="glass-input pl-10"
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              {(['all', 'Paid', 'Pending'] as const).map((st) => {
+                const active = statusFilter === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className="pressable min-h-[34px] rounded-[10px] px-3 text-xs font-semibold capitalize whitespace-nowrap"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--accent-container)',
+                            border: '1px solid var(--accent)',
+                            color: 'var(--accent)',
+                          }
+                        : {
+                            backgroundColor: 'var(--surface-subtle)',
+                            border: '1px solid var(--border-subtle)',
+                            color: 'var(--muted)',
+                          }
+                    }
+                  >
+                    {st === 'all' ? 'All' : st}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              type="month"
+              aria-label="Payroll Month"
+              value={payrollMonth}
+              onChange={(e) => setPayrollMonth(e.target.value)}
+              className="glass-input min-h-[36px] w-auto py-1.5 font-mono-data text-xs"
+            />
+          </div>
         </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          {(['all', 'Paid', 'Pending'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`pressable min-h-[42px] rounded-[12px] text-xs font-bold capitalize whitespace-nowrap ${
-                statusFilter === st
-                  ? 'glass-cta'
-                  : 'glass-strong border border-[var(--border)] text-[var(--text)]'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* Staff List */}
       {filteredStaff.length === 0 ? (
-        <div className="glass-card rounded-[22px] px-4 py-10 text-center">
-          <p className="text-sm font-semibold text-[var(--text)]">
-            {db.staff.length === 0 ? 'No Staff Members Added Yet' : 'No Matching Staff Records'}
-          </p>
-          <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
-            {db.staff.length === 0
-              ? 'Tap the + button below to add teachers or administrative staff.'
-              : 'Adjust your search query or payroll filter.'}
-          </p>
-        </div>
+        <EmptyState
+          Icon={Users}
+          title={db.staff.length === 0 ? 'No staff members yet' : 'No matching staff'}
+          subtitle={
+            db.staff.length === 0
+              ? 'Add teachers and administrative staff to manage monthly payroll.'
+              : 'Try a different name, role, or subject.'
+          }
+          actionLabel={db.staff.length === 0 ? 'Add Staff' : undefined}
+          onAction={db.staff.length === 0 ? openCreateForm : undefined}
+        />
       ) : (
         <div className="space-y-3">
           {filteredStaff.map((st) => {
             const pay = payrollMap.get(st.id);
             const isPaid = pay?.status === 'Paid';
             return (
-              <div key={st.id} className="glass-card rounded-[22px] p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-[15px] font-bold leading-snug text-[var(--text)]">{st.name}</h3>
-                    <p className="mt-0.5 truncate text-xs leading-snug text-[var(--muted)]">
-                      {st.designation}
-                      {st.subject ? ` · ${st.subject}` : ''}
+              <div
+                key={st.id}
+                className="glass-card space-y-3 rounded-[20px] p-4 text-start"
+              >
+                <div className="flex items-center gap-3">
+                  <EmsAvatar name={st.name} size="md" />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <h3 className="truncate text-[16px] font-semibold leading-snug text-[var(--text)]">
+                      {st.name}
+                    </h3>
+                    <p className="truncate text-xs leading-snug text-[var(--muted)]">
+                      {[st.designation, st.subject].filter(Boolean).join(' · ')}
                     </p>
-                    <p className="tabular-nums mt-1.5 text-xs text-[var(--muted)]">
-                      Salary: <strong className="text-[var(--text)]">Rs {st.monthlySalary.toLocaleString()}</strong>
-                      {st.joiningDate ? ` · Joined ${st.joiningDate}` : ''}
+                    <p className="tabular-nums text-xs font-medium text-[var(--accent)]">
+                      Salary: Rs {st.monthlySalary.toLocaleString()}
                     </p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => togglePayrollStatus(st)}
-                    className="pressable flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-[12px] border px-3.5 text-xs font-bold whitespace-nowrap"
-                    style={
-                      isPaid
-                        ? {
-                            borderColor: 'var(--good)',
-                            color: 'var(--good)',
-                            background: 'var(--glass-strong)',
-                          }
-                        : {
-                            borderColor: 'var(--warn)',
-                            color: 'var(--warn)',
-                            background: 'var(--glass-strong)',
-                          }
-                    }
+                    className="pressable shrink-0 rounded-[10px] p-1"
+                    aria-label={`Toggle payroll for ${st.name}`}
                   >
-                    {isPaid ? (
-                      <>
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Paid</span>
-                      </>
-                    ) : (
-                      <>
-                        <Clock className="h-3.5 w-3.5" />
-                        <span>Mark Paid</span>
-                      </>
-                    )}
+                    <StatusLabel
+                      text={isPaid ? 'Paid' : 'Mark Paid'}
+                      tone={isPaid ? 'good' : 'warn'}
+                    />
                   </button>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
+                <div className="ems-divider" />
+
+                <div className="flex flex-wrap items-center gap-1">
                   {st.phone && (
                     <>
                       <button
                         type="button"
                         onClick={() => dialPhone(st.phone)}
-                        className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)] whitespace-nowrap"
+                        className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                       >
-                        <Phone className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        <Phone className="h-4 w-4 shrink-0" />
                         <span>Call</span>
                       </button>
                       <button
@@ -333,29 +329,28 @@ export const StaffView: React.FC<StaffViewProps> = ({
                             `Assalam-o-Alaikum ${st.name}, message from ${db.settings.branding.name || 'EMS'}.`
                           )
                         }
-                        className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-semibold text-[var(--text)] whitespace-nowrap"
+                        className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                       >
-                        <MessageCircle className="h-3.5 w-3.5 text-[var(--good)]" />
+                        <MessageCircle className="h-4 w-4 shrink-0" />
                         <span>WhatsApp</span>
                       </button>
                     </>
                   )}
-                  <div className="ml-auto flex items-center gap-2">
+                  <div className="ml-auto flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => openEditForm(st)}
-                      aria-label={`Edit ${st.name}`}
-                      className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
+                      className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                     >
-                      <Edit3 className="h-4 w-4" />
+                      <Edit3 className="h-4 w-4 shrink-0" />
+                      <span>Edit</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDeleteStaff(st.id)}
-                      aria-label={`Delete ${st.name}`}
-                      className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--bad)]"
+                      onClick={() => setDeleteCandidate(st)}
+                      className="pressable inline-flex min-h-[40px] items-center rounded-[10px] px-2.5 text-xs font-medium text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      Delete
                     </button>
                   </div>
                 </div>
@@ -369,67 +364,93 @@ export const StaffView: React.FC<StaffViewProps> = ({
       <button
         type="button"
         onClick={openCreateForm}
-        aria-label="Add Staff Member"
-        className="glass-cta pressable fixed bottom-[102px] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-[18px] shadow-xl sm:right-[max(24px,calc(50%-424px))]"
+        aria-label="Add Staff"
+        className="glass-cta pressable fixed bottom-[92px] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-[16px] shadow-lg sm:right-[max(24px,calc(50%-424px))]"
       >
         <Plus className="h-6 w-6" />
       </button>
 
-      {/* STAFF FORM MODAL */}
+      {/* STAFF FORM DIALOG */}
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label={editingId ? 'Edit Staff' : 'Add Staff'}
+          aria-label={editingId ? 'Edit Staff Member' : 'Add Staff Member'}
         >
           <form
             onSubmit={handleSaveStaff}
-            className="glass-strong flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
+            noValidate
+            className="glass-strong flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[20px]"
           >
-            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
-              <h2 className="text-[15px] font-bold text-[var(--text)]">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <h2 className="truncate text-[18px] font-bold text-[var(--text)]">
                 {editingId ? 'Edit Staff Member' : 'Add Staff Member'}
               </h2>
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                aria-label="Close staff dialog"
-                className="glass-card grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
+                aria-label="Close"
+                className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-[var(--muted)] hover:text-[var(--text)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Full Name *</label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Sir Tariq Mahmood"
-                    className="glass-input"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Designation *</label>
-                  <input
-                    type="text"
-                    value={designation}
-                    onChange={(e) => setDesignation(e.target.value)}
-                    placeholder="e.g. Senior Lecturer"
-                    className="glass-input"
-                    required
-                  />
-                </div>
+            <div className="ems-divider" />
+
+            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-start">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Tariq Mahmood"
+                  className="glass-input"
+                  style={
+                    attemptedSubmit && !name.trim()
+                      ? { borderColor: 'var(--bad)' }
+                      : undefined
+                  }
+                />
+                {attemptedSubmit && !name.trim() && (
+                  <p className="mt-1 text-xs text-[var(--bad)]">
+                    Enter staff member&apos;s name
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Designation *
+                </label>
+                <input
+                  type="text"
+                  value={designation}
+                  onChange={(e) => setDesignation(e.target.value)}
+                  placeholder="e.g. Senior Lecturer, Coordinator"
+                  className="glass-input"
+                  style={
+                    attemptedSubmit && !designation.trim()
+                      ? { borderColor: 'var(--bad)' }
+                      : undefined
+                  }
+                />
+                {attemptedSubmit && !designation.trim() && (
+                  <p className="mt-1 text-xs text-[var(--bad)]">
+                    Enter role or designation
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Subject / Dept</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Subject / Department
+                  </label>
                   <input
                     type="text"
                     value={subject}
@@ -439,7 +460,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Phone Number</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Phone Number
+                  </label>
                   <input
                     type="tel"
                     value={phone}
@@ -452,7 +475,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Monthly Salary (Rs)</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Monthly Salary (Rs)
+                  </label>
                   <input
                     type="number"
                     min="0"
@@ -463,7 +488,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Joining Date</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Joining Date
+                  </label>
                   <input
                     type="date"
                     value={joiningDate}
@@ -474,37 +501,58 @@ export const StaffView: React.FC<StaffViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Address</label>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Address
+                </label>
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Home address"
+                  placeholder="Optional"
                   className="glass-input"
                 />
               </div>
-
-              {formError && <p className="text-xs font-semibold text-[var(--bad)]">{formError}</p>}
             </div>
 
-            <div className="flex gap-3 border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+            <div className="ems-divider" />
+
+            <div className="flex items-center justify-end gap-2 px-4 py-3">
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="glass-card pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold text-[var(--text)]"
+                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="glass-cta pressable min-h-[46px] flex-1 rounded-[14px] text-xs font-bold"
+                className="glass-cta pressable min-h-[46px] rounded-[12px] px-5 text-sm font-semibold"
               >
-                {editingId ? 'Save Changes' : 'Save Staff'}
+                {editingId ? 'Save Changes' : 'Add Staff'}
               </button>
             </div>
           </form>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteCandidate)}
+        title="Remove Staff Member?"
+        message={
+          deleteCandidate
+            ? `Delete ${deleteCandidate.name} and their payroll records from this device?`
+            : ''
+        }
+        confirmLabel="Delete"
+        onDismiss={() => setDeleteCandidate(null)}
+        onConfirm={() => {
+          if (deleteCandidate) {
+            onDeleteStaff(deleteCandidate.id);
+            onShowMessage(`${deleteCandidate.name} removed.`);
+          }
+          setDeleteCandidate(null);
+        }}
+      />
     </div>
   );
 };

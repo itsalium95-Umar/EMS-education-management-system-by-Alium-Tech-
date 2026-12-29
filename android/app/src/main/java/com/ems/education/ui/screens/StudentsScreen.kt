@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -91,7 +92,8 @@ fun StudentsScreen(
     val filtered = remember(students, systemFilter, search) {
         val q = search.trim()
         students.filter { s ->
-            val sysOk = systemFilter == "ALL" || s.system == systemFilter
+            val stuSys = EducationSystem.fromString(s.system)
+            val sysOk = systemFilter == "ALL" || stuSys.name == systemFilter
             val qOk = q.isEmpty() || s.name.contains(q, true) || s.rollNo.contains(q, true) || s.guardianPhone.contains(q, true)
             sysOk && qOk
         }
@@ -118,11 +120,12 @@ fun StudentsScreen(
                         onValueChange = { search = it },
                         placeholder = "Search name, roll no, or phone"
                     )
-                    Row(
+                    val filterOptions = listOf("ALL" to "All") + EducationSystem.entries.map { it.name to it.shortLabel }
+                    LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        listOf("ALL" to "All", "PACTA" to "PACTA", "CAMBRIDGE" to "Cambridge").forEach { (code, lbl) ->
+                        items(filterOptions) { (code, lbl) ->
                             FilterChip(
                                 selected = systemFilter == code,
                                 onClick = { systemFilter = code },
@@ -432,13 +435,21 @@ private fun StudentFormDialog(
     var rollNo by remember { mutableStateOf(initial?.rollNo ?: "") }
     var system by remember {
         mutableStateOf(
-            if (initial?.system == EducationSystem.CAMBRIDGE.name) EducationSystem.CAMBRIDGE
-            else if (initial != null) EducationSystem.PACTA
-            else defaultSystem
+            if (initial != null) EducationSystem.fromString(initial.system) else defaultSystem
         )
     }
-    var classLevel by remember { mutableStateOf(initial?.classLevel ?: AcademicLevels.classesFor(system).first()) }
-    var groupName by remember { mutableStateOf(initial?.groupName ?: AcademicLevels.groupsFor(system, classLevel).first()) }
+    var classLevel by remember {
+        mutableStateOf(
+            initial?.classLevel?.takeIf { it in AcademicLevels.classesFor(system) }
+                ?: AcademicLevels.classesFor(system).first()
+        )
+    }
+    var groupName by remember {
+        mutableStateOf(
+            if (initial != null) AcademicLevels.normalizeGroup(system, classLevel, initial.groupName)
+            else AcademicLevels.groupsFor(system, classLevel).first()
+        )
+    }
     var monthlyFee by remember { mutableStateOf(initial?.monthlyFee?.takeIf { it > 0 }?.toString() ?: "") }
     var guardianName by remember { mutableStateOf(initial?.guardianName ?: "") }
     var guardianPhone by remember { mutableStateOf(initial?.guardianPhone ?: "") }
@@ -541,16 +552,29 @@ private fun StudentFormDialog(
             )
         }
 
-        EmsSegmentedControl(
-            options = listOf("PACTA (KG–12)", "Cambridge O/A"),
-            selectedIndex = if (system == EducationSystem.PACTA) 0 else 1,
-            onSelect = { idx ->
-                val nextSys = if (idx == 0) EducationSystem.PACTA else EducationSystem.CAMBRIDGE
-                system = nextSys
-                classLevel = AcademicLevels.classesFor(nextSys).first()
-                groupName = AcademicLevels.groupsFor(nextSys, classLevel).first()
+        val boards = EducationSystem.entries
+        Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Education Board", style = MaterialTheme.typography.labelMedium, color = LocalGlassPalette.current.muted)
+                Text(system.label, style = MaterialTheme.typography.labelSmall, color = LocalGlassPalette.current.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-        )
+            EmsSegmentedControl(
+                options = listOf("Punjab", "Federal", "Cambridge"),
+                selectedIndex = boards.indexOf(system).coerceAtLeast(0),
+                onSelect = { idx ->
+                    val nextSys = boards[idx]
+                    system = nextSys
+                    val validClasses = AcademicLevels.classesFor(nextSys)
+                    if (classLevel !in validClasses) classLevel = validClasses.first()
+                    val validGroups = AcademicLevels.groupsFor(nextSys, classLevel)
+                    if (groupName !in validGroups) groupName = validGroups.first()
+                }
+            )
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
             EmsDropdownField(
@@ -711,11 +735,19 @@ private fun ProfileStatRow(label: String, value: String) {
     val p = LocalGlassPalette.current
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = p.muted)
-        Text(value, style = MaterialTheme.typography.labelMedium, color = p.text, textAlign = TextAlign.End)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium,
+            color = p.text,
+            textAlign = TextAlign.End,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 

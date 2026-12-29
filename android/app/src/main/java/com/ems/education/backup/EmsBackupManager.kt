@@ -254,8 +254,7 @@ object EmsBackupManager {
         root.optJSONObject("settings")?.let { s ->
             settings.setTheme(ThemeSkin.fromKey(s.optString("theme")))
             settings.setDefaultSystem(
-                if (s.optString("defaultSystem") == EducationSystem.CAMBRIDGE.name)
-                    EducationSystem.CAMBRIDGE else EducationSystem.PACTA
+                EducationSystem.fromString(s.optString("defaultSystem"))
             )
             settings.setBranding(
                 InstituteBranding(

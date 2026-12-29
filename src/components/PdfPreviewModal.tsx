@@ -77,43 +77,52 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ pdf, onClose }
       aria-modal="true"
       aria-label={pdf.title}
     >
-      <div className="glass-strong flex h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[24px] sm:h-[88vh] sm:rounded-[24px]">
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold text-[var(--text)]">{pdf.title}</h2>
+      <div className="glass-strong flex h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[20px] sm:h-[88vh] sm:rounded-[20px]">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0 flex-1 text-start">
+            <h2 className="truncate text-[16px] font-bold leading-snug text-[var(--text)]">
+              {pdf.title}
+            </h2>
             <p className="truncate font-mono-data text-xs text-[var(--muted)]">{pdf.filename}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close PDF preview"
-            className="glass-card pressable grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-[var(--text)]"
+            className="pressable grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-[var(--muted)] hover:text-[var(--text)]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex-1 bg-slate-900/60 p-2 sm:p-3">
+        <div className="ems-divider" />
+
+        <div className="flex-1 bg-[var(--bg)] p-2 sm:p-3">
           {blobUrl ? (
             <iframe
               src={blobUrl}
               title={pdf.title}
-              className="h-full w-full rounded-[14px] border border-[var(--border)] bg-white"
+              className="h-full w-full rounded-[12px] border border-[var(--border-subtle)] bg-white"
             />
           ) : null}
         </div>
 
         {statusNote && (
-          <div className="border-t border-[var(--border)] px-4 py-2 text-xs text-[var(--accent)]">
-            {statusNote}
-          </div>
+          <>
+            <div className="ems-divider" />
+            <div className="px-4 py-2 text-start text-xs font-medium text-[var(--accent)]">
+              {statusNote}
+            </div>
+          </>
         )}
 
-        <div className="grid grid-cols-3 gap-2 border-t border-[var(--border)] p-3 pb-[max(14px,env(safe-area-inset-bottom))]">
+        <div className="ems-divider" />
+
+        <div className="grid grid-cols-3 gap-2 p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={handleDownload}
-            className="glass-card pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[14px] px-2 text-[11.5px] font-semibold text-[var(--text)] whitespace-nowrap sm:px-3 sm:text-xs"
+            className="ems-subtle pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-xs font-semibold text-[var(--text)] whitespace-nowrap sm:px-3"
           >
             <Download className="h-4 w-4 shrink-0" />
             <span>Save PDF</span>
@@ -121,7 +130,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ pdf, onClose }
           <button
             type="button"
             onClick={handlePrint}
-            className="glass-card pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[14px] px-2 text-[11.5px] font-semibold text-[var(--text)] whitespace-nowrap sm:px-3 sm:text-xs"
+            className="ems-subtle pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-xs font-semibold text-[var(--text)] whitespace-nowrap sm:px-3"
           >
             <Printer className="h-4 w-4 shrink-0" />
             <span>Print</span>
@@ -129,7 +138,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ pdf, onClose }
           <button
             type="button"
             onClick={handleWhatsAppShare}
-            className="glass-cta pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[14px] px-2 text-[11.5px] font-bold whitespace-nowrap sm:px-3 sm:text-xs"
+            className="glass-cta pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-xs font-bold whitespace-nowrap sm:px-3"
           >
             <Share2 className="h-4 w-4 shrink-0" />
             <span>WhatsApp</span>

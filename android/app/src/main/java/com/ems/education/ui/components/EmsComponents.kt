@@ -361,9 +361,9 @@ fun EmsDropdownField(
             ) {
                 Text(
                     text = selectedValue,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                     color = p.text,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
@@ -385,6 +385,8 @@ fun EmsDropdownField(
                         Text(
                             text = option,
                             style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                             fontWeight = if (option == selectedValue) FontWeight.SemiBold else FontWeight.Normal
                         )
                     },

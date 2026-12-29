@@ -1,15 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CheckCircle2,
+  BookOpen,
+  Calendar,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
-  Edit3,
   FileText,
-  MessageCircle,
   Plus,
-  Printer,
-  Search,
+  Share2,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -17,7 +16,9 @@ import {
   AcademicsSubTab,
   AttendanceRecord,
   AttendanceStatus,
+  BOARD_SYSTEMS,
   EMSDatabase,
+  EXAM_TYPES,
   EducationSystem,
   ExamScheduleItem,
   ExamType,
@@ -26,33 +27,52 @@ import {
   ReportCardSubjectScore,
   SubjectItem,
   calculateGrade,
+  formatMonthLabel,
   generateId,
   getClassesForSystem,
+  getDefaultSubjectsForClass,
   getGroupsForClass,
+  getSystemLabel,
   getTodayISO,
+  normalizeEducationSystem,
+  normalizeGroupForClass,
 } from '../types';
 import {
   GeneratedPdf,
+  generateAttendanceReportPdf,
   generateDateSheetPdf,
   generateReportCardPdf,
   generateTestResultSheetPdf,
 } from '../utils/pdfGenerator';
 import { openWhatsAppText } from '../utils/share';
+import {
+  ConfirmDialog,
+  EmsAvatar,
+  EmptyState,
+  SearchField,
+  SectionHeader,
+  SegmentedControl,
+  StatusLabel,
+} from './EmsUi';
 
 interface AcademicsViewProps {
   db: EMSDatabase;
   activeSubTab: AcademicsSubTab;
   onChangeSubTab: (tab: AcademicsSubTab) => void;
   onAddSubject: (subject: SubjectItem) => void;
+  onAddSubjectsBatch: (subjects: SubjectItem[]) => void;
   onUpdateSubject: (subject: SubjectItem) => void;
   onDeleteSubject: (subjectId: string) => void;
   onAddSchedule: (item: ExamScheduleItem) => void;
   onUpdateSchedule: (item: ExamScheduleItem) => void;
   onDeleteSchedule: (id: string) => void;
   onSetAttendance: (record: AttendanceRecord) => void;
+  onSetAttendanceBatch: (records: AttendanceRecord[]) => void;
+  onClearAttendanceForDate: (date: string, studentIds: string[]) => void;
   onSaveReportCard: (rc: ReportCard) => void;
   onDeleteReportCard: (id: string) => void;
   onPreviewPdf: (pdf: GeneratedPdf) => void;
+  onShowMessage: (msg: string) => void;
 }
 
 export const AcademicsView: React.FC<AcademicsViewProps> = ({
@@ -60,35 +80,45 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   activeSubTab,
   onChangeSubTab,
   onAddSubject,
+  onAddSubjectsBatch,
   onUpdateSubject,
   onDeleteSubject,
   onAddSchedule,
   onUpdateSchedule,
   onDeleteSchedule,
   onSetAttendance,
+  onSetAttendanceBatch,
+  onClearAttendanceForDate,
   onSaveReportCard,
   onDeleteReportCard,
   onPreviewPdf,
+  onShowMessage,
 }) => {
-  // Shared System / Class / Group Filter for Academics
-  const [system, setSystem] = useState<EducationSystem>(db.settings.defaultSystem);
-  const [classLevel, setClassLevel] = useState<string>(
-    getClassesForSystem(db.settings.defaultSystem)[0]
-  );
-  const [group, setGroup] = useState<string>(
-    getGroupsForClass(
-      db.settings.defaultSystem,
-      getClassesForSystem(db.settings.defaultSystem)[0]
-    )[0]
-  );
+  const today = getTodayISO();
 
-  // Subjects Manager Modal
+  const initialSys = normalizeEducationSystem(db.settings.defaultSystem);
+  const initialClass = getClassesForSystem(initialSys).includes('9th')
+    ? '9th'
+    : getClassesForSystem(initialSys)[0];
+
+  const [system, setSystem] = useState<EducationSystem>(initialSys);
+  const [classLevel, setClassLevel] = useState<string>(initialClass);
+  const [group, setGroup] = useState<string>(getGroupsForClass(initialSys, initialClass)[0]);
+
+  // Confirm Dialogs
+  const [deletePaperCandidate, setDeletePaperCandidate] = useState<ExamScheduleItem | null>(null);
+  const [deleteSubjectCandidate, setDeleteSubjectCandidate] = useState<SubjectItem | null>(null);
+  const [deleteReportCandidate, setDeleteReportCandidate] = useState<ReportCard | null>(null);
+  const [confirmClearAttOpen, setConfirmClearAttOpen] = useState(false);
+
+  // Subjects Modal
   const [subjModalOpen, setSubjModalOpen] = useState(false);
   const [editingSubjId, setEditingSubjId] = useState<string | null>(null);
   const [subjName, setSubjName] = useState('');
   const [subjMaxMarks, setSubjMaxMarks] = useState('100');
+  const [attemptedSubjSubmit, setAttemptedSubjSubmit] = useState(false);
 
-  // Paper / Test Schedule State & Modal
+  // Papers / Schedule State & Modal
   const [schedScope, setSchedScope] = useState<'class' | 'all'>('class');
   const [schedStatusFilter, setSchedStatusFilter] = useState<'All' | PaperStatus>('All');
   const [schedSearch, setSchedSearch] = useState('');
@@ -96,10 +126,10 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   const [schedModalOpen, setSchedModalOpen] = useState(false);
   const [editingSchedId, setEditingSchedId] = useState<string | null>(null);
   const [schedExamType, setSchedExamType] = useState<ExamType>('Monthly Test');
-  const [schedTitle, setSchedTitle] = useState('Monthly Assessment');
+  const [schedTitle, setSchedTitle] = useState('Monthly Test');
   const [schedSubjectId, setSchedSubjectId] = useState('');
   const [schedCustomSubject, setSchedCustomSubject] = useState('');
-  const [schedDate, setSchedDate] = useState(getTodayISO());
+  const [schedDate, setSchedDate] = useState(today);
   const [schedTime, setSchedTime] = useState('09:00 AM');
   const [schedDuration, setSchedDuration] = useState('2 Hours');
   const [schedRoom, setSchedRoom] = useState('');
@@ -107,28 +137,46 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   const [schedPassingMarks, setSchedPassingMarks] = useState('40');
   const [schedSyllabus, setSchedSyllabus] = useState('');
   const [schedStatus, setSchedStatus] = useState<PaperStatus>('Scheduled');
+  const [attemptedPaperSubmit, setAttemptedPaperSubmit] = useState(false);
 
   // Test Marks Sheet Modal
   const [marksPaper, setMarksPaper] = useState<ExamScheduleItem | null>(null);
   const [marksDraft, setMarksDraft] = useState<Record<string, number>>({});
+  const [absentDraft, setAbsentDraft] = useState<Record<string, boolean>>({});
 
   // Attendance State
-  const [attDate, setAttDate] = useState(getTodayISO());
+  const [attDate, setAttDate] = useState(today);
+  const [attSearch, setAttSearch] = useState('');
   const [calMonth, setCalMonth] = useState(() => {
     const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() }; // 0-indexed month
+    return { year: now.getFullYear(), month: now.getMonth() };
   });
 
   // Report Card State
-  const [rcStudentId, setRcStudentId] = useState('');
+  const [rcStudentId, setRcStudentId] = useState(() => db.students[0]?.id || '');
   const [rcExamTitle, setRcExamTitle] = useState('Final Term Examination');
-  const [rcTermDate, setRcTermDate] = useState(getTodayISO());
+  const [rcTermDate, setRcTermDate] = useState(today);
   const [rcScores, setRcScores] = useState<ReportCardSubjectScore[]>([]);
   const [rcError, setRcError] = useState('');
+  const [rcHistoryFilter, setRcHistoryFilter] = useState<'all' | 'report' | 'test'>('all');
+  const pendingRcLoadRef = useRef<ReportCardSubjectScore[] | null>(null);
+
+  useEffect(() => {
+    if (!rcStudentId && db.students.length > 0) {
+      setRcStudentId(db.students[0].id);
+    } else if (rcStudentId && !db.students.some((s) => s.id === rcStudentId)) {
+      setRcStudentId(db.students[0]?.id || '');
+    }
+  }, [db.students, rcStudentId]);
 
   const handleSystemChange = (nextSys: EducationSystem) => {
     setSystem(nextSys);
-    const nextCls = getClassesForSystem(nextSys)[0];
+    const classes = getClassesForSystem(nextSys);
+    const nextCls = classes.includes(classLevel)
+      ? classLevel
+      : classes.includes('9th')
+        ? '9th'
+        : classes[0];
     setClassLevel(nextCls);
     setGroup(getGroupsForClass(nextSys, nextCls)[0]);
   };
@@ -141,16 +189,49 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
   const matchingSubjects = useMemo(() => {
     return db.subjects.filter(
-      (s) => s.system === system && s.classLevel === classLevel && s.group === group
+      (s) =>
+        normalizeEducationSystem(s.system) === system &&
+        s.classLevel === classLevel &&
+        normalizeGroupForClass(system, classLevel, s.group) === group
     );
   }, [db.subjects, system, classLevel, group]);
+
+  const matchingStudents = useMemo(() => {
+    return db.students.filter(
+      (s) =>
+        normalizeEducationSystem(s.system) === system &&
+        s.classLevel === classLevel &&
+        normalizeGroupForClass(system, classLevel, s.group) === group
+    );
+  }, [db.students, system, classLevel, group]);
+
+  const scopedScheduleStats = useMemo(() => {
+    const list =
+      schedScope === 'all'
+        ? db.schedule
+        : db.schedule.filter(
+            (s) =>
+              normalizeEducationSystem(s.system) === system &&
+              s.classLevel === classLevel &&
+              normalizeGroupForClass(system, classLevel, s.group) === group
+          );
+    return {
+      total: list.length,
+      scheduled: list.filter((s) => (s.status || 'Scheduled') === 'Scheduled').length,
+      completed: list.filter((s) => s.status === 'Completed').length,
+    };
+  }, [db.schedule, schedScope, system, classLevel, group]);
 
   const matchingSchedule = useMemo(() => {
     const q = schedSearch.trim().toLowerCase();
     return db.schedule
       .filter((s) => {
         if (schedScope === 'class') {
-          if (s.system !== system || s.classLevel !== classLevel || s.group !== group) {
+          if (
+            normalizeEducationSystem(s.system) !== system ||
+            s.classLevel !== classLevel ||
+            normalizeGroupForClass(system, classLevel, s.group) !== group
+          ) {
             return false;
           }
         }
@@ -160,38 +241,46 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
         return (
           s.subjectName.toLowerCase().includes(q) ||
           s.title.toLowerCase().includes(q) ||
+          (s.examType || '').toLowerCase().includes(q) ||
           (s.syllabus || '').toLowerCase().includes(q) ||
-          s.classLevel.toLowerCase().includes(q)
+          s.classLevel.toLowerCase().includes(q) ||
+          s.group.toLowerCase().includes(q)
         );
       })
-      .sort((a, b) => a.date.localeCompare(b.date));
+      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   }, [db.schedule, schedScope, system, classLevel, group, schedStatusFilter, schedSearch]);
 
-  const matchingStudents = useMemo(() => {
-    return db.students.filter(
-      (s) => s.system === system && s.classLevel === classLevel && s.group === group
-    );
-  }, [db.students, system, classLevel, group]);
-
-  // Auto-load student's subjects when selected in Report Card builder
   const selectedRcStudent = db.students.find((s) => s.id === rcStudentId) || null;
   useEffect(() => {
+    if (pendingRcLoadRef.current) {
+      setRcScores(pendingRcLoadRef.current);
+      pendingRcLoadRef.current = null;
+      return;
+    }
     if (!selectedRcStudent) {
       setRcScores([]);
       return;
     }
+    const stuSys = normalizeEducationSystem(selectedRcStudent.system);
+    const stuGroup = normalizeGroupForClass(
+      stuSys,
+      selectedRcStudent.classLevel,
+      selectedRcStudent.group
+    );
     const stuSubjects = db.subjects.filter(
       (s) =>
-        s.system === selectedRcStudent.system &&
+        normalizeEducationSystem(s.system) === stuSys &&
         s.classLevel === selectedRcStudent.classLevel &&
-        s.group === selectedRcStudent.group
+        normalizeGroupForClass(stuSys, selectedRcStudent.classLevel, s.group) === stuGroup
     );
     setRcScores(
       stuSubjects.map((s) => ({
         subjectId: s.id,
         subjectName: s.name,
         maxMarks: s.maxMarks,
+        passingMarks: Math.round(s.maxMarks * 0.4),
         obtainedMarks: 0,
+        isAbsent: false,
       }))
     );
   }, [selectedRcStudent, db.subjects]);
@@ -201,6 +290,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     setEditingSubjId(null);
     setSubjName('');
     setSubjMaxMarks('100');
+    setAttemptedSubjSubmit(false);
     setSubjModalOpen(true);
   };
 
@@ -208,11 +298,13 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     setEditingSubjId(s.id);
     setSubjName(s.name);
     setSubjMaxMarks(String(s.maxMarks));
+    setAttemptedSubjSubmit(false);
     setSubjModalOpen(true);
   };
 
   const handleSaveSubject = (e: React.FormEvent) => {
     e.preventDefault();
+    setAttemptedSubjSubmit(true);
     if (!subjName.trim()) return;
     const payload: SubjectItem = {
       id: editingSubjId || generateId('sub'),
@@ -222,9 +314,35 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       group,
       maxMarks: Math.max(1, Number(subjMaxMarks) || 100),
     };
-    if (editingSubjId) onUpdateSubject(payload);
-    else onAddSubject(payload);
+    if (editingSubjId) {
+      onUpdateSubject(payload);
+      onShowMessage('Subject updated.');
+    } else {
+      onAddSubject(payload);
+      onShowMessage('Subject added.');
+    }
     setSubjModalOpen(false);
+  };
+
+  const handleLoadBoardSubjects = () => {
+    const templates = getDefaultSubjectsForClass(system, classLevel, group);
+    const existingNames = new Set(matchingSubjects.map((s) => s.name.trim().toLowerCase()));
+    const toAdd: SubjectItem[] = templates
+      .filter((t) => !existingNames.has(t.name.trim().toLowerCase()))
+      .map((t) => ({
+        id: generateId('sub'),
+        name: t.name,
+        system,
+        classLevel,
+        group,
+        maxMarks: t.maxMarks,
+      }));
+    if (toAdd.length === 0) {
+      onShowMessage(`All ${getSystemLabel(system, true)} subjects for ${classLevel} are already added.`);
+      return;
+    }
+    onAddSubjectsBatch(toAdd);
+    onShowMessage(`Added ${toAdd.length} ${getSystemLabel(system, true)} subject(s) for ${classLevel}.`);
   };
 
   /* ---------------- SCHEDULE HANDLERS ---------------- */
@@ -244,6 +362,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     setSchedPassingMarks(String(Math.round(maxM * 0.4)));
     setSchedSyllabus('');
     setSchedStatus('Scheduled');
+    setAttemptedPaperSubmit(false);
     setSchedModalOpen(true);
   };
 
@@ -262,16 +381,22 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     setSchedPassingMarks(String(item.passingMarks ?? Math.round(maxM * 0.4)));
     setSchedSyllabus(item.syllabus || '');
     setSchedStatus(item.status || 'Scheduled');
+    setAttemptedPaperSubmit(false);
     setSchedModalOpen(true);
   };
 
   const handleSaveSchedule = (e: React.FormEvent) => {
     e.preventDefault();
+    setAttemptedPaperSubmit(true);
     const chosenSubject = matchingSubjects.find((s) => s.id === schedSubjectId);
     const subjectName = chosenSubject ? chosenSubject.name : schedCustomSubject.trim();
     if (!subjectName) return;
+
     const totalM = Math.max(1, Number(schedTotalMarks) || chosenSubject?.maxMarks || 100);
-    const passM = Math.min(totalM, Math.max(0, Number(schedPassingMarks) || Math.round(totalM * 0.4)));
+    const passM = Math.min(
+      totalM,
+      Math.max(0, Number(schedPassingMarks) || Math.round(totalM * 0.4))
+    );
 
     const payload: ExamScheduleItem = {
       id: editingSchedId || generateId('sch'),
@@ -291,16 +416,31 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       syllabus: schedSyllabus.trim(),
       status: schedStatus,
     };
-    if (editingSchedId) onUpdateSchedule(payload);
-    else onAddSchedule(payload);
+    if (editingSchedId) {
+      onUpdateSchedule(payload);
+      onShowMessage('Paper updated.');
+    } else {
+      onAddSchedule(payload);
+      onShowMessage('Paper scheduled.');
+    }
     setSchedModalOpen(false);
   };
 
-  const openMarksSheet = (paper: ExamScheduleItem) => {
-    const enrolled = db.students.filter(
-      (s) => s.system === paper.system && s.classLevel === paper.classLevel && s.group === paper.group
+  const getEnrolledForPaper = (paper: ExamScheduleItem) => {
+    const pSys = normalizeEducationSystem(paper.system);
+    const pGrp = normalizeGroupForClass(pSys, paper.classLevel, paper.group);
+    return db.students.filter(
+      (s) =>
+        normalizeEducationSystem(s.system) === pSys &&
+        s.classLevel === paper.classLevel &&
+        normalizeGroupForClass(pSys, paper.classLevel, s.group) === pGrp
     );
+  };
+
+  const openMarksSheet = (paper: ExamScheduleItem) => {
+    const enrolled = getEnrolledForPaper(paper);
     const initial: Record<string, number> = {};
+    const initialAbsent: Record<string, boolean> = {};
     for (const st of enrolled) {
       const existing = db.reportCards.find(
         (rc) =>
@@ -309,8 +449,10 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
           rc.termDate === paper.date
       );
       initial[st.id] = existing?.totalObtained ?? 0;
+      initialAbsent[st.id] = Boolean(existing?.subjects[0]?.isAbsent);
     }
     setMarksDraft(initial);
+    setAbsentDraft(initialAbsent);
     setMarksPaper(paper);
   };
 
@@ -319,18 +461,16 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     if (!marksPaper) return;
     const maxM = marksPaper.totalMarks ?? 100;
     const passM = marksPaper.passingMarks ?? Math.round(maxM * 0.4);
-    const enrolled = db.students.filter(
-      (s) =>
-        s.system === marksPaper.system &&
-        s.classLevel === marksPaper.classLevel &&
-        s.group === marksPaper.group
-    );
+    const enrolled = getEnrolledForPaper(marksPaper);
 
     const rows = enrolled.map((student) => {
-      const obtained = Math.min(maxM, Math.max(0, marksDraft[student.id] || 0));
+      const isAbsent = Boolean(absentDraft[student.id]);
+      const obtained = isAbsent ? 0 : Math.min(maxM, Math.max(0, marksDraft[student.id] || 0));
       const pct = maxM > 0 ? (obtained / maxM) * 100 : 0;
-      const { grade, remarks } = calculateGrade(pct);
-      const passed = obtained >= passM;
+      const { grade, remarks } = isAbsent
+        ? { grade: 'AB', remarks: 'Absent in Examination' }
+        : calculateGrade(pct);
+      const passed = !isAbsent && obtained >= passM;
 
       const card: ReportCard = {
         id: generateId('rc'),
@@ -342,18 +482,28 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             subjectId: marksPaper.subjectId || marksPaper.id,
             subjectName: marksPaper.subjectName,
             maxMarks: maxM,
+            passingMarks: passM,
             obtainedMarks: obtained,
+            isAbsent,
           },
         ],
         totalMax: maxM,
         totalObtained: obtained,
         percentage: pct,
         grade,
-        remarks: `${passed ? 'Passed' : 'Failed'} (${remarks})`,
+        remarks: isAbsent ? 'Absent' : `${passed ? 'Passed' : 'Failed'} (${remarks})`,
         createdAt: Date.now(),
       };
       onSaveReportCard(card);
-      return { student, obtainedMarks: obtained, maxMarks: maxM, passingMarks: passM, grade, passed };
+      return {
+        student,
+        obtainedMarks: obtained,
+        maxMarks: maxM,
+        passingMarks: passM,
+        grade,
+        passed,
+        isAbsent,
+      };
     });
 
     if (marksPaper.status !== 'Completed') {
@@ -361,6 +511,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     }
     const paperRef = marksPaper;
     setMarksPaper(null);
+    onShowMessage(`Marks saved & ${paperRef.subjectName} completed.`);
     onPreviewPdf(
       generateTestResultSheetPdf({
         branding: db.settings.branding,
@@ -379,9 +530,36 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     return map;
   }, [db.attendance, attDate]);
 
+  const dayStats = useMemo(() => {
+    let p = 0;
+    let a = 0;
+    let l = 0;
+    let unmarked = 0;
+    for (const stu of matchingStudents) {
+      const st = attendanceMapForDay.get(stu.id);
+      if (st === 'P') p += 1;
+      else if (st === 'A') a += 1;
+      else if (st === 'L') l += 1;
+      else unmarked += 1;
+    }
+    const marked = p + a + l;
+    const rate = marked > 0 ? Math.round(((p + l * 0.5) / marked) * 100) : 0;
+    return { p, a, l, unmarked, rate };
+  }, [matchingStudents, attendanceMapForDay]);
+
+  const filteredAttendanceStudents = useMemo(() => {
+    const q = attSearch.trim().toLowerCase();
+    if (!q) return matchingStudents;
+    return matchingStudents.filter(
+      (s) => s.name.toLowerCase().includes(q) || s.rollNo.toLowerCase().includes(q)
+    );
+  }, [matchingStudents, attSearch]);
+
+  const calMonthIso = `${calMonth.year}-${String(calMonth.month + 1).padStart(2, '0')}`;
+
   const calendarDays = useMemo(() => {
     const { year, month } = calMonth;
-    const firstDay = new Date(year, month, 1).getDay(); // 0=Sun..6=Sat
+    const firstDay = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const cells: Array<{ day: number | null; iso: string }> = [];
     for (let i = 0; i < firstDay; i++) cells.push({ day: null, iso: '' });
@@ -406,14 +584,102 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     return map;
   }, [db.attendance, matchingStudents]);
 
+  const handleMarkAllAttendance = (onlyUnmarked: boolean) => {
+    const targets = onlyUnmarked
+      ? matchingStudents.filter((s) => !attendanceMapForDay.has(s.id))
+      : matchingStudents;
+    if (targets.length === 0) {
+      onShowMessage('All students are already marked for this date.');
+      return;
+    }
+    onSetAttendanceBatch(
+      targets.map((stu) => ({
+        id: `${attDate}_${stu.id}`,
+        date: attDate,
+        studentId: stu.id,
+        status: 'P',
+      }))
+    );
+    onShowMessage(`Marked ${targets.length} student(s) Present for ${attDate}.`);
+  };
+
+  const handleShareAttendanceWhatsApp = () => {
+    const absentNames = matchingStudents
+      .filter((s) => attendanceMapForDay.get(s.id) === 'A')
+      .map((s) => `• ${s.name}${s.rollNo ? ` (Roll #${s.rollNo})` : ''}`);
+    const lateNames = matchingStudents
+      .filter((s) => attendanceMapForDay.get(s.id) === 'L')
+      .map((s) => `• ${s.name}${s.rollNo ? ` (Roll #${s.rollNo})` : ''}`);
+
+    const lines = [
+      `*${db.settings.branding.name || 'EMS'} — Attendance Summary*`,
+      `Class: *${classLevel} (${group})* · ${attDate}`,
+      `Present: ${dayStats.p} | Absent: ${dayStats.a} | Late: ${dayStats.l} | Unmarked: ${dayStats.unmarked}`,
+      absentNames.length > 0 ? `\n*Absent Students:*\n${absentNames.join('\n')}` : '',
+      lateNames.length > 0 ? `\n*Late Arrivals:*\n${lateNames.join('\n')}` : '',
+    ].filter(Boolean);
+    openWhatsAppText('', lines.join('\n'));
+  };
+
   /* ---------------- REPORT CARD HANDLERS ---------------- */
   const rcTotals = useMemo(() => {
     const totalMax = rcScores.reduce((s, r) => s + (r.maxMarks || 0), 0);
-    const totalObtained = rcScores.reduce((s, r) => s + (r.obtainedMarks || 0), 0);
+    const totalObtained = rcScores.reduce(
+      (s, r) => s + (r.isAbsent ? 0 : r.obtainedMarks || 0),
+      0
+    );
     const percentage = totalMax > 0 ? (totalObtained / totalMax) * 100 : 0;
+    const anyFailed = rcScores.some((r) => {
+      const passM = r.passingMarks ?? Math.round(r.maxMarks * 0.4);
+      return r.isAbsent || r.obtainedMarks < passM;
+    });
     const { grade, remarks } = calculateGrade(percentage);
-    return { totalMax, totalObtained, percentage, grade, remarks };
+    return {
+      totalMax,
+      totalObtained,
+      percentage,
+      grade: anyFailed && grade === 'F' ? 'F' : grade,
+      remarks: anyFailed ? `Subject(s) need attention — ${remarks}` : remarks,
+      anyFailed,
+    };
   }, [rcScores]);
+
+  const handleAutoFillFromTests = () => {
+    if (!selectedRcStudent || rcScores.length === 0) return;
+    const studentCards = db.reportCards
+      .filter((rc) => rc.studentId === selectedRcStudent.id)
+      .sort((a, b) => b.createdAt - a.createdAt);
+
+    let matchedCount = 0;
+    const updated = rcScores.map((row) => {
+      for (const rc of studentCards) {
+        const hit = rc.subjects.find(
+          (s) =>
+            s.subjectId === row.subjectId ||
+            s.subjectName.trim().toLowerCase() === row.subjectName.trim().toLowerCase()
+        );
+        if (hit) {
+          matchedCount += 1;
+          const scaledObtained =
+            hit.maxMarks > 0 && hit.maxMarks !== row.maxMarks
+              ? Math.round((hit.obtainedMarks / hit.maxMarks) * row.maxMarks)
+              : hit.obtainedMarks;
+          return {
+            ...row,
+            obtainedMarks: hit.isAbsent ? 0 : Math.min(row.maxMarks, Math.max(0, scaledObtained)),
+            isAbsent: Boolean(hit.isAbsent),
+          };
+        }
+      }
+      return row;
+    });
+    setRcScores(updated);
+    onShowMessage(
+      matchedCount > 0
+        ? `Auto-filled ${matchedCount} subject mark(s) from saved test records.`
+        : `No saved test scores found yet for ${selectedRcStudent.name}.`
+    );
+  };
 
   const handleSaveAndExportReportCard = (e: React.FormEvent) => {
     e.preventDefault();
@@ -422,13 +688,13 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       return;
     }
     if (rcScores.length === 0) {
-      setRcError('Add subjects for this class & group in the Subjects tab first.');
+      setRcError('Add subjects for this class & stream in the Subjects tab first.');
       return;
     }
     const card: ReportCard = {
       id: generateId('rc'),
       studentId: selectedRcStudent.id,
-      examTitle: rcExamTitle.trim() || 'Term Examination',
+      examTitle: rcExamTitle.trim() || 'Examination',
       termDate: rcTermDate,
       subjects: rcScores,
       totalMax: rcTotals.totalMax,
@@ -440,307 +706,312 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     };
     onSaveReportCard(card);
     setRcError('');
+    onShowMessage(`Report card saved for ${selectedRcStudent.name}.`);
     onPreviewPdf(
       generateReportCardPdf({
         branding: db.settings.branding,
         student: selectedRcStudent,
         reportCard: card,
+        attendance: db.attendance,
       })
     );
   };
 
-  return (
-    <div className="space-y-4">
-      {/* 4 Sub-Tabs */}
-      <div className="glass-card grid grid-cols-4 gap-1 rounded-[22px] p-1.5">
-        {(
-          [
-            { id: 'schedule', label: 'Schedule' },
-            { id: 'attendance', label: 'Attendance' },
-            { id: 'reportCard', label: 'Report Card' },
-            { id: 'subjects', label: 'Subjects' },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => onChangeSubTab(tab.id)}
-            className={`pressable flex min-h-[44px] items-center justify-center rounded-[16px] px-1 text-[10.5px] font-bold leading-none tracking-tight whitespace-nowrap shrink-0 transition-all sm:text-xs ${
-              activeSubTab === tab.id ? 'glass-cta' : 'text-[var(--muted)] hover:text-[var(--text)]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+  const filteredSavedReports = useMemo(() => {
+    return db.reportCards
+      .filter((rc) => {
+        const isSingleTest = rc.subjects.length === 1;
+        if (rcHistoryFilter === 'report') return !isSingleTest;
+        if (rcHistoryFilter === 'test') return isSingleTest;
+        return true;
+      })
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }, [db.reportCards, rcHistoryFilter]);
 
-      {/* Live System / Class / Group Selector (used for Schedule, Attendance, Subjects) */}
+  return (
+    <div className="space-y-3">
+      {/* Sub-Tabs */}
+      <SegmentedControl
+        options={[
+          { id: 'schedule', label: 'Papers' },
+          { id: 'attendance', label: 'Attendance' },
+          { id: 'reportCard', label: 'Reports' },
+          { id: 'subjects', label: 'Subjects' },
+        ]}
+        selectedId={activeSubTab}
+        onSelect={(id) => onChangeSubTab(id as AcademicsSubTab)}
+      />
+
+      {/* Board / Class / Stream Scope Card */}
       {activeSubTab !== 'reportCard' && (
-        <div className="glass-card space-y-3 rounded-[22px] p-4">
-          <div className="grid grid-cols-2 gap-2.5">
-            {(['PACTA', 'CAMBRIDGE'] as const).map((sys) => (
-              <button
-                key={sys}
-                type="button"
-                onClick={() => handleSystemChange(sys)}
-                className={`pressable min-h-[42px] rounded-[14px] px-2 text-xs font-bold whitespace-nowrap ${
-                  system === sys
-                    ? 'glass-cta'
-                    : 'glass-strong border border-[var(--border)] text-[var(--text)]'
-                }`}
-              >
-                {sys === 'PACTA' ? 'PACTA (KG–12)' : 'Cambridge O/A'}
-              </button>
-            ))}
+        <div className="glass-card space-y-3 rounded-[20px] p-4 text-start">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--muted)]">Board &amp; Stream</span>
+            <span className="truncate text-xs font-semibold text-[var(--accent)]">
+              {getSystemLabel(system)}
+            </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <select
-              aria-label="Class Level"
-              value={classLevel}
-              onChange={(e) => handleClassChange(e.target.value)}
-              className="glass-input"
-            >
-              {getClassesForSystem(system).map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Class Group"
-              value={group}
-              onChange={(e) => setGroup(e.target.value)}
-              className="glass-input"
-            >
-              {getGroupsForClass(system, classLevel).map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
+          <SegmentedControl
+            options={BOARD_SYSTEMS.map((b) => ({ id: b.id, label: b.compactLabel }))}
+            selectedId={system}
+            onSelect={(id) => handleSystemChange(id as EducationSystem)}
+          />
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                Class / Level
+              </label>
+              <select
+                aria-label="Class"
+                value={classLevel}
+                onChange={(e) => handleClassChange(e.target.value)}
+                className="glass-input"
+              >
+                {getClassesForSystem(system).map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                Group / Stream
+              </label>
+              <select
+                aria-label="Group"
+                value={group}
+                onChange={(e) => setGroup(e.target.value)}
+                className="glass-input"
+              >
+                {getGroupsForClass(system, classLevel).map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       )}
 
-      {/* ==================== 1. PAPER / TEST SCHEDULE ==================== */}
+      {/* ==================== 1. PAPER & TEST CENTER ==================== */}
       {activeSubTab === 'schedule' && (
-        <div className="space-y-3.5">
-          {/* Scope, Search & Status Filter */}
-          <div className="glass-card space-y-3 rounded-[22px] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="min-w-0">
-                <h2 className="text-[15px] font-bold leading-snug text-[var(--text)]">
-                  Paper &amp; Test Center
-                </h2>
-                <p className="mt-0.5 text-[12px] text-[var(--muted)]">
-                  {schedScope === 'all'
-                    ? `All Classes (${matchingSchedule.length} papers)`
-                    : `${classLevel} · ${group} (${matchingSchedule.length} papers)`}
-                </p>
-              </div>
-              <div className="flex gap-1.5">
-                {(['class', 'all'] as const).map((sc) => (
-                  <button
-                    key={sc}
-                    type="button"
-                    onClick={() => setSchedScope(sc)}
-                    className={`pressable min-h-[38px] rounded-[11px] px-3 text-[11px] font-bold whitespace-nowrap ${
-                      schedScope === sc
-                        ? 'glass-cta'
-                        : 'glass-strong border border-[var(--border)] text-[var(--text)]'
-                    }`}
-                  >
-                    {sc === 'class' ? 'This Class' : 'All Classes'}
-                  </button>
-                ))}
+        <div className="space-y-3">
+          {/* Compact Stat Strip */}
+          <div className="glass-card grid grid-cols-3 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[16px] py-3">
+            <div className="px-3 text-start">
+              <div className="text-[11px] font-medium text-[var(--muted)]">Total</div>
+              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--text)]">
+                {scopedScheduleStats.total}
               </div>
             </div>
-
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
-              <input
-                type="text"
-                value={schedSearch}
-                onChange={(e) => setSchedSearch(e.target.value)}
-                placeholder="Search subject, test title, or syllabus..."
-                className="glass-input pl-10"
-              />
+            <div className="px-3 text-start">
+              <div className="text-[11px] font-medium text-[var(--muted)]">Scheduled</div>
+              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--accent)]">
+                {scopedScheduleStats.scheduled}
+              </div>
             </div>
+            <div className="px-3 text-start">
+              <div className="text-[11px] font-medium text-[var(--muted)]">Completed</div>
+              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--good)]">
+                {scopedScheduleStats.completed}
+              </div>
+            </div>
+          </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {(['All', 'Scheduled', 'Completed', 'Postponed'] as const).map((st) => (
+          <SegmentedControl
+            options={[
+              { id: 'class', label: 'This Class' },
+              { id: 'all', label: `All Classes (${db.schedule.length})` },
+            ]}
+            selectedId={schedScope}
+            onSelect={(id) => setSchedScope(id as 'class' | 'all')}
+          />
+
+          <SearchField
+            value={schedSearch}
+            onChange={setSchedSearch}
+            placeholder="Search subject, exam title, or syllabus"
+          />
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['All', 'Scheduled', 'Completed', 'Postponed'] as const).map((st) => {
+              const selected = schedStatusFilter === st;
+              return (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setSchedStatusFilter(st)}
-                  className={`pressable min-h-[40px] rounded-[12px] px-2 text-xs font-semibold whitespace-nowrap ${
-                    schedStatusFilter === st
-                      ? 'glass-cta'
-                      : 'glass-strong border border-[var(--border)] text-[var(--text)]'
-                  }`}
+                  className="pressable min-h-[34px] rounded-[10px] px-3 text-xs font-semibold whitespace-nowrap"
+                  style={
+                    selected
+                      ? {
+                          backgroundColor: 'var(--accent-container)',
+                          border: '1px solid var(--accent)',
+                          color: 'var(--accent)',
+                        }
+                      : {
+                          backgroundColor: 'var(--surface-subtle)',
+                          border: '1px solid var(--border-subtle)',
+                          color: 'var(--muted)',
+                        }
+                  }
                 >
                   {st}
                 </button>
-              ))}
-            </div>
+              );
+            })}
+          </div>
 
-            <div className="flex flex-wrap gap-2.5 pt-0.5">
-              <button
-                type="button"
-                onClick={openAddScheduleModal}
-                className="glass-cta pressable flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[14px] px-4 text-xs font-bold whitespace-nowrap"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Add Paper / Test</span>
-              </button>
-              {matchingSchedule.length > 0 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onPreviewPdf(
-                        generateDateSheetPdf({
-                          branding: db.settings.branding,
-                          items: matchingSchedule,
-                          filterLabel:
-                            schedScope === 'all'
-                              ? 'Complete Institute Date Sheet'
-                              : `${system} — ${classLevel} (${group})`,
-                        })
-                      )
-                    }
-                    className="glass-strong pressable flex min-h-[44px] items-center gap-1.5 rounded-[14px] px-4 text-xs font-bold text-[var(--text)] whitespace-nowrap"
-                  >
-                    <Printer className="h-4 w-4 text-[var(--accent)]" />
-                    <span>Date Sheet PDF</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Share Date Sheet via WhatsApp"
-                    onClick={() => {
-                      const summary = [
-                        `*${db.settings.branding.name || 'EMS'} — Exam Date Sheet*`,
-                        schedScope === 'all' ? 'All Classes' : `${system} · ${classLevel} (${group})`,
-                        ...matchingSchedule
-                          .slice(0, 15)
-                          .map(
-                            (i) =>
-                              `• ${i.date} (${i.time}): *${i.subjectName}* [${i.examType || i.title}] — Max ${i.totalMarks ?? 100}${i.room ? `, ${i.room}` : ''}`
-                          ),
-                      ].join('\n');
-                      openWhatsAppText('', summary);
-                    }}
-                    className="glass-strong pressable flex min-h-[44px] items-center gap-1.5 rounded-[14px] px-4 text-xs font-bold text-[var(--good)] whitespace-nowrap"
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    <span>Share</span>
-                  </button>
-                </>
-              )}
-            </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openAddScheduleModal}
+              className="glass-cta pressable flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-[16px] px-3 text-sm font-semibold whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>Add Paper</span>
+            </button>
+            {matchingSchedule.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onPreviewPdf(
+                      generateDateSheetPdf({
+                        branding: db.settings.branding,
+                        items: matchingSchedule,
+                        filterLabel:
+                          schedScope === 'all' ? 'All Classes' : `${classLevel} (${group})`,
+                      })
+                    )
+                  }
+                  className="pressable min-h-[46px] rounded-[16px] border border-[var(--border)] px-3.5 text-xs font-semibold text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
+                >
+                  Date Sheet
+                </button>
+                <button
+                  type="button"
+                  aria-label="Share Date Sheet"
+                  onClick={() => {
+                    const summary = [
+                      `${db.settings.branding.name || 'EMS'} Date Sheet:`,
+                      ...matchingSchedule
+                        .slice(0, 15)
+                        .map(
+                          (i) =>
+                            `• ${i.date} (${i.time}) - ${i.subjectName} [${i.classLevel}] | ${i.examType || i.title} (${i.totalMarks ?? 100}M)`
+                        ),
+                    ].join('\n');
+                    openWhatsAppText('', summary);
+                  }}
+                  className="pressable grid h-[46px] w-[46px] shrink-0 place-items-center rounded-[16px] border border-[var(--border)] text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                >
+                  <Share2 className="h-4 w-4" />
+                </button>
+              </>
+            )}
           </div>
 
           {matchingSchedule.length === 0 ? (
-            <div className="glass-card rounded-[20px] px-4 py-10 text-center">
-              <p className="text-[14px] font-semibold text-[var(--text)]">No Papers / Tests Found</p>
-              <p className="mt-1 text-[12px] text-[var(--muted)]">
-                Tap &quot;Add Paper / Test&quot; to create weekly tests, monthly assessments, or full Date Sheets linked with your Subjects.
-              </p>
-            </div>
+            <EmptyState
+              Icon={Calendar}
+              title="No papers scheduled"
+              subtitle="Add a paper or test to manage exam dates, syllabus, marks entry, and PDF date sheets."
+              actionLabel="Add Paper"
+              onAction={openAddScheduleModal}
+            />
           ) : (
             <div className="space-y-3">
               {matchingSchedule.map((item) => {
-                const today = getTodayISO();
                 const status: PaperStatus = item.status || 'Scheduled';
                 const maxM = item.totalMarks ?? 100;
                 const passM = item.passingMarks ?? Math.round(maxM * 0.4);
                 const isToday = item.date === today;
-                const badgeText =
+                const statusTone =
                   status === 'Completed'
-                    ? 'Completed'
+                    ? 'good'
                     : status === 'Postponed'
-                      ? 'Postponed'
-                      : isToday
-                        ? 'Today'
-                        : 'Scheduled';
-                const badgeColor =
-                  status === 'Completed'
-                    ? 'var(--good)'
-                    : status === 'Postponed'
-                      ? 'var(--bad)'
-                      : isToday
-                        ? 'var(--warn)'
-                        : 'var(--accent)';
+                      ? 'warn'
+                      : 'accent';
+                const badgeText = isToday && status === 'Scheduled' ? 'Today' : status;
+                const classStudentsCount = getEnrolledForPaper(item).length;
 
                 return (
-                  <div key={item.id} className="glass-card space-y-2.5 rounded-[22px] p-4">
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                          <span className="font-bold uppercase tracking-wide" style={{ color: badgeColor }}>
-                            {badgeText}
-                          </span>
-                          <span aria-hidden="true" className="text-[var(--muted)]">·</span>
-                          <span className="text-[var(--muted)]">
-                            {item.examType || 'Exam'} · {item.classLevel} ({item.group})
-                          </span>
-                        </div>
-                        <h3 className="mt-1 truncate text-[15px] font-bold text-[var(--text)]">
-                          {item.subjectName} — {item.title}
-                        </h3>
-                        <p className="font-mono-data mt-1 text-[12px] text-[var(--tone-1)]">
-                          {item.date} · {item.time}
-                          {item.duration ? ` (${item.duration})` : ''}
-                          {item.room ? ` · ${item.room}` : ''}
-                        </p>
-                        <p className="mt-1 text-[12px] text-[var(--muted)]">
-                          Marks: <strong className="text-[var(--text)]">{maxM}</strong> (Pass {passM})
-                          {item.syllabus ? ` · Syllabus: ${item.syllabus}` : ''}
-                        </p>
+                  <div
+                    key={item.id}
+                    className="glass-card space-y-2 rounded-[20px] p-4 text-start"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <StatusLabel text={badgeText} tone={statusTone} />
+                        <span className="truncate text-[11px] font-medium text-[var(--muted)]">
+                          {item.examType || 'Monthly Test'}
+                        </span>
                       </div>
+                      <span className="truncate text-[11px] font-medium text-[var(--muted)]">
+                        {getSystemLabel(normalizeEducationSystem(item.system), true)} · {item.classLevel} ({item.group})
+                      </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
+                    <div className="space-y-0.5">
+                      <h3 className="truncate text-[16px] font-semibold text-[var(--text)]">
+                        {item.subjectName}
+                      </h3>
+                      <p className="text-xs text-[var(--accent)]">
+                        {item.title} · {item.date} at {item.time} ({item.duration || '2 Hours'})
+                      </p>
+                    </div>
+
+                    <p className="text-xs text-[var(--muted)]">
+                      Marks: {maxM} (Pass {passM})
+                      {item.room ? ` · Room ${item.room}` : ''}
+                      {item.syllabus ? (
+                        <span className="block pt-0.5">Syllabus: {item.syllabus}</span>
+                      ) : null}
+                    </p>
+
+                    <div className="ems-divider" />
+
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <button
                         type="button"
                         onClick={() => openMarksSheet(item)}
-                        className="glass-cta pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3.5 text-xs font-bold whitespace-nowrap"
+                        className="glass-cta pressable min-h-[40px] rounded-[12px] px-3 text-xs font-semibold whitespace-nowrap"
                       >
-                        <ClipboardCheck className="h-3.5 w-3.5" />
-                        <span>Enter Marks &amp; Result PDF</span>
+                        Marks ({classStudentsCount})
                       </button>
 
                       <button
                         type="button"
-                        onClick={() =>
-                          onUpdateSchedule({
-                            ...item,
-                            status: status === 'Completed' ? 'Scheduled' : 'Completed',
-                          })
-                        }
-                        className="glass-strong pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-semibold text-[var(--text)] whitespace-nowrap"
+                        onClick={() => {
+                          const nextStatus: PaperStatus =
+                            status === 'Completed' ? 'Scheduled' : 'Completed';
+                          onUpdateSchedule({ ...item, status: nextStatus });
+                          onShowMessage(`Marked ${item.subjectName} as ${nextStatus}.`);
+                        }}
+                        className="pressable min-h-[40px] rounded-[12px] border border-[var(--border)] px-3 text-xs font-semibold text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[var(--good)]" />
-                        <span>{status === 'Completed' ? 'Reopen' : 'Done'}</span>
+                        {status === 'Completed' ? 'Reopen' : 'Complete'}
                       </button>
 
-                      <div className="ml-auto flex items-center gap-2">
+                      <div className="ml-auto flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => openEditScheduleModal(item)}
-                          aria-label="Edit paper"
-                          className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
+                          className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                         >
-                          <Edit3 className="h-4 w-4" />
+                          Edit
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDeleteSchedule(item.id)}
-                          aria-label="Delete paper"
-                          className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--bad)]"
+                          onClick={() => setDeletePaperCandidate(item)}
+                          className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-medium text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          Delete
                         </button>
                       </div>
                     </div>
@@ -754,106 +1025,50 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
       {/* ==================== 2. DAILY & MONTHLY ATTENDANCE ==================== */}
       {activeSubTab === 'attendance' && (
-        <div className="space-y-3.5">
-          {/* Daily Marking */}
-          <div className="glass-card space-y-3 rounded-[22px] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div>
-                <h2 className="text-[15px] font-bold text-[var(--text)]">Daily Attendance</h2>
-                <p className="mt-0.5 text-xs text-[var(--muted)]">
-                  {classLevel} ({group}) · {matchingStudents.length} students
-                </p>
+        <div className="space-y-3">
+          {/* Daily Summary Strip */}
+          <div className="glass-card grid grid-cols-5 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[16px] py-2.5">
+            <div className="px-2 text-center">
+              <div className="text-[10px] font-medium text-[var(--muted)]">Present</div>
+              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--good)]">
+                {dayStats.p}
               </div>
-              <input
-                type="date"
-                aria-label="Attendance Date"
-                value={attDate}
-                onChange={(e) => setAttDate(e.target.value)}
-                className="glass-input w-auto font-mono-data text-xs"
-              />
             </div>
-
-            {matchingStudents.length === 0 ? (
-              <div className="glass-strong rounded-[16px] p-5 text-center text-xs text-[var(--muted)]">
-                No students enrolled in {classLevel} ({group}) yet.
+            <div className="px-2 text-center">
+              <div className="text-[10px] font-medium text-[var(--muted)]">Absent</div>
+              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--bad)]">
+                {dayStats.a}
               </div>
-            ) : (
-              <div className="space-y-2.5">
-                {matchingStudents.map((stu) => {
-                  const status = attendanceMapForDay.get(stu.id);
-                  return (
-                    <div
-                      key={stu.id}
-                      className="glass-strong flex items-center justify-between gap-3 rounded-[16px] px-3.5 py-2.5"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px] font-bold text-[var(--text)]">
-                          {stu.name}
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-[var(--muted)]">
-                          Roll #{stu.rollNo || 'N/A'}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 gap-1.5">
-                        {(['P', 'A', 'L'] as const).map((code) => {
-                          const active = status === code;
-                          const color =
-                            code === 'P'
-                              ? 'var(--good)'
-                              : code === 'A'
-                                ? 'var(--bad)'
-                                : 'var(--warn)';
-                          return (
-                            <button
-                              key={code}
-                              type="button"
-                              onClick={() =>
-                                onSetAttendance({
-                                  id: `${attDate}_${stu.id}`,
-                                  date: attDate,
-                                  studentId: stu.id,
-                                  status: code,
-                                })
-                              }
-                              className="pressable h-10 w-10 rounded-[12px] border text-xs font-extrabold transition-colors"
-                              style={
-                                active
-                                  ? {
-                                      background: color,
-                                      color: '#ffffff',
-                                      borderColor: 'transparent',
-                                    }
-                                  : {
-                                      background: 'var(--glass)',
-                                      color: 'var(--text)',
-                                      borderColor: 'var(--border)',
-                                    }
-                              }
-                            >
-                              {code}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
+            </div>
+            <div className="px-2 text-center">
+              <div className="text-[10px] font-medium text-[var(--muted)]">Late</div>
+              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--warn)]">
+                {dayStats.l}
               </div>
-            )}
+            </div>
+            <div className="px-2 text-center">
+              <div className="text-[10px] font-medium text-[var(--muted)]">Unmarked</div>
+              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--muted)]">
+                {dayStats.unmarked}
+              </div>
+            </div>
+            <div className="px-2 text-center">
+              <div className="text-[10px] font-medium text-[var(--muted)]">Rate</div>
+              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--accent)]">
+                {dayStats.rate}%
+              </div>
+            </div>
           </div>
 
-          {/* 7-Column Interactive Monthly Attendance Calendar */}
-          <div className="glass-card space-y-3 rounded-[20px] p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--text)]">
-                Monthly Calendar (
-                {new Date(calMonth.year, calMonth.month, 1).toLocaleDateString('en-US', {
-                  month: 'long',
-                  year: 'numeric',
-                })}
-                )
-              </h3>
-              <div className="flex gap-1.5">
+          {/* Monthly Calendar */}
+          <div className="glass-card space-y-2.5 rounded-[20px] p-4 text-start">
+            <div className="flex items-center justify-between gap-2">
+              <SectionHeader
+                title={formatMonthLabel(calMonthIso)}
+                trailing={attDate}
+                className="flex-1"
+              />
+              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   aria-label="Previous month"
@@ -864,7 +1079,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                         : { year: prev.year, month: prev.month - 1 }
                     )
                   }
-                  className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--text)]"
+                  className="ems-subtle pressable grid h-8 w-8 place-items-center rounded-[10px] text-[var(--text)]"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -878,25 +1093,25 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                         : { year: prev.year, month: prev.month + 1 }
                     )
                   }
-                  className="glass-strong pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--text)]"
+                  className="ems-subtle pressable grid h-8 w-8 place-items-center rounded-[10px] text-[var(--text)]"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-[var(--muted)]">
+            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-[var(--muted)]">
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                <div key={d} className="py-1">
+                <div key={d} className="py-0.5">
                   {d}
                 </div>
               ))}
             </div>
 
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1">
               {calendarDays.map((cell, idx) => {
                 if (!cell.day) {
-                  return <div key={`empty-${idx}`} className="h-12 rounded-[10px]" />;
+                  return <div key={`empty-${idx}`} className="h-10" />;
                 }
                 const summary = attendanceSummaryByDate.get(cell.iso);
                 const isSelected = cell.iso === attDate;
@@ -905,25 +1120,25 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     key={cell.iso}
                     type="button"
                     onClick={() => setAttDate(cell.iso)}
-                    className="pressable flex h-12 flex-col items-center justify-center rounded-[12px] border text-xs transition-colors"
+                    className="pressable flex h-10 flex-col items-center justify-center rounded-[8px] text-xs font-medium"
                     style={
                       isSelected
                         ? {
-                            background: 'var(--accent)',
+                            backgroundColor: 'var(--accent)',
                             color: 'var(--accent-ink)',
-                            borderColor: 'transparent',
+                            border: '1px solid var(--accent)',
                           }
                         : {
-                            background: 'var(--glass-strong)',
+                            backgroundColor: 'var(--surface-subtle)',
                             color: 'var(--text)',
-                            borderColor: 'var(--border)',
+                            border: '1px solid var(--border-subtle)',
                           }
                     }
                   >
-                    <span className="tabular-nums font-bold">{cell.day}</span>
+                    <span className="tabular-nums font-semibold leading-none">{cell.day}</span>
                     {summary && (
                       <span
-                        className="tabular-nums text-[9px] font-semibold"
+                        className="tabular-nums mt-0.5 text-[9px] font-medium leading-none"
                         style={{ color: isSelected ? 'var(--accent-ink)' : 'var(--good)' }}
                       >
                         {summary.p}P/{summary.a}A
@@ -934,164 +1149,457 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               })}
             </div>
           </div>
+
+          {matchingStudents.length === 0 ? (
+            <EmptyState
+              Icon={CheckSquare}
+              title={`No students in ${classLevel}`}
+              subtitle={`Students enrolled in ${classLevel} (${group}) will appear here for daily attendance.`}
+            />
+          ) : (
+            <div className="space-y-2.5">
+              {/* Bulk Actions & Monthly Report Export */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleMarkAllAttendance(false)}
+                  className="glass-cta pressable min-h-[40px] rounded-[12px] px-3 text-xs font-semibold whitespace-nowrap"
+                >
+                  Mark All Present
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleMarkAllAttendance(true)}
+                  className="pressable min-h-[40px] rounded-[12px] border border-[var(--border)] px-3 text-xs font-semibold text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
+                >
+                  Unmarked → P
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearAttOpen(true)}
+                  className="pressable min-h-[40px] rounded-[12px] border border-[var(--border)] px-3 text-xs font-semibold text-[var(--bad)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
+                >
+                  Clear Day
+                </button>
+                <div className="ml-auto flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onPreviewPdf(
+                        generateAttendanceReportPdf({
+                          branding: db.settings.branding,
+                          classLabel: `${classLevel} (${group})`,
+                          monthIso: calMonthIso,
+                          students: matchingStudents,
+                          attendance: db.attendance,
+                        })
+                      )
+                    }
+                    className="pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-[var(--border)] px-3 text-xs font-semibold text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
+                  >
+                    <FileText className="h-3.5 w-3.5 shrink-0" />
+                    <span>Month PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Share attendance summary"
+                    onClick={handleShareAttendanceWhatsApp}
+                    className="pressable grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[12px] border border-[var(--border)] text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                  >
+                    <Share2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {matchingStudents.length > 4 && (
+                <SearchField
+                  value={attSearch}
+                  onChange={setAttSearch}
+                  placeholder="Search student by name or roll #"
+                />
+              )}
+
+              {filteredAttendanceStudents.map((stu) => {
+                const status = attendanceMapForDay.get(stu.id);
+                return (
+                  <div
+                    key={stu.id}
+                    className="glass-card flex items-center gap-3 rounded-[16px] p-3 text-start"
+                  >
+                    <EmsAvatar name={stu.name} imageUrl={stu.photoDataUrl} size="sm" />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="truncate text-sm font-semibold text-[var(--text)]">
+                        {stu.name}
+                      </div>
+                      <div className="text-xs text-[var(--muted)]">
+                        Roll #{stu.rollNo || '—'}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      {(['P', 'A', 'L'] as const).map((code) => {
+                        const selected = status === code;
+                        const activeColor =
+                          code === 'P'
+                            ? 'var(--good)'
+                            : code === 'A'
+                              ? 'var(--bad)'
+                              : 'var(--warn)';
+                        return (
+                          <button
+                            key={code}
+                            type="button"
+                            onClick={() =>
+                              onSetAttendance({
+                                id: `${attDate}_${stu.id}`,
+                                date: attDate,
+                                studentId: stu.id,
+                                status: code,
+                              })
+                            }
+                            className="pressable grid h-10 w-10 place-items-center rounded-[12px] text-sm font-semibold"
+                            style={
+                              selected
+                                ? {
+                                    backgroundColor: activeColor,
+                                    color: 'var(--accent-ink)',
+                                    border: `1px solid ${activeColor}`,
+                                  }
+                                : {
+                                    backgroundColor: 'var(--surface-subtle)',
+                                    color: 'var(--text)',
+                                    border: '1px solid var(--border-subtle)',
+                                  }
+                            }
+                          >
+                            {code}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
-      {/* ==================== 3. REPORT CARD (PDF GENERATION) ==================== */}
+      {/* ==================== 3. REPORT CARD BUILDER ==================== */}
       {activeSubTab === 'reportCard' && (
-        <div className="space-y-3.5">
-          <form onSubmit={handleSaveAndExportReportCard} className="glass-card space-y-3.5 rounded-[22px] p-4">
-            <h2 className="text-[15px] font-bold text-[var(--text)]">Generate A4 Report Card</h2>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Select Student *</label>
-              <select
-                value={rcStudentId}
-                onChange={(e) => setRcStudentId(e.target.value)}
-                className="glass-input"
-                required
-              >
-                <option value="">Choose student...</option>
-                {db.students.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.system} · {s.classLevel} · {s.group})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Exam / Term Title</label>
-                <input
-                  type="text"
-                  value={rcExamTitle}
-                  onChange={(e) => setRcExamTitle(e.target.value)}
-                  className="glass-input"
-                  required
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Result Date</label>
-                <input
-                  type="date"
-                  value={rcTermDate}
-                  onChange={(e) => setRcTermDate(e.target.value)}
-                  className="glass-input"
-                  required
-                />
-              </div>
-            </div>
-
-            {selectedRcStudent && rcScores.length === 0 ? (
-              <div className="glass-strong rounded-[16px] p-4 text-center text-xs text-[var(--muted)]">
-                No subjects configured for <strong>{selectedRcStudent.system} · {selectedRcStudent.classLevel} ({selectedRcStudent.group})</strong>.
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSystem(selectedRcStudent.system);
-                    setClassLevel(selectedRcStudent.classLevel);
-                    setGroup(selectedRcStudent.group);
-                    onChangeSubTab('subjects');
-                  }}
-                  className="mt-2.5 block w-full font-bold text-[var(--accent)]"
-                >
-                  Open Subjects Manager to Add Subjects
-                </button>
-              </div>
-            ) : null}
-
-            {rcScores.length > 0 && (
-              <div className="space-y-2.5">
-                <div className="text-xs font-semibold text-[var(--muted)]">
-                  Auto-loaded Subjects ({rcScores.length})
-                </div>
-                {rcScores.map((item, idx) => (
-                  <div
-                    key={item.subjectId}
-                    className="glass-strong flex items-center justify-between gap-3 rounded-[16px] px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-bold text-[var(--text)]">
-                        {item.subjectName}
-                      </div>
-                      <div className="tabular-nums mt-0.5 text-[11px] text-[var(--muted)]">
-                        Max Marks: {item.maxMarks}
-                      </div>
-                    </div>
-                    <input
-                      type="number"
-                      min="0"
-                      max={item.maxMarks}
-                      aria-label={`${item.subjectName} obtained marks`}
-                      value={item.obtainedMarks}
-                      onChange={(e) => {
-                        const val = Math.min(item.maxMarks, Math.max(0, Number(e.target.value) || 0));
-                        setRcScores((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, obtainedMarks: val } : row))
-                        );
-                      }}
-                      className="glass-input w-24 text-right font-mono-data"
-                    />
-                  </div>
-                ))}
-
-                <div className="glass-strong grid grid-cols-3 gap-2 rounded-[16px] p-3.5 text-center text-xs">
-                  <div>
-                    <div className="text-[11px] text-[var(--muted)]">Total</div>
-                    <div className="tabular-nums mt-0.5 font-extrabold text-[var(--text)]">
-                      {rcTotals.totalObtained}/{rcTotals.totalMax}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-[var(--muted)]">Percentage</div>
-                    <div className="tabular-nums mt-0.5 font-extrabold text-[var(--accent)]">
-                      {rcTotals.percentage.toFixed(1)}%
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-[var(--muted)]">Grade</div>
-                    <div className="mt-0.5 font-extrabold text-[var(--good)]">{rcTotals.grade}</div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {rcError && <p className="text-xs font-semibold text-[var(--bad)]">{rcError}</p>}
-
-            <button
-              type="submit"
-              className="glass-cta pressable flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] text-xs font-bold"
+        <div className="space-y-3">
+          {db.students.length === 0 ? (
+            <EmptyState
+              Icon={FileText}
+              title="No students enrolled"
+              subtitle="Enroll students first to build and share PDF report cards."
+            />
+          ) : (
+            <form
+              onSubmit={handleSaveAndExportReportCard}
+              className="glass-card space-y-3 rounded-[20px] p-4 text-start"
             >
-              <FileText className="h-4 w-4" />
-              <span>Save &amp; Generate Report Card PDF</span>
-            </button>
-          </form>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <SectionHeader title="Report Card Builder" className="min-w-0 flex-1" />
+                {selectedRcStudent && rcScores.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleAutoFillFromTests}
+                    className="pressable flex min-h-[34px] items-center gap-1 rounded-[10px] border border-[var(--border)] px-2.5 text-xs font-semibold text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    <span>Auto-Fill from Tests</span>
+                  </button>
+                )}
+              </div>
 
-          {/* Saved Report Cards History */}
+              <div className="flex flex-wrap gap-1.5">
+                {db.students.map((s) => {
+                  const selected = selectedRcStudent?.id === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setRcStudentId(s.id)}
+                      className="pressable min-h-[34px] rounded-[10px] px-3 text-xs font-semibold whitespace-nowrap"
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: 'var(--accent-container)',
+                              border: '1px solid var(--accent)',
+                              color: 'var(--accent)',
+                            }
+                          : {
+                              backgroundColor: 'var(--surface-subtle)',
+                              border: '1px solid var(--border-subtle)',
+                              color: 'var(--muted)',
+                            }
+                      }
+                    >
+                      {s.name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedRcStudent && (
+                <p className="text-xs text-[var(--muted)]">
+                  {getSystemLabel(normalizeEducationSystem(selectedRcStudent.system), true)} ·{' '}
+                  {selectedRcStudent.classLevel} ({selectedRcStudent.group}) · Roll #
+                  {selectedRcStudent.rollNo || '—'}
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Exam Title
+                  </label>
+                  <input
+                    type="text"
+                    value={rcExamTitle}
+                    onChange={(e) => setRcExamTitle(e.target.value)}
+                    className="glass-input"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Result Date
+                  </label>
+                  <input
+                    type="date"
+                    value={rcTermDate}
+                    onChange={(e) => setRcTermDate(e.target.value)}
+                    className="glass-input"
+                  />
+                </div>
+              </div>
+
+              {selectedRcStudent && rcScores.length === 0 ? (
+                <div className="space-y-2 py-2 text-start">
+                  <p className="text-xs text-[var(--muted)]">
+                    Add subjects for {selectedRcStudent.classLevel} ({selectedRcStudent.group}) in
+                    the Subjects tab first.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const stuSys = normalizeEducationSystem(selectedRcStudent.system);
+                      setSystem(stuSys);
+                      setClassLevel(selectedRcStudent.classLevel);
+                      setGroup(
+                        normalizeGroupForClass(
+                          stuSys,
+                          selectedRcStudent.classLevel,
+                          selectedRcStudent.group
+                        )
+                      );
+                      onChangeSubTab('subjects');
+                    }}
+                    className="pressable text-xs font-semibold text-[var(--accent)]"
+                  >
+                    Open Subjects Manager
+                  </button>
+                </div>
+              ) : null}
+
+              {rcScores.length > 0 && (
+                <div className="space-y-2.5">
+                  {rcScores.map((item, idx) => {
+                    const passM = item.passingMarks ?? Math.round(item.maxMarks * 0.4);
+                    const pctNum =
+                      item.maxMarks > 0 ? (item.obtainedMarks / item.maxMarks) * 100 : 0;
+                    const { grade: subGrade } = calculateGrade(pctNum);
+                    return (
+                      <div
+                        key={item.subjectId}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <label className="block truncate text-xs font-semibold text-[var(--text)]">
+                            {item.subjectName}
+                          </label>
+                          <p className="tabular-nums text-[11px] text-[var(--muted)]">
+                            Max {item.maxMarks} · Pass {passM} ·{' '}
+                            <span
+                              style={{
+                                color:
+                                  item.isAbsent || item.obtainedMarks < passM
+                                    ? 'var(--bad)'
+                                    : 'var(--good)',
+                              }}
+                            >
+                              {item.isAbsent ? 'AB' : `${pctNum.toFixed(0)}% (${subGrade})`}
+                            </span>
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRcScores((prev) =>
+                              prev.map((row, i) =>
+                                i === idx
+                                  ? {
+                                      ...row,
+                                      isAbsent: !row.isAbsent,
+                                      obtainedMarks: !row.isAbsent ? 0 : row.obtainedMarks,
+                                    }
+                                  : row
+                              )
+                            )
+                          }
+                          className="pressable h-10 shrink-0 rounded-[10px] px-2.5 text-xs font-bold"
+                          style={
+                            item.isAbsent
+                              ? {
+                                  backgroundColor: 'var(--bad)',
+                                  color: 'var(--accent-ink)',
+                                  border: '1px solid var(--bad)',
+                                }
+                              : {
+                                  backgroundColor: 'var(--surface-subtle)',
+                                  color: 'var(--muted)',
+                                  border: '1px solid var(--border-subtle)',
+                                }
+                          }
+                        >
+                          AB
+                        </button>
+
+                        <input
+                          type="number"
+                          min="0"
+                          max={item.maxMarks}
+                          disabled={Boolean(item.isAbsent)}
+                          aria-label={`${item.subjectName} obtained marks`}
+                          value={item.isAbsent ? 0 : item.obtainedMarks}
+                          onChange={(e) => {
+                            const val = Math.min(
+                              item.maxMarks,
+                              Math.max(0, Number(e.target.value) || 0)
+                            );
+                            setRcScores((prev) =>
+                              prev.map((row, i) =>
+                                i === idx ? { ...row, obtainedMarks: val, isAbsent: false } : row
+                              )
+                            );
+                          }}
+                          className="glass-input w-20 text-right font-mono-data disabled:opacity-40"
+                        />
+                      </div>
+                    );
+                  })}
+
+                  <div className="ems-divider" />
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
+                    <span className="tabular-nums text-[var(--text)]">
+                      Total: {rcTotals.totalObtained} / {rcTotals.totalMax}
+                    </span>
+                    <span
+                      className="tabular-nums"
+                      style={{ color: rcTotals.anyFailed ? 'var(--warn)' : 'var(--accent)' }}
+                    >
+                      {rcTotals.percentage.toFixed(1)}% ({rcTotals.grade})
+                    </span>
+                  </div>
+
+                  {rcError && <p className="text-xs text-[var(--bad)]">{rcError}</p>}
+
+                  <button
+                    type="submit"
+                    className="glass-cta pressable flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[16px] text-sm font-semibold"
+                  >
+                    <FileText className="h-4 w-4 shrink-0" />
+                    <span>Save &amp; Share Report Card PDF</span>
+                  </button>
+                </div>
+              )}
+            </form>
+          )}
+
           {db.reportCards.length > 0 && (
-            <div className="glass-card space-y-2.5 rounded-[20px] p-4">
-              <h3 className="text-sm font-bold text-[var(--text)]">Saved Report Cards</h3>
-              {db.reportCards
-                .slice()
-                .sort((a, b) => b.createdAt - a.createdAt)
-                .map((rc) => {
+            <div className="glass-card divide-y divide-[var(--border-subtle)] rounded-[20px] px-4 py-1 text-start">
+              <div className="space-y-2 py-2.5">
+                <SectionHeader
+                  title="Saved Results & Report Cards"
+                  trailing={`${filteredSavedReports.length}`}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'report', label: 'Report Cards' },
+                      { id: 'test', label: 'Test Results' },
+                    ] as const
+                  ).map((f) => {
+                    const selected = rcHistoryFilter === f.id;
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setRcHistoryFilter(f.id)}
+                        className="pressable min-h-[32px] rounded-[10px] px-3 text-xs font-semibold"
+                        style={
+                          selected
+                            ? {
+                                backgroundColor: 'var(--accent-container)',
+                                border: '1px solid var(--accent)',
+                                color: 'var(--accent)',
+                              }
+                            : {
+                                backgroundColor: 'var(--surface-subtle)',
+                                border: '1px solid var(--border-subtle)',
+                                color: 'var(--muted)',
+                              }
+                        }
+                      >
+                        {f.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {filteredSavedReports.length === 0 ? (
+                <p className="py-4 text-xs text-[var(--muted)]">
+                  No matching records in this filter.
+                </p>
+              ) : (
+                filteredSavedReports.map((rc) => {
                   const st = db.students.find((s) => s.id === rc.studentId);
                   if (!st) return null;
                   return (
                     <div
                       key={rc.id}
-                      className="glass-strong flex items-center justify-between gap-2 rounded-[14px] p-3 text-xs"
+                      className="flex items-center justify-between gap-2 py-2.5 text-xs"
                     >
-                      <div className="min-w-0">
-                        <div className="truncate font-bold text-[var(--text)]">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-[var(--text)]">
                           {st.name} — {rc.examTitle}
-                        </div>
-                        <div className="tabular-nums text-[11px] text-[var(--muted)]">
-                          {rc.totalObtained}/{rc.totalMax} ({rc.percentage.toFixed(1)}%) · Grade {rc.grade}
-                        </div>
+                        </p>
+                        <p className="tabular-nums text-[11px] text-[var(--muted)]">
+                          {rc.termDate} · {rc.totalObtained}/{rc.totalMax} ({rc.percentage.toFixed(1)}%) · Grade {rc.grade}
+                        </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (rcStudentId !== st.id) {
+                              pendingRcLoadRef.current = rc.subjects;
+                              setRcStudentId(st.id);
+                            } else {
+                              setRcScores(rc.subjects);
+                            }
+                            setRcExamTitle(rc.examTitle);
+                            setRcTermDate(rc.termDate);
+                            onShowMessage(`Loaded "${rc.examTitle}" for ${st.name}.`);
+                          }}
+                          className="pressable min-h-[36px] rounded-[10px] px-2 font-semibold text-[var(--text)] hover:bg-[var(--surface-subtle)]"
+                        >
+                          Edit
+                        </button>
                         <button
                           type="button"
                           onClick={() =>
@@ -1100,25 +1608,27 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                                 branding: db.settings.branding,
                                 student: st,
                                 reportCard: rc,
+                                attendance: db.attendance,
                               })
                             )
                           }
-                          className="glass-card pressable min-h-[34px] rounded-[10px] px-2.5 font-bold text-[var(--accent)]"
+                          className="pressable min-h-[36px] rounded-[10px] px-2 font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                         >
                           PDF
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDeleteReportCard(rc.id)}
+                          onClick={() => setDeleteReportCandidate(rc)}
                           aria-label="Delete report card"
-                          className="glass-card pressable grid h-8 w-8 place-items-center rounded-[10px] text-[var(--bad)]"
+                          className="pressable grid h-[36px] w-[36px] place-items-center rounded-[10px] text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
                   );
-                })}
+                })
+              )}
             </div>
           )}
         </div>
@@ -1126,60 +1636,63 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
       {/* ==================== 4. SUBJECTS MANAGER ==================== */}
       {activeSubTab === 'subjects' && (
-        <div className="space-y-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-[15px] font-bold text-[var(--text)]">Subjects Manager</h2>
-              <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
-                {system} · {classLevel} ({group})
-              </p>
-            </div>
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button
               type="button"
               onClick={openAddSubject}
-              className="glass-cta pressable flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-[12px] px-4 text-xs font-bold whitespace-nowrap"
+              className="glass-cta pressable flex min-h-[46px] items-center justify-center gap-2 rounded-[16px] px-3 text-sm font-semibold"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 shrink-0" />
               <span>Add Subject</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLoadBoardSubjects}
+              className="pressable flex min-h-[46px] items-center justify-center gap-2 rounded-[16px] border border-[var(--border)] px-3 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+            >
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span>Load {getSystemLabel(system, true)} Subjects</span>
             </button>
           </div>
 
           {matchingSubjects.length === 0 ? (
-            <div className="glass-card rounded-[22px] px-4 py-10 text-center">
-              <p className="text-sm font-semibold text-[var(--text)]">No Subjects Configured</p>
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
-                Add subjects for {classLevel} ({group}). They auto-load into Date Sheet &amp; Report Cards.
-              </p>
-            </div>
+            <EmptyState
+              Icon={BookOpen}
+              title="No subjects configured"
+              subtitle={`Tap "Load Board Subjects" to populate standard ${getSystemLabel(system, true)} subjects for ${classLevel} (${group}), or add subjects manually.`}
+              actionLabel="Load Board Subjects"
+              onAction={handleLoadBoardSubjects}
+            />
           ) : (
             <div className="space-y-2.5">
               {matchingSubjects.map((sub) => (
                 <div
                   key={sub.id}
-                  className="glass-card flex items-center justify-between gap-3 rounded-[20px] p-4"
+                  className="glass-card flex items-center justify-between gap-3 rounded-[16px] px-4 py-3 text-start"
                 >
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-sm font-bold text-[var(--text)]">{sub.name}</h3>
-                    <p className="tabular-nums mt-0.5 text-xs text-[var(--muted)]">
-                      Max Marks: {sub.maxMarks}
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <h3 className="truncate text-sm font-semibold text-[var(--text)]">
+                      {sub.name}
+                    </h3>
+                    <p className="tabular-nums text-xs text-[var(--muted)]">
+                      Max Marks: {sub.maxMarks} · Pass: {Math.round(sub.maxMarks * 0.4)}
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       onClick={() => openEditSubject(sub)}
-                      aria-label={`Edit ${sub.name}`}
-                      className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--text)]"
+                      className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                     >
-                      <Edit3 className="h-4 w-4" />
+                      Edit
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDeleteSubject(sub.id)}
-                      aria-label={`Delete ${sub.name}`}
-                      className="glass-strong pressable grid h-10 w-10 place-items-center rounded-[12px] text-[var(--bad)]"
+                      onClick={() => setDeleteSubjectCandidate(sub)}
+                      className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-semibold text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      Delete
                     </button>
                   </div>
                 </div>
@@ -1189,101 +1702,139 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
         </div>
       )}
 
-      {/* SUBJECT MODAL */}
+      {/* SUBJECT FORM DIALOG */}
       {subjModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Subject Editor"
+          aria-label={editingSubjId ? 'Edit Subject' : 'Add Subject'}
         >
           <form
             onSubmit={handleSaveSubject}
-            className="glass-strong w-full max-w-md rounded-t-[24px] p-4 pb-[max(20px,env(safe-area-inset-bottom))] sm:rounded-[24px] sm:p-5"
+            noValidate
+            className="glass-strong flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-[20px]"
           >
-            <div className="mb-3.5 flex items-center justify-between gap-3">
-              <h3 className="truncate text-[15px] font-bold text-[var(--text)]">
-                {editingSubjId ? 'Edit Subject' : 'Add Subject'} ({classLevel} · {group})
-              </h3>
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1 text-start">
+                <h3 className="truncate text-[18px] font-bold text-[var(--text)]">
+                  {editingSubjId ? 'Edit Subject' : 'Add Subject'}
+                </h3>
+                <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                  {getSystemLabel(system, true)} · {classLevel} ({group})
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setSubjModalOpen(false)}
-                aria-label="Close subject modal"
-                className="glass-card grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-[var(--text)]"
+                aria-label="Close"
+                className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-[var(--muted)] hover:text-[var(--text)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="space-y-3.5">
+
+            <div className="ems-divider" />
+
+            <div className="space-y-3 p-4 text-start">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Subject Name *</label>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Subject Name *
+                </label>
                 <input
                   type="text"
                   value={subjName}
                   onChange={(e) => setSubjName(e.target.value)}
-                  placeholder="e.g. Mathematics"
+                  placeholder="e.g. Biology"
                   className="glass-input"
-                  required
+                  style={
+                    attemptedSubjSubmit && !subjName.trim()
+                      ? { borderColor: 'var(--bad)' }
+                      : undefined
+                  }
                 />
+                {attemptedSubjSubmit && !subjName.trim() && (
+                  <p className="mt-1 text-xs text-[var(--bad)]">Enter subject name</p>
+                )}
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Max Marks</label>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Max Marks
+                </label>
                 <input
                   type="number"
                   min="1"
                   value={subjMaxMarks}
                   onChange={(e) => setSubjMaxMarks(e.target.value)}
                   className="glass-input"
-                  required
                 />
               </div>
+            </div>
+
+            <div className="ems-divider" />
+
+            <div className="flex items-center justify-end gap-2 px-4 py-3">
+              <button
+                type="button"
+                onClick={() => setSubjModalOpen(false)}
+                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+              >
+                Cancel
+              </button>
               <button
                 type="submit"
-                className="glass-cta pressable min-h-[46px] w-full rounded-[14px] text-xs font-bold"
+                className="glass-cta pressable min-h-[46px] rounded-[12px] px-5 text-sm font-semibold"
               >
-                Save Subject
+                Save
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* COMPLETE PAPER / TEST MODAL */}
+      {/* PAPER / SCHEDULE DIALOG */}
       {schedModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Paper & Test Editor"
+          aria-label={editingSchedId ? 'Edit Paper' : 'Schedule Paper'}
         >
           <form
             onSubmit={handleSaveSchedule}
-            className="glass-strong flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
+            noValidate
+            className="glass-strong flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[20px]"
           >
-            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3.5">
-              <div>
-                <h3 className="text-[15px] font-bold text-[var(--text)]">
-                  {editingSchedId ? 'Edit Paper / Test' : 'Schedule Paper / Test'}
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1 text-start">
+                <h3 className="truncate text-[18px] font-bold text-[var(--text)]">
+                  {editingSchedId ? 'Edit Paper' : 'Schedule Paper'}
                 </h3>
-                <p className="text-[11px] text-[var(--muted)]">
-                  {system} · {classLevel} ({group})
+                <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                  {getSystemLabel(system, true)} · {classLevel} ({group})
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSchedModalOpen(false)}
-                className="glass-card grid h-9 w-9 place-items-center rounded-[10px] text-[var(--text)]"
+                aria-label="Close"
+                className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-[var(--muted)] hover:text-[var(--text)]"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4">
+            <div className="ems-divider" />
+
+            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-start">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Exam / Test Type</label>
-                <div className="flex flex-wrap gap-2">
-                  {(['Weekly Test', 'Monthly Test', 'Mid-Term', 'Final Term', 'Pre-Board'] as const).map(
-                    (type) => (
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Exam Type
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {EXAM_TYPES.map((type) => {
+                    const selected = schedExamType === type;
+                    return (
                       <button
                         key={type}
                         type="button"
@@ -1291,35 +1842,45 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                           setSchedExamType(type);
                           if (!editingSchedId) setSchedTitle(type);
                         }}
-                        className={`pressable min-h-[38px] rounded-[11px] px-3 text-[11.5px] font-semibold whitespace-nowrap ${
-                          schedExamType === type
-                            ? 'glass-cta'
-                            : 'glass-strong border border-[var(--border)] text-[var(--text)]'
-                        }`}
+                        className="pressable min-h-[34px] rounded-[10px] px-3 text-xs font-semibold whitespace-nowrap"
+                        style={
+                          selected
+                            ? {
+                                backgroundColor: 'var(--accent-container)',
+                                border: '1px solid var(--accent)',
+                                color: 'var(--accent)',
+                              }
+                            : {
+                                backgroundColor: 'var(--surface-subtle)',
+                                border: '1px solid var(--border-subtle)',
+                                color: 'var(--muted)',
+                              }
+                        }
                       >
                         {type}
                       </button>
-                    )
-                  )}
+                    );
+                  })}
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Paper / Test Title</label>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Paper / Test Title
+                </label>
                 <input
                   type="text"
                   value={schedTitle}
                   onChange={(e) => setSchedTitle(e.target.value)}
-                  placeholder="e.g. Unit 1–3 Test"
+                  placeholder="e.g. Chapter 1–4 Test"
                   className="glass-input"
-                  required
                 />
               </div>
 
-              {matchingSubjects.length > 0 ? (
+              {matchingSubjects.length > 0 && (
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">
-                    Subject (auto-fills Max Marks)
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Subject
                   </label>
                   <select
                     value={schedSubjectId}
@@ -1342,49 +1903,62 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     <option value="">Other (Custom Subject)</option>
                   </select>
                 </div>
-              ) : null}
+              )}
 
               {(!schedSubjectId || matchingSubjects.length === 0) && (
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Subject Name *</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Subject Name *
+                  </label>
                   <input
                     type="text"
                     value={schedCustomSubject}
                     onChange={(e) => setSchedCustomSubject(e.target.value)}
-                    placeholder="e.g. Chemistry"
+                    placeholder="e.g. Biology"
                     className="glass-input"
-                    required
+                    style={
+                      attemptedPaperSubmit && !schedCustomSubject.trim()
+                        ? { borderColor: 'var(--bad)' }
+                        : undefined
+                    }
                   />
+                  {attemptedPaperSubmit && !schedCustomSubject.trim() && (
+                    <p className="mt-1 text-xs text-[var(--bad)]">Enter subject name</p>
+                  )}
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Exam Date</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Exam Date
+                  </label>
                   <input
                     type="date"
                     value={schedDate}
                     onChange={(e) => setSchedDate(e.target.value)}
                     className="glass-input"
-                    required
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Start Time</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Time
+                  </label>
                   <input
                     type="text"
                     value={schedTime}
                     onChange={(e) => setSchedTime(e.target.value)}
                     placeholder="09:00 AM"
                     className="glass-input"
-                    required
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Duration</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Duration
+                  </label>
                   <input
                     type="text"
                     value={schedDuration}
@@ -1394,7 +1968,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Room / Hall</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Room / Hall
+                  </label>
                   <input
                     type="text"
                     value={schedRoom}
@@ -1405,177 +1981,335 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Total Marks</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Total Marks
+                  </label>
                   <input
                     type="number"
                     min="1"
                     value={schedTotalMarks}
-                    onChange={(e) => setSchedTotalMarks(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSchedTotalMarks(val);
+                      const num = Number(val);
+                      if (num > 0) setSchedPassingMarks(String(Math.round(num * 0.4)));
+                    }}
                     className="glass-input"
-                    required
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Passing Marks</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                    Passing Marks
+                  </label>
                   <input
                     type="number"
                     min="0"
                     value={schedPassingMarks}
                     onChange={(e) => setSchedPassingMarks(e.target.value)}
                     className="glass-input"
-                    required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Syllabus / Topics (Optional)</label>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Syllabus / Chapters (Optional)
+                </label>
                 <input
                   type="text"
                   value={schedSyllabus}
                   onChange={(e) => setSchedSyllabus(e.target.value)}
-                  placeholder="e.g. Chapters 1–4, Numericals"
+                  placeholder="e.g. Chapters 1–4"
                   className="glass-input"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--muted)]">Status</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['Scheduled', 'Completed', 'Postponed'] as const).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setSchedStatus(st)}
-                      className={`pressable min-h-[40px] rounded-[12px] text-[11.5px] font-bold whitespace-nowrap ${
-                        schedStatus === st
-                          ? 'glass-cta'
-                          : 'glass-strong border border-[var(--border)] text-[var(--text)]'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
+                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  Status
+                </label>
+                <SegmentedControl
+                  options={[
+                    { id: 'Scheduled', label: 'Scheduled' },
+                    { id: 'Completed', label: 'Completed' },
+                    { id: 'Postponed', label: 'Postponed' },
+                  ]}
+                  selectedId={schedStatus}
+                  onSelect={(s) => setSchedStatus(s as PaperStatus)}
+                />
               </div>
             </div>
 
-            <div className="border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
-              <button
-                type="submit"
-                className="glass-cta pressable min-h-[46px] w-full rounded-[14px] text-xs font-bold"
-              >
-                Save Paper / Test Schedule
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            <div className="ems-divider" />
 
-      {/* TEST MARKS ENTRY & RESULT SHEET MODAL */}
-      {marksPaper && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Test Marks Entry"
-        >
-          <form
-            onSubmit={handleSaveMarksSheet}
-            className="glass-strong flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]"
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3.5">
-              <div className="min-w-0 flex-1">
-                <h3 className="truncate text-[15px] font-bold text-[var(--text)]">
-                  Enter Marks — {marksPaper.subjectName}
-                </h3>
-                <p className="mt-0.5 truncate text-[11.5px] text-[var(--muted)]">
-                  {marksPaper.title} · {marksPaper.classLevel} ({marksPaper.group}) · Max {marksPaper.totalMarks ?? 100}
-                </p>
-              </div>
+            <div className="flex items-center justify-end gap-2 px-4 py-3">
               <button
                 type="button"
-                onClick={() => setMarksPaper(null)}
-                aria-label="Close marks modal"
-                className="glass-card grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-[var(--text)]"
+                onClick={() => setSchedModalOpen(false)}
+                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
               >
-                <X className="h-5 w-5" />
+                Cancel
               </button>
-            </div>
-
-            <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4">
-              {(() => {
-                const enrolled = db.students.filter(
-                  (s) =>
-                    s.system === marksPaper.system &&
-                    s.classLevel === marksPaper.classLevel &&
-                    s.group === marksPaper.group
-                );
-                const maxM = marksPaper.totalMarks ?? 100;
-                const passM = marksPaper.passingMarks ?? Math.round(maxM * 0.4);
-                if (enrolled.length === 0) {
-                  return (
-                    <div className="glass-card rounded-[18px] p-6 text-center text-xs text-[var(--muted)]">
-                      No students enrolled in {marksPaper.classLevel} ({marksPaper.group}) yet.
-                    </div>
-                  );
-                }
-                return enrolled.map((stu) => {
-                  const obt = marksDraft[stu.id] ?? 0;
-                  const passed = obt >= passM;
-                  return (
-                    <div
-                      key={stu.id}
-                      className="glass-card flex items-center justify-between gap-3 rounded-[16px] px-3.5 py-2.5"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px] font-bold text-[var(--text)]">{stu.name}</div>
-                        <div className="mt-0.5 text-[11px] text-[var(--muted)]">
-                          Roll #{stu.rollNo || 'N/A'} ·{' '}
-                          <span style={{ color: passed ? 'var(--good)' : 'var(--bad)' }}>
-                            {passed ? 'Pass' : 'Below Pass'}
-                          </span>
-                        </div>
-                      </div>
-                      <input
-                        type="number"
-                        min="0"
-                        max={maxM}
-                        aria-label={`${stu.name} marks`}
-                        value={obt}
-                        onChange={(e) => {
-                          const val = Math.min(maxM, Math.max(0, Number(e.target.value) || 0));
-                          setMarksDraft((prev) => ({ ...prev, [stu.id]: val }));
-                        }}
-                        className="glass-input w-24 text-right font-mono-data"
-                      />
-                    </div>
-                  );
-                });
-              })()}
-            </div>
-
-            <div className="border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
               <button
                 type="submit"
-                disabled={
-                  db.students.filter(
-                    (s) =>
-                      s.system === marksPaper.system &&
-                      s.classLevel === marksPaper.classLevel &&
-                      s.group === marksPaper.group
-                  ).length === 0
-                }
-                className="glass-cta pressable min-h-[46px] w-full rounded-[14px] text-xs font-bold disabled:opacity-40"
+                className="glass-cta pressable min-h-[46px] rounded-[12px] px-5 text-sm font-semibold"
               >
-                Save Marks &amp; Export Result Sheet PDF
+                Save Paper
               </button>
             </div>
           </form>
         </div>
       )}
+
+      {/* MARKS ENTRY & RESULT SHEET DIALOG */}
+      {marksPaper && (() => {
+        const enrolled = getEnrolledForPaper(marksPaper);
+        const maxM = marksPaper.totalMarks ?? 100;
+        const passM = marksPaper.passingMarks ?? Math.round(maxM * 0.4);
+        const appeared = enrolled.filter((s) => !absentDraft[s.id]);
+        const absentCount = enrolled.length - appeared.length;
+        const passedCount = appeared.filter((s) => (marksDraft[s.id] ?? 0) >= passM).length;
+        const highest = appeared.reduce((m, s) => Math.max(m, marksDraft[s.id] ?? 0), 0);
+        const avgPct =
+          appeared.length > 0 && maxM > 0
+            ? (appeared.reduce((sum, s) => sum + (marksDraft[s.id] ?? 0), 0) /
+                (appeared.length * maxM)) *
+              100
+            : 0;
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Enter Marks"
+          >
+            <form
+              onSubmit={handleSaveMarksSheet}
+              className="glass-strong flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[20px]"
+            >
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1 text-start">
+                  <h3 className="truncate text-[18px] font-bold text-[var(--text)]">
+                    Marks: {marksPaper.subjectName}
+                  </h3>
+                  <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                    {marksPaper.classLevel} ({marksPaper.group}) · Max {maxM} (Pass {passM})
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMarksPaper(null)}
+                  aria-label="Close"
+                  className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-[var(--muted)] hover:text-[var(--text)]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {enrolled.length > 0 && (
+                <div className="grid grid-cols-4 divide-x divide-[var(--border-subtle)] border-y border-[var(--border-subtle)] bg-[var(--surface-subtle)] py-2 text-center">
+                  <div>
+                    <div className="text-[10px] text-[var(--muted)]">Appeared</div>
+                    <div className="tabular-nums text-xs font-bold text-[var(--text)]">
+                      {appeared.length}/{enrolled.length}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-[var(--muted)]">Passed</div>
+                    <div className="tabular-nums text-xs font-bold text-[var(--good)]">
+                      {passedCount}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-[var(--muted)]">Absent</div>
+                    <div className="tabular-nums text-xs font-bold text-[var(--bad)]">
+                      {absentCount}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-[var(--muted)]">Avg / High</div>
+                    <div className="tabular-nums text-xs font-bold text-[var(--accent)]">
+                      {avgPct.toFixed(0)}% / {highest}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4 text-start">
+                {enrolled.length === 0 ? (
+                  <p className="text-sm text-[var(--muted)]">
+                    No students enrolled in {marksPaper.classLevel} ({marksPaper.group}).
+                  </p>
+                ) : (
+                  enrolled.map((stu) => {
+                    const isAbs = Boolean(absentDraft[stu.id]);
+                    const obt = marksDraft[stu.id] ?? 0;
+                    const passed = !isAbs && obt >= passM;
+                    return (
+                      <div key={stu.id} className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-[var(--text)]">
+                            {stu.name}
+                          </div>
+                          <div className="text-xs text-[var(--muted)]">
+                            Roll #{stu.rollNo || '—'} ·{' '}
+                            <span
+                              style={{
+                                color: isAbs
+                                  ? 'var(--warn)'
+                                  : passed
+                                    ? 'var(--good)'
+                                    : 'var(--bad)',
+                              }}
+                            >
+                              {isAbs ? 'Absent' : passed ? 'Pass' : 'Fail'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAbsentDraft((prev) => ({
+                              ...prev,
+                              [stu.id]: !prev[stu.id],
+                            }))
+                          }
+                          className="pressable h-10 shrink-0 rounded-[10px] px-2.5 text-xs font-bold"
+                          style={
+                            isAbs
+                              ? {
+                                  backgroundColor: 'var(--warn)',
+                                  color: 'var(--accent-ink)',
+                                  border: '1px solid var(--warn)',
+                                }
+                              : {
+                                  backgroundColor: 'var(--surface-subtle)',
+                                  color: 'var(--muted)',
+                                  border: '1px solid var(--border-subtle)',
+                                }
+                          }
+                        >
+                          AB
+                        </button>
+
+                        <input
+                          type="number"
+                          min="0"
+                          max={maxM}
+                          disabled={isAbs}
+                          aria-label={`${stu.name} marks`}
+                          value={isAbs ? 0 : obt}
+                          onChange={(e) => {
+                            const val = Math.min(maxM, Math.max(0, Number(e.target.value) || 0));
+                            setMarksDraft((prev) => ({ ...prev, [stu.id]: val }));
+                          }}
+                          className="glass-input w-20 text-right font-mono-data disabled:opacity-40"
+                        />
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="ems-divider" />
+
+              <div className="flex items-center justify-end gap-2 px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => setMarksPaper(null)}
+                  className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={enrolled.length === 0}
+                  className="glass-cta pressable min-h-[46px] rounded-[12px] px-4 text-sm font-semibold disabled:opacity-40"
+                >
+                  Save &amp; Result PDF
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
+
+      <ConfirmDialog
+        open={confirmClearAttOpen}
+        title="Clear Day Attendance?"
+        message={`Remove marked attendance on ${attDate} for ${classLevel} (${group})?`}
+        confirmLabel="Clear Day"
+        onDismiss={() => setConfirmClearAttOpen(false)}
+        onConfirm={() => {
+          onClearAttendanceForDate(
+            attDate,
+            matchingStudents.map((s) => s.id)
+          );
+          onShowMessage(`Cleared attendance on ${attDate}.`);
+          setConfirmClearAttOpen(false);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletePaperCandidate)}
+        title="Delete Paper?"
+        message={
+          deletePaperCandidate
+            ? `Remove ${deletePaperCandidate.subjectName} (${deletePaperCandidate.title}) from the schedule?`
+            : ''
+        }
+        confirmLabel="Delete"
+        onDismiss={() => setDeletePaperCandidate(null)}
+        onConfirm={() => {
+          if (deletePaperCandidate) {
+            onDeleteSchedule(deletePaperCandidate.id);
+            onShowMessage('Paper deleted.');
+          }
+          setDeletePaperCandidate(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteSubjectCandidate)}
+        title="Delete Subject?"
+        message={
+          deleteSubjectCandidate
+            ? `Remove ${deleteSubjectCandidate.name} from ${deleteSubjectCandidate.classLevel}?`
+            : ''
+        }
+        confirmLabel="Delete"
+        onDismiss={() => setDeleteSubjectCandidate(null)}
+        onConfirm={() => {
+          if (deleteSubjectCandidate) {
+            onDeleteSubject(deleteSubjectCandidate.id);
+            onShowMessage('Subject deleted.');
+          }
+          setDeleteSubjectCandidate(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteReportCandidate)}
+        title="Delete Report Card?"
+        message={
+          deleteReportCandidate
+            ? `Delete report card "${deleteReportCandidate.examTitle}"?`
+            : ''
+        }
+        confirmLabel="Delete"
+        onDismiss={() => setDeleteReportCandidate(null)}
+        onConfirm={() => {
+          if (deleteReportCandidate) {
+            onDeleteReportCard(deleteReportCandidate.id);
+            onShowMessage('Report card deleted.');
+          }
+          setDeleteReportCandidate(null);
+        }}
+      />
     </div>
   );
 };

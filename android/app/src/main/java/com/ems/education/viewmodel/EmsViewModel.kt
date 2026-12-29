@@ -139,6 +139,9 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
     fun upsertSubject(s: SubjectEntity) = viewModelScope.launch {
         runCatching { dao.upsertSubject(s) }
     }
+    fun upsertSubjectsBatch(items: List<SubjectEntity>) = viewModelScope.launch {
+        runCatching { dao.insertAllSubjects(items) }
+    }
     fun deleteSubject(id: String) = viewModelScope.launch {
         runCatching { dao.deleteSubjectById(id) }
     }
@@ -152,6 +155,16 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAttendance(record: AttendanceEntity) = viewModelScope.launch {
         runCatching { dao.upsertAttendance(record) }
+    }
+    fun setAttendanceBatch(records: List<AttendanceEntity>) = viewModelScope.launch {
+        runCatching { dao.insertAllAttendance(records) }
+    }
+    fun deleteAttendanceForDateAndStudents(date: String, studentIds: List<String>) = viewModelScope.launch {
+        runCatching {
+            if (studentIds.isNotEmpty()) {
+                dao.deleteAttendanceForDateAndStudents(date, studentIds)
+            }
+        }
     }
     fun saveReportCard(card: ReportCardEntity) = viewModelScope.launch {
         runCatching {

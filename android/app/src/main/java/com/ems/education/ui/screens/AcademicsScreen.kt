@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ems.education.model.*
 import com.ems.education.pdf.EmsPdfGenerator
 import com.ems.education.ui.components.*
@@ -39,9 +40,18 @@ import com.ems.education.ui.theme.crystalGlass
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.YearMonth
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.roundToInt
 
-private val EXAM_TYPES = listOf("Weekly Test", "Monthly Test", "Mid-Term", "Final Term", "Pre-Board")
 private val PAPER_STATUSES = listOf("Scheduled", "Completed", "Postponed")
+
+private data class RcDraftRow(
+    val subjectId: String,
+    val subjectName: String,
+    val maxMarks: Int,
+    val passingMarks: Int
+)
 
 @Composable
 fun AcademicsScreen(
@@ -55,11 +65,15 @@ fun AcademicsScreen(
     subTab: Int,
     onChangeSubTab: (Int) -> Unit,
     onUpsertSubject: (SubjectEntity) -> Unit,
+    onUpsertSubjectsBatch: (List<SubjectEntity>) -> Unit,
     onDeleteSubject: (String) -> Unit,
     onUpsertSchedule: (ExamScheduleEntity) -> Unit,
     onDeleteSchedule: (String) -> Unit,
     onSetAttendance: (AttendanceEntity) -> Unit,
+    onSetAttendanceBatch: (List<AttendanceEntity>) -> Unit,
+    onClearAttendanceForDate: (String, List<String>) -> Unit,
     onSaveReportCard: (ReportCardEntity) -> Unit,
+    onDeleteReportCard: (String) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val p = LocalGlassPalette.current
@@ -67,23 +81,33 @@ fun AcademicsScreen(
     val today = remember { AcademicLevels.todayIso() }
 
     var system by remember { mutableStateOf(defaultSystem) }
-    var classLevel by remember { mutableStateOf(AcademicLevels.classesFor(defaultSystem).first()) }
-    var groupName by remember { mutableStateOf(AcademicLevels.groupsFor(defaultSystem, classLevel).first()) }
+    var classLevel by remember {
+        val classes = AcademicLevels.classesFor(defaultSystem)
+        mutableStateOf(if ("9th" in classes) "9th" else classes.first())
+    }
+    var groupName by remember {
+        mutableStateOf(AcademicLevels.groupsFor(defaultSystem, classLevel).first())
+    }
 
     val classOptions = remember(system) { AcademicLevels.classesFor(system) }
     val groupOptions = remember(system, classLevel) { AcademicLevels.groupsFor(system, classLevel) }
 
     val matchingSubjects = remember(subjects, system, classLevel, groupName) {
         subjects.filter {
-            it.system == system.name && it.classLevel == classLevel && it.groupName == groupName
+            EducationSystem.fromString(it.system) == system &&
+                it.classLevel == classLevel &&
+                AcademicLevels.normalizeGroup(system, classLevel, it.groupName) == groupName
         }
     }
     val matchingStudents = remember(students, system, classLevel, groupName) {
         students.filter {
-            it.system == system.name && it.classLevel == classLevel && it.groupName == groupName
+            EducationSystem.fromString(it.system) == system &&
+                it.classLevel == classLevel &&
+                AcademicLevels.normalizeGroup(system, classLevel, it.groupName) == groupName
         }
     }
 
+    // Papers state
     var paperAllClasses by remember { mutableStateOf(false) }
     var paperSearch by remember { mutableStateOf("") }
     var paperStatusFilter by remember { mutableStateOf("ALL") }
@@ -92,20 +116,79 @@ fun AcademicsScreen(
     var marksEntryPaper by remember { mutableStateOf<ExamScheduleEntity?>(null) }
     var deletePaperCandidate by remember { mutableStateOf<ExamScheduleEntity?>(null) }
 
+    // Subjects state
     var showAddSubj by remember { mutableStateOf(false) }
     var editingSubject by remember { mutableStateOf<SubjectEntity?>(null) }
     var deleteSubjectCandidate by remember { mutableStateOf<SubjectEntity?>(null) }
 
+    // Attendance state
     var attDate by remember { mutableStateOf(today) }
-    val currentYm = remember { YearMonth.now() }
+    var attSearch by remember { mutableStateOf("") }
+    var calMonth by remember {
+        mutableStateOf(runCatching { YearMonth.now() }.getOrElse { YearMonth.of(2026, 1) })
+    }
+    var confirmClearAtt by remember { mutableStateOf(false) }
+
+    // Report Cards state
+    var selectedRcStuId by remember { mutableStateOf(students.firstOrNull()?.id.orEmpty()) }
+    LaunchedEffect(students) {
+        if (selectedRcStuId.isBlank() || students.none { it.id == selectedRcStuId }) {
+            selectedRcStuId = students.firstOrNull()?.id.orEmpty()
+        }
+    }
+    val selectedRcStu = remember(students, selectedRcStuId) {
+        students.firstOrNull { it.id == selectedRcStuId } ?: students.firstOrNull()
+    }
+    var rcExamTitle by remember { mutableStateOf("Final Term Examination") }
+    var rcTermDate by remember { mutableStateOf(today) }
+    var rcHistoryFilter by remember { mutableStateOf("all") }
+    var deleteReportCandidate by remember { mutableStateOf<ReportCardEntity?>(null) }
+
+    val rcStuSubjects = remember(selectedRcStu?.id, selectedRcStu?.system, selectedRcStu?.classLevel, selectedRcStu?.groupName, subjects) {
+        selectedRcStu?.let { st ->
+            val stuSys = EducationSystem.fromString(st.system)
+            val stuGrp = AcademicLevels.normalizeGroup(stuSys, st.classLevel, st.groupName)
+            subjects.filter {
+                EducationSystem.fromString(it.system) == stuSys &&
+                    it.classLevel == st.classLevel &&
+                    AcademicLevels.normalizeGroup(stuSys, st.classLevel, it.groupName) == stuGrp
+            }.map {
+                RcDraftRow(
+                    subjectId = it.id,
+                    subjectName = it.name,
+                    maxMarks = it.maxMarks,
+                    passingMarks = (it.maxMarks * 0.4).roundToInt()
+                )
+            }
+        }.orEmpty()
+    }
+    var rcLoadedRows by remember { mutableStateOf<List<RcDraftRow>?>(null) }
+    val rcActiveRows = rcLoadedRows ?: rcStuSubjects
+    val rcScoreMap = remember { mutableStateMapOf<String, String>() }
+    val rcAbsentMap = remember { mutableStateMapOf<String, Boolean>() }
+    var rcLoadedStudentId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(selectedRcStu?.id, rcStuSubjects) {
+        val curId = selectedRcStu?.id ?: return@LaunchedEffect
+        if (rcLoadedStudentId == curId) return@LaunchedEffect
+        rcLoadedStudentId = curId
+        rcLoadedRows = null
+        rcScoreMap.clear()
+        rcAbsentMap.clear()
+        rcStuSubjects.forEach {
+            rcScoreMap[it.subjectId] = "0"
+            rcAbsentMap[it.subjectId] = false
+        }
+    }
 
     val visibleSchedule = remember(schedule, paperAllClasses, system, classLevel, groupName, paperSearch, paperStatusFilter) {
         val q = paperSearch.trim()
         schedule.filter { item ->
+            val itemSys = EducationSystem.fromString(item.system)
             val scopeOk = paperAllClasses || (
-                item.system == system.name &&
+                itemSys == system &&
                     item.classLevel == classLevel &&
-                    item.groupName == groupName
+                    AcademicLevels.normalizeGroup(system, classLevel, item.groupName) == groupName
                 )
             val statusOk = paperStatusFilter == "ALL" || item.status == paperStatusFilter
             val searchOk = q.isEmpty() ||
@@ -113,9 +196,56 @@ fun AcademicsScreen(
                 item.title.contains(q, true) ||
                 item.examType.contains(q, true) ||
                 item.classLevel.contains(q, true) ||
+                item.groupName.contains(q, true) ||
                 item.syllabus.contains(q, true)
             scopeOk && statusOk && searchOk
         }.sortedWith(compareBy<ExamScheduleEntity> { it.date }.thenBy { it.time })
+    }
+
+    val filteredAttendanceStudents = remember(matchingStudents, attSearch) {
+        val q = attSearch.trim()
+        if (q.isEmpty()) matchingStudents
+        else matchingStudents.filter { it.name.contains(q, true) || it.rollNo.contains(q, true) }
+    }
+
+    val attendanceMapForDay = remember(attendance, attDate) {
+        attendance.filter { it.date == attDate }.associate { it.studentId to it.status }
+    }
+
+    val attendanceSummaryByDate = remember(attendance, matchingStudents) {
+        val ids = matchingStudents.map { it.id }.toSet()
+        val map = mutableMapOf<String, Pair<Int, Int>>() // date -> (P, A)
+        attendance.forEach { rec ->
+            if (rec.studentId in ids) {
+                val cur = map[rec.date] ?: (0 to 0)
+                when (rec.status) {
+                    "P" -> map[rec.date] = (cur.first + 1) to cur.second
+                    "A" -> map[rec.date] = cur.first to (cur.second + 1)
+                }
+            }
+        }
+        map
+    }
+
+    fun loadBoardSubjects() {
+        val templates = AcademicLevels.defaultSubjectsFor(system, classLevel, groupName)
+        val existingNames = matchingSubjects.map { it.name.trim().lowercase() }.toSet()
+        val toAdd = templates.filter { it.name.trim().lowercase() !in existingNames }.map { t ->
+            SubjectEntity(
+                id = AcademicLevels.newId("sub"),
+                name = t.name,
+                system = system.name,
+                classLevel = classLevel,
+                groupName = groupName,
+                maxMarks = t.maxMarks
+            )
+        }
+        if (toAdd.isEmpty()) {
+            onShowMessage("All ${system.shortLabel} subjects for $classLevel are already added.")
+        } else {
+            onUpsertSubjectsBatch(toAdd)
+            onShowMessage("Added ${toAdd.size} ${system.shortLabel} subject(s) for $classLevel.")
+        }
     }
 
     LazyColumn(
@@ -123,7 +253,7 @@ fun AcademicsScreen(
         contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance),
         verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
     ) {
-        // Concise Sub-Tab Switcher
+        // Sub-Tab Switcher
         item {
             EmsSegmentedControl(
                 options = listOf("Papers", "Attendance", "Reports", "Subjects"),
@@ -132,9 +262,10 @@ fun AcademicsScreen(
             )
         }
 
-        // System / Class / Group Scope Card (shown for Papers, Attendance, Subjects)
+        // Board / Class / Stream Scope Card (shown for Papers, Attendance, Subjects)
         if (subTab != 2) {
             item {
+                val boards = EducationSystem.entries
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -142,19 +273,37 @@ fun AcademicsScreen(
                         .padding(EmsSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Board & Stream", style = MaterialTheme.typography.labelMedium, color = p.muted)
+                        Text(
+                            text = system.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     EmsSegmentedControl(
-                        options = listOf("PACTA (KG–12)", "Cambridge O/A"),
-                        selectedIndex = if (system == EducationSystem.PACTA) 0 else 1,
+                        options = listOf("Punjab", "Federal", "Cambridge"),
+                        selectedIndex = boards.indexOf(system).coerceAtLeast(0),
                         onSelect = { idx ->
-                            val next = if (idx == 0) EducationSystem.PACTA else EducationSystem.CAMBRIDGE
+                            val next = boards[idx]
                             system = next
-                            classLevel = AcademicLevels.classesFor(next).first()
-                            groupName = AcademicLevels.groupsFor(next, classLevel).first()
+                            val validClasses = AcademicLevels.classesFor(next)
+                            if (classLevel !in validClasses) {
+                                classLevel = if ("9th" in validClasses) "9th" else validClasses.first()
+                            }
+                            val validGroups = AcademicLevels.groupsFor(next, classLevel)
+                            if (groupName !in validGroups) groupName = validGroups.first()
                         }
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
                         EmsDropdownField(
-                            label = "Class",
+                            label = "Class / Level",
                             selectedValue = classLevel,
                             options = classOptions,
                             onSelect = { cls ->
@@ -165,7 +314,7 @@ fun AcademicsScreen(
                             modifier = Modifier.weight(1f)
                         )
                         EmsDropdownField(
-                            label = "Group",
+                            label = "Group / Stream",
                             selectedValue = groupName,
                             options = groupOptions,
                             onSelect = { groupName = it },
@@ -183,7 +332,9 @@ fun AcademicsScreen(
                     val scopedList = remember(schedule, paperAllClasses, system, classLevel, groupName) {
                         if (paperAllClasses) schedule
                         else schedule.filter {
-                            it.system == system.name && it.classLevel == classLevel && it.groupName == groupName
+                            EducationSystem.fromString(it.system) == system &&
+                                it.classLevel == classLevel &&
+                                AcademicLevels.normalizeGroup(system, classLevel, it.groupName) == groupName
                         }
                     }
                     val totalPapers = scopedList.size
@@ -191,7 +342,6 @@ fun AcademicsScreen(
                     val completedCount = scopedList.count { it.status == "Completed" }
 
                     Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)) {
-                        // Single Compact Stat Bar
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -215,7 +365,7 @@ fun AcademicsScreen(
 
                         EmsSearchField(
                             value = paperSearch,
-                            onValueChange = { paperSearch = it },
+                            onChange = { paperSearch = it },
                             placeholder = "Search subject, exam title, or syllabus"
                         )
 
@@ -266,7 +416,7 @@ fun AcademicsScreen(
                                 OutlinedButton(
                                     onClick = {
                                         runCatching {
-                                            val lines = visibleSchedule.joinToString("\n") {
+                                            val lines = visibleSchedule.take(15).joinToString("\n") {
                                                 "• ${it.date} (${it.time}) - ${it.subjectName} [${it.classLevel}] | ${it.examType} (${it.totalMarks}M)"
                                             }
                                             val msg = "${branding.name.ifBlank { "EMS" }} Date Sheet:\n$lines"
@@ -305,8 +455,12 @@ fun AcademicsScreen(
                             "Postponed" -> p.warn
                             else -> p.accent
                         }
+                        val itemSys = EducationSystem.fromString(item.system)
+                        val itemGrp = AcademicLevels.normalizeGroup(itemSys, item.classLevel, item.groupName)
                         val classStudentsCount = students.count {
-                            it.system == item.system && it.classLevel == item.classLevel && it.groupName == item.groupName
+                            EducationSystem.fromString(it.system) == itemSys &&
+                                it.classLevel == item.classLevel &&
+                                AcademicLevels.normalizeGroup(itemSys, item.classLevel, it.groupName) == itemGrp
                         }
 
                         Column(
@@ -339,7 +493,7 @@ fun AcademicsScreen(
                                     )
                                 }
                                 Text(
-                                    text = "${item.classLevel} (${item.groupName})",
+                                    text = "${itemSys.shortLabel} · ${item.classLevel}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = p.muted,
                                     maxLines = 1,
@@ -367,7 +521,7 @@ fun AcademicsScreen(
                             }
 
                             Text(
-                                text = "Marks: ${item.totalMarks} (Pass ${item.passingMarks})" +
+                                text = "Stream: $itemGrp · Marks: ${item.totalMarks} (Pass ${item.passingMarks})" +
                                     (if (item.room.isNotBlank()) " · Room ${item.room}" else "") +
                                     (if (item.syllabus.isNotBlank()) "\nSyllabus: ${item.syllabus}" else ""),
                                 style = MaterialTheme.typography.bodySmall,
@@ -425,6 +579,48 @@ fun AcademicsScreen(
             // 1: DAILY & MONTHLY ATTENDANCE
             1 -> {
                 item {
+                    val pDay = matchingStudents.count { attendanceMapForDay[it.id] == "P" }
+                    val aDay = matchingStudents.count { attendanceMapForDay[it.id] == "A" }
+                    val lDay = matchingStudents.count { attendanceMapForDay[it.id] == "L" }
+                    val unDay = (matchingStudents.size - (pDay + aDay + lDay)).coerceAtLeast(0)
+                    val markedDay = pDay + aDay + lDay
+                    val rateDay = if (markedDay > 0) (((pDay + lDay * 0.5) / markedDay) * 100).roundToInt() else 0
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .crystalGlass(p, EmsRadius.md)
+                            .padding(vertical = EmsSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AttStatCol("Present", "$pDay", p.good, Modifier.weight(1f))
+                        Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
+                        AttStatCol("Absent", "$aDay", p.bad, Modifier.weight(1f))
+                        Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
+                        AttStatCol("Late", "$lDay", p.warn, Modifier.weight(1f))
+                        Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
+                        AttStatCol("Unmarked", "$unDay", p.muted, Modifier.weight(1f))
+                        Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
+                        AttStatCol("Rate", "$rateDay%", p.accent, Modifier.weight(1f))
+                    }
+                }
+
+                // 7-Column Sun–Sat Calendar with Month Navigation & pP/aA badges
+                item {
+                    val monthTitle = remember(calMonth) {
+                        "${calMonth.month.getDisplayName(TextStyle.SHORT, Locale.US)} ${calMonth.year}"
+                    }
+                    val firstDayOffset = remember(calMonth) { calMonth.atDay(1).dayOfWeek.value % 7 }
+                    val daysInMonth = remember(calMonth) { calMonth.lengthOfMonth() }
+                    val cells = remember(calMonth) {
+                        buildList<Int?> {
+                            repeat(firstDayOffset) { add(null) }
+                            for (d in 1..daysInMonth) add(d)
+                            while (size % 7 != 0) add(null)
+                        }
+                    }
+
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -432,36 +628,92 @@ fun AcademicsScreen(
                             .padding(EmsSpacing.md),
                         verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
                     ) {
-                        EmsSectionHeader(title = "Select Date", trailing = attDate)
-                        val daysInMonth = currentYm.lengthOfMonth()
-                        val rows = (1..daysInMonth).chunked(7)
-                        rows.forEach { week ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(monthTitle, style = MaterialTheme.typography.titleMedium, color = p.text)
+                                Text("Selected: $attDate", style = MaterialTheme.typography.labelSmall, color = p.accent)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(EmsRadius.sm))
+                                        .background(p.surfaceSubtle)
+                                        .clickable(role = Role.Button) { calMonth = calMonth.minusMonths(1) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous month", tint = p.text, modifier = Modifier.size(EmsSize.iconMd))
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(EmsRadius.sm))
+                                        .background(p.surfaceSubtle)
+                                        .clickable(role = Role.Button) { calMonth = calMonth.plusMonths(1) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.ChevronRight, contentDescription = "Next month", tint = p.text, modifier = Modifier.size(EmsSize.iconMd))
+                                }
+                            }
+                        }
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)) {
+                            listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat").forEach { wd ->
+                                Text(
+                                    text = wd,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = p.muted,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        cells.chunked(7).forEach { week ->
                             Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs), modifier = Modifier.fillMaxWidth()) {
                                 week.forEach { day ->
-                                    val iso = currentYm.atDay(day).toString()
-                                    val sel = iso == attDate
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(EmsSize.compactButtonHeight)
-                                            .clip(RoundedCornerShape(EmsRadius.xs))
-                                            .background(if (sel) p.accent else p.surfaceSubtle)
-                                            .border(
-                                                width = EmsSize.borderThin,
-                                                color = if (sel) p.accent else p.borderSubtle,
-                                                shape = RoundedCornerShape(EmsRadius.xs)
+                                    if (day == null) {
+                                        Spacer(Modifier.weight(1f).height(42.dp))
+                                    } else {
+                                        val iso = calMonth.atDay(day).toString()
+                                        val sel = iso == attDate
+                                        val summary = attendanceSummaryByDate[iso]
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(42.dp)
+                                                .clip(RoundedCornerShape(EmsRadius.xs))
+                                                .background(if (sel) p.accent else p.surfaceSubtle)
+                                                .border(
+                                                    width = EmsSize.borderThin,
+                                                    color = if (sel) p.accent else p.borderSubtle,
+                                                    shape = RoundedCornerShape(EmsRadius.xs)
+                                                )
+                                                .clickable(role = Role.Button) { attDate = iso },
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                text = "$day",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = if (sel) p.accentInk else p.text
                                             )
-                                            .clickable(role = Role.Button) { attDate = iso },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "$day",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (sel) p.accentInk else p.text
-                                        )
+                                            if (summary != null) {
+                                                Text(
+                                                    text = "${summary.first}P/${summary.second}A",
+                                                    fontSize = 8.sp,
+                                                    lineHeight = 9.sp,
+                                                    color = if (sel) p.accentInk else p.good,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
                                     }
                                 }
-                                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -476,8 +728,134 @@ fun AcademicsScreen(
                         )
                     }
                 } else {
-                    items(matchingStudents, key = { it.id }) { stu ->
-                        val status = attendance.firstOrNull { it.date == attDate && it.studentId == stu.id }?.status
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                item {
+                                    Button(
+                                        onClick = {
+                                            onSetAttendanceBatch(
+                                                matchingStudents.map { stu ->
+                                                    AttendanceEntity("${attDate}_${stu.id}", attDate, stu.id, "P")
+                                                }
+                                            )
+                                            onShowMessage("Marked all ${matchingStudents.size} student(s) Present on $attDate.")
+                                        },
+                                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                                    ) {
+                                        Text("All Present", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                    }
+                                }
+                                item {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val unmarked = matchingStudents.filter { it.id !in attendanceMapForDay }
+                                            if (unmarked.isEmpty()) {
+                                                onShowMessage("All students already marked for $attDate.")
+                                            } else {
+                                                onSetAttendanceBatch(
+                                                    unmarked.map { stu ->
+                                                        AttendanceEntity("${attDate}_${stu.id}", attDate, stu.id, "P")
+                                                    }
+                                                )
+                                                onShowMessage("Marked ${unmarked.size} unmarked student(s) Present.")
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                                    ) {
+                                        Text("Unmarked → P", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                    }
+                                }
+                                item {
+                                    OutlinedButton(
+                                        onClick = { confirmClearAtt = true },
+                                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                                    ) {
+                                        Text("Clear Day", style = MaterialTheme.typography.labelMedium, color = p.bad, maxLines = 1)
+                                    }
+                                }
+                                item {
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                val pdf = EmsPdfGenerator.generateAttendanceReport(
+                                                    context,
+                                                    branding,
+                                                    "$classLevel ($groupName)",
+                                                    calMonth.toString(),
+                                                    matchingStudents,
+                                                    attendance
+                                                )
+                                                EmsPdfGenerator.openPdfPreview(context, pdf)
+                                            }.onFailure {
+                                                onShowMessage("Could not generate Attendance Report PDF.")
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                                    ) {
+                                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                                        Spacer(Modifier.width(EmsSpacing.xxs))
+                                        Text("Month PDF", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                    }
+                                }
+                                item {
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                val absentees = matchingStudents.filter { attendanceMapForDay[it.id] == "A" }
+                                                val lates = matchingStudents.filter { attendanceMapForDay[it.id] == "L" }
+                                                val presentCount = matchingStudents.count { attendanceMapForDay[it.id] == "P" }
+                                                val msg = buildString {
+                                                    append("*${branding.name.ifBlank { "EMS" }} — Attendance Summary*\n")
+                                                    append("Class: *$classLevel ($groupName)* · $attDate\n")
+                                                    append("Present: $presentCount | Absent: ${absentees.size} | Late: ${lates.size}\n")
+                                                    if (absentees.isNotEmpty()) {
+                                                        append("\n*Absent:*\n")
+                                                        absentees.forEach { append("• ${it.name} (Roll #${it.rollNo.ifBlank { "—" }})\n") }
+                                                    }
+                                                    if (lates.isNotEmpty()) {
+                                                        append("\n*Late:*\n")
+                                                        lates.forEach { append("• ${it.name} (Roll #${it.rollNo.ifBlank { "—" }})\n") }
+                                                    }
+                                                }
+                                                val url = "https://wa.me/?text=${Uri.encode(msg)}"
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                            }.onFailure {
+                                                onShowMessage("Could not open share app.")
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                                    ) {
+                                        Icon(Icons.Rounded.Share, contentDescription = "Share Attendance", modifier = Modifier.size(EmsSize.iconSm))
+                                    }
+                                }
+                            }
+
+                            if (matchingStudents.size > 4) {
+                                EmsSearchField(
+                                    value = attSearch,
+                                    onValueChange = { attSearch = it },
+                                    placeholder = "Search student by name or roll #"
+                                )
+                            }
+                        }
+                    }
+
+                    items(filteredAttendanceStudents, key = { it.id }) { stu ->
+                        val status = attendanceMapForDay[stu.id]
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -539,22 +917,9 @@ fun AcademicsScreen(
                 }
             }
 
-            // 2: REPORT CARD BUILDER
+            // 2: REPORT CARD BUILDER & SAVED RESULTS HISTORY
             2 -> {
                 item {
-                    var selectedStu by remember(students) { mutableStateOf(students.firstOrNull()) }
-                    var examTitle by remember { mutableStateOf("Final Term Examination") }
-                    val stuSubjects = remember(selectedStu, subjects) {
-                        selectedStu?.let { st ->
-                            subjects.filter { it.system == st.system && it.classLevel == st.classLevel && it.groupName == st.groupName }
-                        }.orEmpty()
-                    }
-                    val marksMap = remember(selectedStu?.id, stuSubjects.size) {
-                        mutableStateMapOf<String, String>().apply {
-                            stuSubjects.forEach { put(it.id, "0") }
-                        }
-                    }
-
                     if (students.isEmpty()) {
                         EmsEmptyState(
                             icon = Icons.Rounded.Description,
@@ -562,6 +927,7 @@ fun AcademicsScreen(
                             subtitle = "Enroll students first to build and share PDF report cards."
                         )
                     } else {
+                        val st = selectedRcStu
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -569,52 +935,212 @@ fun AcademicsScreen(
                                 .padding(EmsSpacing.md),
                             verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                         ) {
-                            EmsSectionHeader(title = "Report Card Builder")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Report Card Builder",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = p.text,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (st != null && rcActiveRows.isNotEmpty()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val stuCards = reportCards
+                                                .filter { it.studentId == st.id }
+                                                .sortedByDescending { it.createdAt }
+                                            var matched = 0
+                                            rcActiveRows.forEach { row ->
+                                                var found = false
+                                                for (rc in stuCards) {
+                                                    val arr = runCatching { JSONArray(rc.scoresJson) }.getOrNull() ?: continue
+                                                    for (i in 0 until arr.length()) {
+                                                        val obj = arr.optJSONObject(i) ?: continue
+                                                        val sId = obj.optString("subjectId")
+                                                        val sName = obj.optString("subjectName")
+                                                        if (sId == row.subjectId || sName.trim().equals(row.subjectName.trim(), ignoreCase = true)) {
+                                                            val isAbs = obj.optBoolean("isAbsent", false)
+                                                            val maxM = obj.optInt("maxMarks", row.maxMarks).coerceAtLeast(1)
+                                                            val obtM = obj.optInt("obtainedMarks", 0)
+                                                            val scaled = if (maxM != row.maxMarks) {
+                                                                ((obtM.toDouble() / maxM) * row.maxMarks).roundToInt()
+                                                            } else obtM
+                                                            rcAbsentMap[row.subjectId] = isAbs
+                                                            rcScoreMap[row.subjectId] = if (isAbs) "0" else scaled.coerceIn(0, row.maxMarks).toString()
+                                                            matched++
+                                                            found = true
+                                                            break
+                                                        }
+                                                    }
+                                                    if (found) break
+                                                }
+                                            }
+                                            onShowMessage(
+                                                if (matched > 0) "Auto-filled $matched subject mark(s) from saved tests."
+                                                else "No saved test scores found yet for ${st.name}."
+                                            )
+                                        },
+                                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(EmsSpacing.xxs))
+                                        Text("Auto-Fill", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                    }
+                                }
+                            }
+
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
                                 items(students, key = { it.id }) { s ->
                                     FilterChip(
-                                        selected = selectedStu?.id == s.id,
-                                        onClick = { selectedStu = s },
+                                        selected = st?.id == s.id,
+                                        onClick = {
+                                            if (selectedRcStuId != s.id) {
+                                                rcLoadedRows = null
+                                                rcLoadedStudentId = null
+                                                selectedRcStuId = s.id
+                                            }
+                                        },
                                         label = { Text(s.name, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
                                     )
                                 }
                             }
-                            EmsTextField(
-                                value = examTitle,
-                                onValueChange = { examTitle = it },
-                                label = "Exam Title",
-                                keyboardOptions = KeyboardOptions(
-                                    capitalization = KeyboardCapitalization.Words,
-                                    imeAction = ImeAction.Next
-                                )
-                            )
-                            if (stuSubjects.isEmpty()) {
+
+                            if (st != null) {
+                                val stSys = EducationSystem.fromString(st.system)
                                 Text(
-                                    text = "Add subjects for ${selectedStu?.classLevel ?: "this class"} in the Subjects tab first.",
+                                    text = "${stSys.shortLabel} · ${st.classLevel} (${st.groupName}) · Roll #${st.rollNo.ifBlank { "—" }}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = p.muted
                                 )
-                            } else {
-                                stuSubjects.forEach { sub ->
-                                    val curStr = marksMap[sub.id] ?: "0"
-                                    EmsTextField(
-                                        value = curStr,
-                                        onValueChange = { raw ->
-                                            val digits = raw.filter { it.isDigit() }
-                                            marksMap[sub.id] = if (digits.isEmpty()) "" else digits.toInt().coerceIn(0, sub.maxMarks).toString()
-                                        },
-                                        label = "${sub.name} (Max ${sub.maxMarks})",
-                                        keyboardOptions = KeyboardOptions(
-                                            keyboardType = KeyboardType.Number,
-                                            imeAction = ImeAction.Next
-                                        )
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+                                EmsTextField(
+                                    value = rcExamTitle,
+                                    onValueChange = { rcExamTitle = it },
+                                    label = "Exam Title",
+                                    modifier = Modifier.weight(1f),
+                                    keyboardOptions = KeyboardOptions(
+                                        capitalization = KeyboardCapitalization.Words,
+                                        imeAction = ImeAction.Next
                                     )
+                                )
+                                EmsTextField(
+                                    value = rcTermDate,
+                                    onValueChange = { rcTermDate = it },
+                                    label = "Result Date",
+                                    modifier = Modifier.weight(0.8f),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                                )
+                            }
+
+                            if (rcActiveRows.isEmpty()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                                    Text(
+                                        text = "Add subjects for ${st?.classLevel ?: "this class"} in the Subjects tab first.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = p.muted
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            if (st != null) {
+                                                val sSys = EducationSystem.fromString(st.system)
+                                                system = sSys
+                                                classLevel = st.classLevel
+                                                groupName = AcademicLevels.normalizeGroup(sSys, st.classLevel, st.groupName)
+                                            }
+                                            onChangeSubTab(3)
+                                        }
+                                    ) {
+                                        Text("Open Subjects Manager", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            } else {
+                                rcActiveRows.forEach { sub ->
+                                    val isAbs = rcAbsentMap[sub.subjectId] == true
+                                    val curStr = rcScoreMap[sub.subjectId] ?: "0"
+                                    val curNum = if (isAbs) 0 else (curStr.toIntOrNull() ?: 0).coerceIn(0, sub.maxMarks)
+                                    val subPct = if (sub.maxMarks > 0) (curNum.toDouble() / sub.maxMarks) * 100.0 else 0.0
+                                    val (subGrade, _) = AcademicLevels.calculateGrade(subPct)
+                                    val isFail = isAbs || curNum < sub.passingMarks
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                text = sub.subjectName,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = p.text,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "Max ${sub.maxMarks} · Pass ${sub.passingMarks} · " +
+                                                    if (isAbs) "AB" else "${"%.0f".format(subPct)}% ($subGrade)",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (isFail) p.bad else p.good
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .height(40.dp)
+                                                .clip(RoundedCornerShape(EmsRadius.sm))
+                                                .background(if (isAbs) p.bad else p.surfaceSubtle)
+                                                .border(EmsSize.borderThin, if (isAbs) p.bad else p.borderSubtle, RoundedCornerShape(EmsRadius.sm))
+                                                .clickable(role = Role.Checkbox) {
+                                                    val nextAbs = !isAbs
+                                                    rcAbsentMap[sub.subjectId] = nextAbs
+                                                    if (nextAbs) rcScoreMap[sub.subjectId] = "0"
+                                                }
+                                                .padding(horizontal = EmsSpacing.xs),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "AB",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = if (isAbs) p.accentInk else p.muted
+                                            )
+                                        }
+                                        OutlinedTextField(
+                                            value = if (isAbs) "0" else curStr,
+                                            enabled = !isAbs,
+                                            onValueChange = { raw ->
+                                                val digits = raw.filter { it.isDigit() }
+                                                rcScoreMap[sub.subjectId] = if (digits.isEmpty()) "" else digits.toInt().coerceIn(0, sub.maxMarks).toString()
+                                                rcAbsentMap[sub.subjectId] = false
+                                            },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(
+                                                keyboardType = KeyboardType.Number,
+                                                imeAction = ImeAction.Next
+                                            ),
+                                            modifier = Modifier.width(78.dp),
+                                            shape = RoundedCornerShape(EmsRadius.sm)
+                                        )
+                                    }
                                 }
 
-                                val totalMax = stuSubjects.sumOf { it.maxMarks }.coerceAtLeast(1)
-                                val totalObt = stuSubjects.sumOf { (marksMap[it.id]?.toIntOrNull() ?: 0).coerceIn(0, it.maxMarks) }
+                                val totalMax = rcActiveRows.sumOf { it.maxMarks }.coerceAtLeast(1)
+                                val totalObt = rcActiveRows.sumOf {
+                                    if (rcAbsentMap[it.subjectId] == true) 0
+                                    else (rcScoreMap[it.subjectId]?.toIntOrNull() ?: 0).coerceIn(0, it.maxMarks)
+                                }
+                                val anyFailed = rcActiveRows.any {
+                                    val isAbs = rcAbsentMap[it.subjectId] == true
+                                    val obt = (rcScoreMap[it.subjectId]?.toIntOrNull() ?: 0).coerceIn(0, it.maxMarks)
+                                    isAbs || obt < it.passingMarks
+                                }
                                 val pct = (totalObt.toDouble() / totalMax) * 100.0
-                                val (grade, _) = AcademicLevels.calculateGrade(pct)
+                                val (grade, baseRemarks) = AcademicLevels.calculateGrade(pct)
+                                val finalRemarks = if (anyFailed) "Subject(s) need attention — $baseRemarks" else baseRemarks
 
                                 EmsDivider()
                                 Row(
@@ -622,41 +1148,48 @@ fun AcademicsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text("Total: $totalObt / $totalMax", style = MaterialTheme.typography.titleSmall, color = p.text)
-                                    Text("${"%.1f".format(pct)}% ($grade)", style = MaterialTheme.typography.titleSmall, color = p.accent)
+                                    Text(
+                                        text = "${"%.1f".format(pct)}% ($grade)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (anyFailed) p.warn else p.accent
+                                    )
                                 }
 
                                 Button(
                                     onClick = {
-                                        val st = selectedStu ?: return@Button
-                                        val (_, remarks) = AcademicLevels.calculateGrade(pct)
+                                        val targetStu = st ?: return@Button
                                         val arr = JSONArray().apply {
-                                            stuSubjects.forEach { sub ->
+                                            rcActiveRows.forEach { sub ->
+                                                val isAbs = rcAbsentMap[sub.subjectId] == true
+                                                val obt = if (isAbs) 0 else (rcScoreMap[sub.subjectId]?.toIntOrNull() ?: 0).coerceIn(0, sub.maxMarks)
                                                 put(JSONObject().apply {
-                                                    put("subjectId", sub.id)
-                                                    put("subjectName", sub.name)
+                                                    put("subjectId", sub.subjectId)
+                                                    put("subjectName", sub.subjectName)
                                                     put("maxMarks", sub.maxMarks)
-                                                    put("obtainedMarks", marksMap[sub.id]?.toIntOrNull() ?: 0)
+                                                    put("passingMarks", sub.passingMarks)
+                                                    put("obtainedMarks", obt)
+                                                    put("isAbsent", isAbs)
                                                 })
                                             }
                                         }
                                         val card = ReportCardEntity(
                                             id = AcademicLevels.newId("rc"),
-                                            studentId = st.id,
-                                            examTitle = examTitle.trim().ifBlank { "Examination" },
-                                            termDate = AcademicLevels.todayIso(),
+                                            studentId = targetStu.id,
+                                            examTitle = rcExamTitle.trim().ifBlank { "Examination" },
+                                            termDate = rcTermDate.trim().ifBlank { AcademicLevels.todayIso() },
                                             scoresJson = arr.toString(),
                                             totalMax = totalMax,
                                             totalObtained = totalObt,
                                             percentage = pct,
                                             grade = grade,
-                                            remarks = remarks,
+                                            remarks = finalRemarks,
                                             createdAt = System.currentTimeMillis()
                                         )
                                         onSaveReportCard(card)
-                                        onShowMessage("Report card saved for ${st.name}.")
+                                        onShowMessage("Report card saved for ${targetStu.name}.")
                                         runCatching {
-                                            val pdf = EmsPdfGenerator.generateReportCard(context, branding, st, card)
-                                            EmsPdfGenerator.sharePdf(context, pdf, "${st.name} Report Card")
+                                            val pdf = EmsPdfGenerator.generateReportCard(context, branding, targetStu, card, attendance)
+                                            EmsPdfGenerator.sharePdf(context, pdf, "${targetStu.name} Report Card")
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = EmsSize.buttonHeight),
@@ -670,19 +1203,145 @@ fun AcademicsScreen(
                         }
                     }
                 }
+
+                if (reportCards.isNotEmpty()) {
+                    val filteredHistory = reportCards.filter { rc ->
+                        val arrLen = runCatching { JSONArray(rc.scoresJson).length() }.getOrDefault(0)
+                        when (rcHistoryFilter) {
+                            "report" -> arrLen > 1
+                            "test" -> arrLen <= 1
+                            else -> true
+                        }
+                    }.sortedByDescending { it.createdAt }
+
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .crystalGlass(p, EmsRadius.lg)
+                                .padding(EmsSpacing.md),
+                            verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
+                        ) {
+                            EmsSectionHeader(title = "Saved Results & Report Cards", trailing = "${filteredHistory.size}")
+                            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                                listOf("all" to "All", "report" to "Report Cards", "test" to "Test Results").forEach { (id, lbl) ->
+                                    FilterChip(
+                                        selected = rcHistoryFilter == id,
+                                        onClick = { rcHistoryFilter = id },
+                                        label = { Text(lbl, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    items(filteredHistory, key = { it.id }) { rc ->
+                        val st = students.firstOrNull { it.id == rc.studentId }
+                        if (st != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .crystalGlass(p, EmsRadius.md)
+                                    .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "${st.name} — ${rc.examTitle}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = p.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${rc.termDate} · ${rc.totalObtained}/${rc.totalMax} (${"%.1f".format(rc.percentage)}%) · Grade ${rc.grade}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = p.muted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                TextButton(
+                                    onClick = {
+                                        val parsedRows = mutableListOf<RcDraftRow>()
+                                        val arr = runCatching { JSONArray(rc.scoresJson) }.getOrNull() ?: JSONArray()
+                                        rcScoreMap.clear()
+                                        rcAbsentMap.clear()
+                                        for (i in 0 until arr.length()) {
+                                            val obj = arr.optJSONObject(i) ?: continue
+                                            val sid = obj.optString("subjectId").ifBlank { "sub_$i" }
+                                            val sname = obj.optString("subjectName", "Subject")
+                                            val maxM = obj.optInt("maxMarks", 100).coerceAtLeast(1)
+                                            val passM = obj.optInt("passingMarks", (maxM * 0.4).roundToInt())
+                                            val isAbs = obj.optBoolean("isAbsent", false)
+                                            val obt = obj.optInt("obtainedMarks", 0)
+                                            parsedRows += RcDraftRow(sid, sname, maxM, passM)
+                                            rcScoreMap[sid] = if (isAbs) "0" else obt.toString()
+                                            rcAbsentMap[sid] = isAbs
+                                        }
+                                        rcLoadedStudentId = st.id
+                                        selectedRcStuId = st.id
+                                        rcExamTitle = rc.examTitle
+                                        rcTermDate = rc.termDate
+                                        rcLoadedRows = parsedRows
+                                        onShowMessage("Loaded \"${rc.examTitle}\" for ${st.name}.")
+                                    },
+                                    contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                                    modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                ) {
+                                    Text("Edit", style = MaterialTheme.typography.labelMedium)
+                                }
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            val pdf = EmsPdfGenerator.generateReportCard(context, branding, st, rc, attendance)
+                                            EmsPdfGenerator.openPdfPreview(context, pdf)
+                                        }.onFailure {
+                                            onShowMessage("Could not open Report Card PDF.")
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                                    modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                ) {
+                                    Text("PDF", style = MaterialTheme.typography.labelMedium)
+                                }
+                                IconButton(
+                                    onClick = { deleteReportCandidate = rc },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = p.bad, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // 3: SUBJECTS MANAGER
             3 -> {
                 item {
-                    Button(
-                        onClick = { editingSubject = null; showAddSubj = true },
-                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = EmsSize.buttonHeight),
-                        shape = RoundedCornerShape(EmsRadius.md)
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                        Spacer(Modifier.width(EmsSpacing.xs))
-                        Text("Add Subject for $classLevel", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { editingSubject = null; showAddSubj = true },
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight),
+                            shape = RoundedCornerShape(EmsRadius.md),
+                            contentPadding = PaddingValues(horizontal = EmsSpacing.sm)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                            Spacer(Modifier.width(EmsSpacing.xxs))
+                            Text("Add Subject", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = ::loadBoardSubjects,
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight),
+                            shape = RoundedCornerShape(EmsRadius.md),
+                            contentPadding = PaddingValues(horizontal = EmsSpacing.sm)
+                        ) {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
+                            Spacer(Modifier.width(EmsSpacing.xxs))
+                            Text("Load ${system.shortLabel}", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 if (matchingSubjects.isEmpty()) {
@@ -690,11 +1349,14 @@ fun AcademicsScreen(
                         EmsEmptyState(
                             icon = Icons.Rounded.MenuBook,
                             title = "No subjects configured",
-                            subtitle = "Add subjects for $classLevel ($groupName) to build papers and report cards."
+                            subtitle = "Tap \"Load Board Subjects\" to populate standard ${system.shortLabel} subjects for $classLevel ($groupName), or add them manually.",
+                            actionLabel = "Load Board Subjects",
+                            onAction = ::loadBoardSubjects
                         )
                     }
                 } else {
                     items(matchingSubjects, key = { it.id }) { sub ->
+                        val passMarks = (sub.maxMarks * 0.4).roundToInt()
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -704,7 +1366,7 @@ fun AcademicsScreen(
                         ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(sub.name, style = MaterialTheme.typography.titleSmall, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Max Marks: ${sub.maxMarks}", style = MaterialTheme.typography.bodySmall, color = p.muted)
+                                Text("Max Marks: ${sub.maxMarks} · Pass: $passMarks", style = MaterialTheme.typography.bodySmall, color = p.muted)
                             }
                             TextButton(
                                 onClick = { editingSubject = sub; showAddSubj = true },
@@ -721,7 +1383,7 @@ fun AcademicsScreen(
         }
     }
 
-    // Add / Edit Subject Dialog (Keyboard-Safe)
+    // Add / Edit Subject Dialog
     if (showAddSubj) {
         var sName by remember(editingSubject) { mutableStateOf(editingSubject?.name ?: "") }
         var maxM by remember(editingSubject) { mutableStateOf(editingSubject?.maxMarks?.toString() ?: "100") }
@@ -729,7 +1391,7 @@ fun AcademicsScreen(
 
         EmsFormDialog(
             title = if (editingSubject == null) "Add Subject" else "Edit Subject",
-            subtitle = "$classLevel ($groupName)",
+            subtitle = "${system.shortLabel} · $classLevel ($groupName)",
             confirmLabel = "Save",
             onDismiss = { showAddSubj = false },
             onConfirm = {
@@ -772,7 +1434,7 @@ fun AcademicsScreen(
         }
     }
 
-    // Add / Edit Paper Dialog (Keyboard-Safe)
+    // Add / Edit Paper Dialog
     if (showPaperForm) {
         val editing = editingPaper
         var examType by remember(editing) { mutableStateOf(editing?.examType ?: "Monthly Test") }
@@ -787,7 +1449,8 @@ fun AcademicsScreen(
             mutableStateOf((editing?.totalMarks ?: matchingSubjects.firstOrNull()?.maxMarks ?: 100).toString())
         }
         var passingMarks by remember(editing) {
-            mutableStateOf((editing?.passingMarks ?: 40).toString())
+            val m = editing?.totalMarks ?: matchingSubjects.firstOrNull()?.maxMarks ?: 100
+            mutableStateOf((editing?.passingMarks ?: (m * 0.4).roundToInt()).toString())
         }
         var syllabus by remember(editing) { mutableStateOf(editing?.syllabus ?: "") }
         var status by remember(editing) { mutableStateOf(editing?.status ?: "Scheduled") }
@@ -795,14 +1458,14 @@ fun AcademicsScreen(
 
         EmsFormDialog(
             title = if (editing == null) "Schedule Paper" else "Edit Paper",
-            subtitle = "$classLevel ($groupName)",
+            subtitle = "${system.shortLabel} · $classLevel ($groupName)",
             confirmLabel = "Save Paper",
             onDismiss = { showPaperForm = false },
             onConfirm = {
                 attemptedSubmit = true
                 if (subjectName.isBlank()) return@EmsFormDialog
                 val tot = (totalMarks.toIntOrNull() ?: 100).coerceAtLeast(1)
-                val pass = (passingMarks.toIntOrNull() ?: 40).coerceIn(0, tot)
+                val pass = (passingMarks.toIntOrNull() ?: (tot * 0.4).roundToInt()).coerceIn(0, tot)
                 onUpsertSchedule(
                     ExamScheduleEntity(
                         id = editing?.id ?: AcademicLevels.newId("sch"),
@@ -829,12 +1492,12 @@ fun AcademicsScreen(
         ) {
             Text("Category", style = MaterialTheme.typography.labelMedium, color = p.muted)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
-                items(EXAM_TYPES) { type ->
+                items(AcademicLevels.examTypes) { type ->
                     FilterChip(
                         selected = examType == type,
                         onClick = {
                             examType = type
-                            if (editing == null && (title.isBlank() || title in EXAM_TYPES)) {
+                            if (editing == null && (title.isBlank() || title in AcademicLevels.examTypes)) {
                                 title = type
                             }
                         },
@@ -853,7 +1516,7 @@ fun AcademicsScreen(
                                 subjectId = sub.id
                                 subjectName = sub.name
                                 totalMarks = sub.maxMarks.toString()
-                                passingMarks = kotlin.math.round(sub.maxMarks * 0.4).toInt().toString()
+                                passingMarks = (sub.maxMarks * 0.4).roundToInt().toString()
                             },
                             label = { Text("${sub.name} (${sub.maxMarks})", style = MaterialTheme.typography.labelSmall, maxLines = 1) }
                         )
@@ -886,7 +1549,14 @@ fun AcademicsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
                 EmsTextField(
                     value = totalMarks,
-                    onValueChange = { totalMarks = it.filter { ch -> ch.isDigit() } },
+                    onValueChange = { raw ->
+                        val digits = raw.filter { ch -> ch.isDigit() }
+                        totalMarks = digits
+                        val num = digits.toIntOrNull()
+                        if (num != null && num > 0) {
+                            passingMarks = (num * 0.4).roundToInt().toString()
+                        }
+                    },
                     label = "Total Marks",
                     modifier = Modifier.weight(1f),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
@@ -915,18 +1585,24 @@ fun AcademicsScreen(
         }
     }
 
-    // Paper Marks Entry Dialog (Keyboard-Safe)
+    // Paper Marks Entry Dialog with AB Toggle & Live Summary
     marksEntryPaper?.let { paper ->
+        val pSys = EducationSystem.fromString(paper.system)
+        val pGrp = AcademicLevels.normalizeGroup(pSys, paper.classLevel, paper.groupName)
         val enrolled = remember(paper.id, students) {
             students.filter {
-                it.system == paper.system && it.classLevel == paper.classLevel && it.groupName == paper.groupName
+                EducationSystem.fromString(it.system) == pSys &&
+                    it.classLevel == paper.classLevel &&
+                    AcademicLevels.normalizeGroup(pSys, paper.classLevel, it.groupName) == pGrp
             }
         }
-        val scoreMap = remember(paper.id, enrolled.size, reportCards.size) {
+        val scoreMap = remember(paper.id) {
             mutableStateMapOf<String, String>().apply {
                 enrolled.forEach { st ->
                     val existingCard = reportCards.firstOrNull {
-                        it.studentId == st.id && it.examTitle == paper.title && it.termDate == paper.date
+                        it.studentId == st.id &&
+                            (it.examTitle == "${paper.title} — ${paper.subjectName}" || it.examTitle == paper.title) &&
+                            it.termDate == paper.date
                     }
                     var initialScore = ""
                     if (existingCard != null) {
@@ -945,45 +1621,88 @@ fun AcademicsScreen(
                 }
             }
         }
+        val absentMap = remember(paper.id) {
+            mutableStateMapOf<String, Boolean>().apply {
+                enrolled.forEach { st ->
+                    val existingCard = reportCards.firstOrNull {
+                        it.studentId == st.id &&
+                            (it.examTitle == "${paper.title} — ${paper.subjectName}" || it.examTitle == paper.title) &&
+                            it.termDate == paper.date
+                    }
+                    var initialAbsent = false
+                    if (existingCard != null) {
+                        runCatching {
+                            val arr = JSONArray(existingCard.scoresJson)
+                            for (i in 0 until arr.length()) {
+                                val o = arr.getJSONObject(i)
+                                if (o.optString("subjectName") == paper.subjectName) {
+                                    initialAbsent = o.optBoolean("isAbsent", false)
+                                    break
+                                }
+                            }
+                        }
+                    }
+                    put(st.id, initialAbsent)
+                }
+            }
+        }
+
+        val maxM = paper.totalMarks.coerceAtLeast(1)
+        val appeared = enrolled.filter { absentMap[it.id] != true }
+        val absCount = enrolled.size - appeared.size
+        val passCount = appeared.count { (scoreMap[it.id]?.toIntOrNull() ?: 0) >= paper.passingMarks }
+        val highest = appeared.maxOfOrNull { scoreMap[it.id]?.toIntOrNull() ?: 0 } ?: 0
+        val avgPct = if (appeared.isNotEmpty()) {
+            appeared.sumOf { ((scoreMap[it.id]?.toIntOrNull() ?: 0).toDouble() / maxM) * 100.0 } / appeared.size
+        } else 0.0
 
         EmsFormDialog(
             title = "Marks: ${paper.subjectName}",
-            subtitle = "${paper.classLevel} (${paper.groupName}) · Max ${paper.totalMarks} / Pass ${paper.passingMarks}",
+            subtitle = "${paper.classLevel} ($pGrp) · Max $maxM (Pass ${paper.passingMarks})",
             confirmLabel = "Save & Result PDF",
             showConfirm = enrolled.isNotEmpty(),
             onDismiss = { marksEntryPaper = null },
             onConfirm = {
-                val results = mutableListOf<Triple<StudentEntity, Int, Boolean>>()
+                val results = mutableListOf<EmsPdfGenerator.TestResultPdfRow>()
                 enrolled.forEach { st ->
-                    val obt = (scoreMap[st.id]?.toIntOrNull() ?: 0).coerceIn(0, paper.totalMarks)
-                    val pct = if (paper.totalMarks > 0) (obt.toDouble() / paper.totalMarks) * 100.0 else 0.0
-                    val (grade, remarks) = AcademicLevels.calculateGrade(pct)
+                    val isAbs = absentMap[st.id] == true
+                    val obt = if (isAbs) 0 else (scoreMap[st.id]?.toIntOrNull() ?: 0).coerceIn(0, maxM)
+                    val pct = (obt.toDouble() / maxM) * 100.0
+                    val (grade, remarks) = if (isAbs) "AB" to "Absent in Examination" else AcademicLevels.calculateGrade(pct)
+                    val passed = !isAbs && obt >= paper.passingMarks
                     val arr = JSONArray().apply {
                         put(JSONObject().apply {
                             put("subjectId", paper.subjectId.ifBlank { paper.subjectName })
                             put("subjectName", paper.subjectName)
-                            put("maxMarks", paper.totalMarks)
+                            put("maxMarks", maxM)
+                            put("passingMarks", paper.passingMarks)
                             put("obtainedMarks", obt)
+                            put("isAbsent", isAbs)
                         })
                     }
                     onSaveReportCard(
                         ReportCardEntity(
                             id = AcademicLevels.newId("rc"),
                             studentId = st.id,
-                            examTitle = paper.title,
+                            examTitle = "${paper.title} — ${paper.subjectName}",
                             termDate = paper.date,
                             scoresJson = arr.toString(),
-                            totalMax = paper.totalMarks,
+                            totalMax = maxM,
                             totalObtained = obt,
                             percentage = pct,
                             grade = grade,
-                            remarks = remarks,
+                            remarks = if (isAbs) "Absent" else "${if (passed) "Passed" else "Failed"} ($remarks)",
                             createdAt = System.currentTimeMillis()
                         )
                     )
-                    results += Triple(st, obt, obt >= paper.passingMarks)
+                    results += EmsPdfGenerator.TestResultPdfRow(
+                        student = st,
+                        obtainedMarks = obt,
+                        passed = passed,
+                        isAbsent = isAbs
+                    )
                 }
-                if (paper.status == "Scheduled") {
+                if (paper.status != "Completed") {
                     onUpsertSchedule(paper.copy(status = "Completed"))
                 }
                 onShowMessage("Marks saved for ${results.size} student(s).")
@@ -996,18 +1715,33 @@ fun AcademicsScreen(
         ) {
             if (enrolled.isEmpty()) {
                 Text(
-                    text = "No students enrolled in ${paper.classLevel} (${paper.groupName}) yet.",
+                    text = "No students enrolled in ${paper.classLevel} ($pGrp) yet.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = p.bad
                 )
             } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(EmsRadius.sm))
+                        .background(p.surfaceSubtle)
+                        .padding(vertical = EmsSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AttStatCol("Appeared", "${appeared.size}/${enrolled.size}", p.text, Modifier.weight(1f))
+                    AttStatCol("Passed", "$passCount", p.good, Modifier.weight(1f))
+                    AttStatCol("Absent", "$absCount", p.bad, Modifier.weight(1f))
+                    AttStatCol("Avg / Hi", "${avgPct.roundToInt()}% / $highest", p.accent, Modifier.weight(1f))
+                }
+
                 enrolled.forEachIndexed { idx, st ->
+                    val isAbs = absentMap[st.id] == true
                     val curStr = scoreMap[st.id] ?: ""
                     val curNum = curStr.toIntOrNull() ?: 0
-                    val passed = curStr.isNotBlank() && curNum >= paper.passingMarks
+                    val passed = !isAbs && curStr.isNotBlank() && curNum >= paper.passingMarks
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         EmsAvatar(name = st.name, imagePath = st.photoPath, size = EmsSize.avatarSm)
@@ -1020,25 +1754,55 @@ fun AcademicsScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Roll #${st.rollNo.ifBlank { "—" }}" +
-                                    if (curStr.isNotBlank()) (if (passed) " · Pass" else " · Fail") else "",
+                                text = "Roll #${st.rollNo.ifBlank { "—" }}" + when {
+                                    isAbs -> " · Absent"
+                                    curStr.isNotBlank() -> if (passed) " · Pass" else " · Fail"
+                                    else -> ""
+                                },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (curStr.isBlank()) p.muted else if (passed) p.good else p.bad
+                                color = when {
+                                    isAbs -> p.warn
+                                    curStr.isBlank() -> p.muted
+                                    passed -> p.good
+                                    else -> p.bad
+                                }
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(EmsRadius.sm))
+                                .background(if (isAbs) p.warn else p.surfaceSubtle)
+                                .border(EmsSize.borderThin, if (isAbs) p.warn else p.borderSubtle, RoundedCornerShape(EmsRadius.sm))
+                                .clickable(role = Role.Checkbox) {
+                                    val nextAbs = !isAbs
+                                    absentMap[st.id] = nextAbs
+                                    if (nextAbs) scoreMap[st.id] = "0"
+                                }
+                                .padding(horizontal = EmsSpacing.xs),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "AB",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (isAbs) p.accentInk else p.muted
                             )
                         }
                         OutlinedTextField(
-                            value = curStr,
+                            value = if (isAbs) "0" else curStr,
+                            enabled = !isAbs,
                             onValueChange = { raw ->
                                 val digits = raw.filter { it.isDigit() }
-                                scoreMap[st.id] = if (digits.isEmpty()) "" else digits.toInt().coerceIn(0, paper.totalMarks).toString()
+                                scoreMap[st.id] = if (digits.isEmpty()) "" else digits.toInt().coerceIn(0, maxM).toString()
+                                absentMap[st.id] = false
                             },
-                            placeholder = { Text("0–${paper.totalMarks}", style = MaterialTheme.typography.bodySmall) },
+                            placeholder = { Text("0–$maxM", style = MaterialTheme.typography.bodySmall) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = if (idx < enrolled.lastIndex) ImeAction.Next else ImeAction.Done
                             ),
-                            modifier = Modifier.width(88.dp),
+                            modifier = Modifier.width(78.dp),
                             shape = RoundedCornerShape(EmsRadius.sm)
                         )
                     }
@@ -1046,6 +1810,20 @@ fun AcademicsScreen(
                 }
             }
         }
+    }
+
+    if (confirmClearAtt) {
+        EmsConfirmDialog(
+            title = "Clear Day Attendance?",
+            message = "Remove marked attendance on $attDate for $classLevel ($groupName)?",
+            confirmLabel = "Clear Day",
+            onDismiss = { confirmClearAtt = false },
+            onConfirm = {
+                onClearAttendanceForDate(attDate, matchingStudents.map { it.id })
+                onShowMessage("Cleared attendance on $attDate.")
+                confirmClearAtt = false
+            }
+        )
     }
 
     deletePaperCandidate?.let { paper ->
@@ -1075,6 +1853,20 @@ fun AcademicsScreen(
             }
         )
     }
+
+    deleteReportCandidate?.let { rc ->
+        EmsConfirmDialog(
+            title = "Delete Report Card?",
+            message = "Delete \"${rc.examTitle}\" from saved results?",
+            confirmLabel = "Delete",
+            onDismiss = { deleteReportCandidate = null },
+            onConfirm = {
+                onDeleteReportCard(rc.id)
+                onShowMessage("Report card deleted.")
+                deleteReportCandidate = null
+            }
+        )
+    }
 }
 
 @Composable
@@ -1087,5 +1879,18 @@ private fun PaperStatColumn(label: String, value: String, color: Color, modifier
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = p.muted, maxLines = 1)
         Text(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = color, maxLines = 1)
+    }
+}
+
+@Composable
+private fun AttStatCol(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    val p = LocalGlassPalette.current
+    Column(
+        modifier = modifier.padding(horizontal = EmsSpacing.xxs),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

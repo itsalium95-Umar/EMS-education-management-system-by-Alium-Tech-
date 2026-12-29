@@ -1,4 +1,4 @@
-import { EMSDatabase, ThemeSkin } from '../types';
+import { EMSDatabase, ThemeSkin, normalizeEducationSystem } from '../types';
 
 const DB_NAME = 'ems_offline_db';
 const DB_VERSION = 1;
@@ -82,7 +82,7 @@ function sanitizeDatabase(raw: Partial<EMSDatabase> | null | undefined): EMSData
     version: 1,
     settings: {
       theme: raw.settings?.theme ? normalizeTheme(raw.settings.theme) : base.settings.theme,
-      defaultSystem: raw.settings?.defaultSystem || base.settings.defaultSystem,
+      defaultSystem: normalizeEducationSystem(raw.settings?.defaultSystem),
       branding: {
         name: raw.settings?.branding?.name ?? base.settings.branding.name,
         tagline: raw.settings?.branding?.tagline ?? base.settings.branding.tagline,

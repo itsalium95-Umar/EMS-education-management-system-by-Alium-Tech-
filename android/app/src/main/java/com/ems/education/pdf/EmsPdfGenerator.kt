@@ -25,101 +25,111 @@ object EmsPdfGenerator {
         reportCards: List<ReportCardEntity>
     ): File {
         val doc = PdfDocument()
-        var pageNum = 1
-        var pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create()
-        var page = doc.startPage(pageInfo)
-        var canvas = page.canvas
+        try {
+            var pageNum = 1
+            var page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+            var canvas = page.canvas
+            val sysLabel = EducationSystem.fromString(student.system).shortLabel
 
-        var y = drawHeader(canvas, branding, "STUDENT FULL RECORD", "Roll #${student.rollNo.ifBlank { "N/A" }} | ${student.system}")
+            var y = drawHeader(canvas, branding, "STUDENT FULL RECORD", "Roll #${student.rollNo.ifBlank { "N/A" }} | $sysLabel")
 
-        // Bio card
-        val boxPaint = Paint().apply { color = Color.rgb(248, 250, 252) }
-        val borderPaint = Paint().apply {
-            color = Color.rgb(203, 213, 225)
-            style = Paint.Style.STROKE
-            strokeWidth = 1f
-        }
-        canvas.drawRoundRect(36f, y, A4_WIDTH - 36f, y + 108f, 8f, 8f, boxPaint)
-        canvas.drawRoundRect(36f, y, A4_WIDTH - 36f, y + 108f, 8f, 8f, borderPaint)
-
-        // Student Photo
-        val photoDrawn = drawImageFile(canvas, student.photoPath, 46f, y + 12f, 76f, 84f)
-        if (!photoDrawn) {
-            val phPaint = Paint().apply { color = Color.rgb(226, 232, 240) }
-            canvas.drawRoundRect(46f, y + 12f, 122f, y + 96f, 6f, 6f, phPaint)
-            val initPaint = textPaint(24f, true, Color.rgb(71, 85, 105)).apply { textAlign = Paint.Align.CENTER }
-            canvas.drawText(student.name.take(1).uppercase(), 84f, y + 62f, initPaint)
-        }
-
-        val infoX = 136f
-        canvas.drawText(student.name, infoX, y + 26f, textPaint(15f, true, Color.rgb(15, 23, 42)))
-        canvas.drawText("Class: ${student.classLevel} (${student.groupName})  |  System: ${student.system}", infoX, y + 44f, textPaint(10f, false, Color.rgb(51, 65, 85)))
-        canvas.drawText("Roll No: ${student.rollNo.ifBlank { "-" }}  |  Monthly Fee: Rs ${student.monthlyFee}", infoX, y + 60f, textPaint(10f, false, Color.rgb(51, 65, 85)))
-        canvas.drawText("Guardian: ${student.guardianName.ifBlank { "-" }}  |  Phone: ${student.guardianPhone}", infoX, y + 76f, textPaint(10f, false, Color.rgb(51, 65, 85)))
-        canvas.drawText("Address: ${student.address.ifBlank { "-" }}", infoX, y + 92f, textPaint(10f, false, Color.rgb(51, 65, 85)))
-        y += 124f
-
-        // Attendance Summary
-        val stAtt = attendance.filter { it.studentId == student.id }
-        val pCount = stAtt.count { it.status == "P" }
-        val aCount = stAtt.count { it.status == "A" }
-        val lCount = stAtt.count { it.status == "L" }
-        val pct = if (stAtt.isNotEmpty()) (((pCount + lCount * 0.5) / stAtt.size) * 100).toInt() else 0
-
-        y = drawSectionTitle(canvas, y, "1. Attendance Summary")
-        canvas.drawText("Present: $pCount   |   Absent: $aCount   |   Late: $lCount   |   Rate: $pct%", 40f, y + 14f, textPaint(11f, true, Color.rgb(15, 23, 42)))
-        y += 32f
-
-        // Fee History
-        val stFees = fees.filter { it.studentId == student.id }.sortedByDescending { it.paidDate }
-        val totalPaid = stFees.sumOf { it.amount }
-        y = drawSectionTitle(canvas, y, "2. Fee History (Total Paid: Rs $totalPaid)")
-        if (stFees.isEmpty()) {
-            canvas.drawText("No fee payments recorded yet.", 40f, y + 14f, textPaint(10f, false, Color.rgb(100, 116, 139)))
-            y += 28f
-        } else {
-            for (f in stFees.take(12)) {
-                if (y > A4_HEIGHT - 80) {
-                    doc.finishPage(page)
-                    pageNum++
-                    pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create()
-                    page = doc.startPage(pageInfo)
-                    canvas = page.canvas
-                    y = drawHeader(canvas, branding, "STUDENT FULL RECORD", student.name)
-                }
-                canvas.drawText("${f.receiptNo}  |  ${f.month}  |  ${f.paidDate}  |  ${f.method}", 40f, y + 12f, textPaint(10f, false, Color.rgb(30, 41, 59)))
-                canvas.drawText("Rs ${f.amount}", A4_WIDTH - 40f, y + 12f, textPaint(10f, true, Color.rgb(22, 163, 74)).apply { textAlign = Paint.Align.RIGHT })
-                y += 18f
+            val boxPaint = Paint().apply { color = Color.rgb(248, 250, 252) }
+            val borderPaint = Paint().apply {
+                color = Color.rgb(203, 213, 225)
+                style = Paint.Style.STROKE
+                strokeWidth = 1f
             }
-            y += 10f
-        }
+            canvas.drawRoundRect(36f, y, A4_WIDTH - 36f, y + 108f, 8f, 8f, boxPaint)
+            canvas.drawRoundRect(36f, y, A4_WIDTH - 36f, y + 108f, 8f, 8f, borderPaint)
 
-        // Exam Results
-        val stReports = reportCards.filter { it.studentId == student.id }
-        y = drawSectionTitle(canvas, y, "3. Exam & Report Card Results")
-        if (stReports.isEmpty()) {
-            canvas.drawText("No report cards saved yet.", 40f, y + 14f, textPaint(10f, false, Color.rgb(100, 116, 139)))
-        } else {
-            for (rc in stReports) {
-                if (y > A4_HEIGHT - 90) {
-                    doc.finishPage(page)
-                    pageNum++
-                    pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create()
-                    page = doc.startPage(pageInfo)
-                    canvas = page.canvas
-                    y = drawHeader(canvas, branding, "STUDENT FULL RECORD", student.name)
-                }
-                canvas.drawText(
-                    "${rc.examTitle} (${rc.termDate}) — ${rc.totalObtained}/${rc.totalMax} (${String.format(Locale.US, "%.1f", rc.percentage)}%) | Grade ${rc.grade}",
-                    40f, y + 14f, textPaint(10.5f, true, Color.rgb(15, 23, 42))
-                )
-                y += 22f
+            val photoDrawn = drawImageFile(canvas, student.photoPath, 46f, y + 12f, 76f, 84f)
+            if (!photoDrawn) {
+                val phPaint = Paint().apply { color = Color.rgb(226, 232, 240) }
+                canvas.drawRoundRect(46f, y + 12f, 122f, y + 96f, 6f, 6f, phPaint)
+                val initPaint = textPaint(24f, true, Color.rgb(71, 85, 105)).apply { textAlign = Paint.Align.CENTER }
+                canvas.drawText(student.name.take(1).uppercase().ifBlank { "S" }, 84f, y + 62f, initPaint)
             }
-        }
 
-        drawFooter(canvas, branding, pageNum)
-        doc.finishPage(page)
-        return writePdfFile(context, doc, "${safeName(student.name)}_Full_Record.pdf")
+            val infoX = 136f
+            canvas.drawText(student.name.take(36), infoX, y + 26f, textPaint(15f, true, Color.rgb(15, 23, 42)))
+            canvas.drawText("Class: ${student.classLevel} (${student.groupName})  |  $sysLabel", infoX, y + 44f, textPaint(10f, false, Color.rgb(51, 65, 85)))
+            canvas.drawText("Roll No: ${student.rollNo.ifBlank { "-" }}  |  Monthly Fee: Rs ${student.monthlyFee}", infoX, y + 60f, textPaint(10f, false, Color.rgb(51, 65, 85)))
+            canvas.drawText("Guardian: ${student.guardianName.ifBlank { "-" }}  |  Phone: ${student.guardianPhone}", infoX, y + 76f, textPaint(10f, false, Color.rgb(51, 65, 85)))
+            canvas.drawText("Address: ${student.address.ifBlank { "-" }.take(46)}", infoX, y + 92f, textPaint(10f, false, Color.rgb(51, 65, 85)))
+            y += 124f
+
+            // Attendance Summary
+            val stAtt = attendance.filter { it.studentId == student.id }
+            val pCount = stAtt.count { it.status == "P" }
+            val aCount = stAtt.count { it.status == "A" }
+            val lCount = stAtt.count { it.status == "L" }
+            val pct = if (stAtt.isNotEmpty()) (((pCount + lCount * 0.5) / stAtt.size) * 100).toInt() else 0
+
+            y = drawSectionTitle(canvas, y, "1. Attendance Summary")
+            canvas.drawText("Present: $pCount   |   Absent: $aCount   |   Late: $lCount   |   Rate: $pct%", 40f, y + 14f, textPaint(11f, true, Color.rgb(15, 23, 42)))
+            y += 32f
+
+            // Fee History
+            val stFees = fees.filter { it.studentId == student.id }.sortedByDescending { it.paidDate }
+            val totalPaid = stFees.sumOf { it.amount }
+            y = drawSectionTitle(canvas, y, "2. Fee History (Total Paid: Rs $totalPaid)")
+            if (stFees.isEmpty()) {
+                canvas.drawText("No fee payments recorded yet.", 40f, y + 14f, textPaint(10f, false, Color.rgb(100, 116, 139)))
+                y += 28f
+            } else {
+                for (f in stFees) {
+                    if (y > A4_HEIGHT - 80) {
+                        drawFooter(canvas, branding, pageNum)
+                        doc.finishPage(page)
+                        pageNum++
+                        page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+                        canvas = page.canvas
+                        y = drawHeader(canvas, branding, "STUDENT FULL RECORD", student.name)
+                    }
+                    canvas.drawText("${f.receiptNo}  |  ${f.month}  |  ${f.paidDate}  |  ${f.method}", 40f, y + 12f, textPaint(10f, false, Color.rgb(30, 41, 59)))
+                    canvas.drawText("Rs ${f.amount}", A4_WIDTH - 40f, y + 12f, textPaint(10f, true, Color.rgb(22, 163, 74)).apply { textAlign = Paint.Align.RIGHT })
+                    y += 18f
+                }
+                y += 10f
+            }
+
+            // Exam Results
+            val stReports = reportCards.filter { it.studentId == student.id }.sortedByDescending { it.createdAt }
+            if (y > A4_HEIGHT - 110) {
+                drawFooter(canvas, branding, pageNum)
+                doc.finishPage(page)
+                pageNum++
+                page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+                canvas = page.canvas
+                y = drawHeader(canvas, branding, "STUDENT FULL RECORD", student.name)
+            }
+            y = drawSectionTitle(canvas, y, "3. Exam & Report Card Results")
+            if (stReports.isEmpty()) {
+                canvas.drawText("No report cards saved yet.", 40f, y + 14f, textPaint(10f, false, Color.rgb(100, 116, 139)))
+            } else {
+                for (rc in stReports) {
+                    if (y > A4_HEIGHT - 90) {
+                        drawFooter(canvas, branding, pageNum)
+                        doc.finishPage(page)
+                        pageNum++
+                        page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+                        canvas = page.canvas
+                        y = drawHeader(canvas, branding, "STUDENT FULL RECORD", student.name)
+                    }
+                    canvas.drawText(
+                        "${rc.examTitle} (${rc.termDate}) — ${rc.totalObtained}/${rc.totalMax} (${String.format(Locale.US, "%.1f", rc.percentage)}%) | Grade ${rc.grade}",
+                        40f, y + 14f, textPaint(10.5f, true, Color.rgb(15, 23, 42))
+                    )
+                    y += 22f
+                }
+            }
+
+            drawFooter(canvas, branding, pageNum)
+            doc.finishPage(page)
+            return writePdfFile(context, doc, "${safeName(student.name)}_Full_Record.pdf")
+        } finally {
+            runCatching { doc.close() }
+        }
     }
 
     fun generateFeeReceipt(
@@ -129,69 +139,157 @@ object EmsPdfGenerator {
         fee: FeePaymentEntity
     ): File {
         val doc = PdfDocument()
-        val page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, 1).create())
-        val canvas = page.canvas
+        try {
+            val page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, 1).create())
+            val canvas = page.canvas
+            val sysLabel = EducationSystem.fromString(student.system).shortLabel
 
-        var y = drawHeader(canvas, branding, "OFFICIAL FEE RECEIPT", "Receipt #${fee.receiptNo}")
-        val rows = listOf(
-            "Receipt Number" to fee.receiptNo,
-            "Payment Date" to fee.paidDate,
-            "Fee Month" to fee.month,
-            "Student Name" to student.name,
-            "Roll Number" to student.rollNo.ifBlank { "-" },
-            "Class / Group" to "${student.classLevel} (${student.groupName}) — ${student.system}",
-            "Guardian" to "${student.guardianName} (${student.guardianPhone})",
-            "Payment Method" to fee.method,
-            "Amount Paid" to "Rs ${fee.amount}",
-            "Status" to "PAID"
-        )
-        for ((k, v) in rows) {
-            canvas.drawText(k, 44f, y + 14f, textPaint(10.5f, true, Color.rgb(71, 85, 105)))
-            canvas.drawText(v, A4_WIDTH - 44f, y + 14f, textPaint(10.5f, true, Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT })
-            y += 24f
+            var y = drawHeader(canvas, branding, "OFFICIAL FEE RECEIPT", "Receipt #${fee.receiptNo}")
+            val rows = listOf(
+                "Receipt Number" to fee.receiptNo,
+                "Payment Date" to fee.paidDate,
+                "Fee Month" to fee.month,
+                "Student Name" to student.name,
+                "Roll Number" to student.rollNo.ifBlank { "-" },
+                "Class / Stream" to "${student.classLevel} (${student.groupName}) — $sysLabel",
+                "Guardian" to "${student.guardianName} (${student.guardianPhone})",
+                "Payment Method" to fee.method,
+                "Amount Paid" to "Rs ${fee.amount}",
+                "Status" to "PAID"
+            )
+            for ((k, v) in rows) {
+                canvas.drawText(k, 44f, y + 14f, textPaint(10.5f, true, Color.rgb(71, 85, 105)))
+                canvas.drawText(v.take(42), A4_WIDTH - 44f, y + 14f, textPaint(10.5f, true, Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT })
+                y += 24f
+            }
+
+            drawFooter(canvas, branding, 1)
+            doc.finishPage(page)
+            return writePdfFile(context, doc, "Fee_Receipt_${safeName(fee.receiptNo)}.pdf")
+        } finally {
+            runCatching { doc.close() }
         }
-
-        drawFooter(canvas, branding, 1)
-        doc.finishPage(page)
-        return writePdfFile(context, doc, "Fee_Receipt_${safeName(fee.receiptNo)}.pdf")
     }
 
     fun generateReportCard(
         context: Context,
         branding: InstituteBranding,
         student: StudentEntity,
-        reportCard: ReportCardEntity
+        reportCard: ReportCardEntity,
+        attendance: List<AttendanceEntity> = emptyList()
     ): File {
         val doc = PdfDocument()
-        val page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, 1).create())
-        val canvas = page.canvas
+        try {
+            var pageNum = 1
+            var page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+            var canvas = page.canvas
+            val sysLabel = EducationSystem.fromString(student.system).shortLabel
 
-        var y = drawHeader(canvas, branding, "ACADEMIC REPORT CARD", "${reportCard.examTitle} | ${reportCard.termDate}")
-        canvas.drawText("Student: ${student.name}   |   Roll #${student.rollNo.ifBlank { "-" }}", 40f, y + 14f, textPaint(12f, true, Color.rgb(15, 23, 42)))
-        canvas.drawText("Class: ${student.classLevel} (${student.groupName}) — ${student.system}", 40f, y + 32f, textPaint(10f, false, Color.rgb(51, 65, 85)))
-        y += 52f
+            var y = drawHeader(canvas, branding, "ACADEMIC REPORT CARD", "${reportCard.examTitle} | ${reportCard.termDate}")
+            canvas.drawText("Student: ${student.name}   |   Roll #${student.rollNo.ifBlank { "-" }}", 40f, y + 14f, textPaint(12f, true, Color.rgb(15, 23, 42)))
+            canvas.drawText("Class: ${student.classLevel} (${student.groupName}) — $sysLabel", 40f, y + 32f, textPaint(10f, false, Color.rgb(51, 65, 85)))
 
-        val scores = runCatching { JSONArray(reportCard.scoresJson) }.getOrElse { JSONArray() }
-        for (i in 0 until scores.length()) {
-            val obj = scores.optJSONObject(i) ?: continue
-            val sName = obj.optString("subjectName", "Subject")
-            val maxM = obj.optInt("maxMarks", 100)
-            val obtM = obj.optInt("obtainedMarks", 0)
-            canvas.drawText(sName, 44f, y + 14f, textPaint(10.5f, false, Color.rgb(15, 23, 42)))
-            canvas.drawText("$obtM / $maxM", A4_WIDTH - 44f, y + 14f, textPaint(10.5f, true, Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT })
-            y += 22f
+            val stAtt = attendance.filter { it.studentId == student.id }
+            if (stAtt.isNotEmpty()) {
+                val pCount = stAtt.count { it.status == "P" }
+                val aCount = stAtt.count { it.status == "A" }
+                val lCount = stAtt.count { it.status == "L" }
+                val attPct = (((pCount + lCount * 0.5) / stAtt.size) * 100).toInt()
+                canvas.drawText("Attendance: $attPct% (${pCount}P / ${aCount}A / ${lCount}L)", 40f, y + 48f, textPaint(9.5f, false, Color.rgb(71, 85, 105)))
+                y += 66f
+            } else {
+                y += 50f
+            }
+
+            fun drawTableHeader(c: Canvas, topY: Float): Float {
+                val headerBand = Paint().apply { color = Color.rgb(10, 22, 46) }
+                c.drawRect(36f, topY, A4_WIDTH - 36f, topY + 22f, headerBand)
+                c.drawText("Subject", 44f, topY + 15f, textPaint(9f, true, Color.WHITE))
+                c.drawText("Max", 310f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                c.drawText("Pass", 365f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                c.drawText("Obtained", 435f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                c.drawText("%", 490f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                c.drawText("Grade", A4_WIDTH - 44f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                return topY + 28f
+            }
+
+            y = drawTableHeader(canvas, y)
+            val linePaint = Paint().apply { color = Color.rgb(226, 232, 240); strokeWidth = 1f }
+
+            val scores = runCatching { JSONArray(reportCard.scoresJson) }.getOrElse { JSONArray() }
+            for (i in 0 until scores.length()) {
+                val obj = scores.optJSONObject(i) ?: continue
+                if (y > A4_HEIGHT - 110f) {
+                    drawFooter(canvas, branding, pageNum)
+                    doc.finishPage(page)
+                    pageNum++
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+                    canvas = page.canvas
+                    y = drawHeader(canvas, branding, "ACADEMIC REPORT CARD", reportCard.examTitle)
+                    y = drawTableHeader(canvas, y)
+                }
+                val sName = obj.optString("subjectName", "Subject")
+                val maxM = obj.optInt("maxMarks", 100).coerceAtLeast(1)
+                val passM = obj.optInt("passingMarks", kotlin.math.round(maxM * 0.4).toInt())
+                val isAbsent = obj.optBoolean("isAbsent", false)
+                val obtM = obj.optInt("obtainedMarks", 0).coerceIn(0, maxM)
+                val subPct = (obtM.toDouble() / maxM) * 100.0
+                val (subGrade, _) = AcademicLevels.calculateGrade(subPct)
+                val failed = isAbsent || obtM < passM
+
+                canvas.drawText(sName.take(30), 44f, y + 12f, textPaint(10f, false, Color.rgb(15, 23, 42)))
+                canvas.drawText("$maxM", 310f, y + 12f, textPaint(10f, false, Color.rgb(51, 65, 85)).apply { textAlign = Paint.Align.RIGHT })
+                canvas.drawText("$passM", 365f, y + 12f, textPaint(10f, false, Color.rgb(100, 116, 139)).apply { textAlign = Paint.Align.RIGHT })
+                canvas.drawText(
+                    if (isAbsent) "AB" else "$obtM",
+                    435f, y + 12f,
+                    textPaint(10f, true, if (isAbsent) Color.rgb(220, 38, 38) else Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT }
+                )
+                canvas.drawText(
+                    if (isAbsent) "—" else "${String.format(Locale.US, "%.1f", subPct)}%",
+                    490f, y + 12f,
+                    textPaint(10f, false, Color.rgb(51, 65, 85)).apply { textAlign = Paint.Align.RIGHT }
+                )
+                canvas.drawText(
+                    if (isAbsent) "AB" else subGrade,
+                    A4_WIDTH - 44f, y + 12f,
+                    textPaint(10f, true, if (failed) Color.rgb(220, 38, 38) else Color.rgb(2, 132, 199)).apply { textAlign = Paint.Align.RIGHT }
+                )
+                canvas.drawLine(36f, y + 18f, A4_WIDTH - 36f, y + 18f, linePaint)
+                y += 22f
+            }
+
+            if (y > A4_HEIGHT - 120f) {
+                drawFooter(canvas, branding, pageNum)
+                doc.finishPage(page)
+                pageNum++
+                page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+                canvas = page.canvas
+                y = drawHeader(canvas, branding, "ACADEMIC REPORT CARD", reportCard.examTitle)
+            }
+
+            y += 14f
+            canvas.drawRoundRect(36f, y, A4_WIDTH - 36f, y + 54f, 6f, 6f, Paint().apply { color = Color.rgb(241, 245, 249) })
+            canvas.drawText(
+                "Total: ${reportCard.totalObtained}/${reportCard.totalMax}   |   Percentage: ${String.format(Locale.US, "%.1f", reportCard.percentage)}%   |   Grade: ${reportCard.grade}",
+                46f, y + 22f,
+                textPaint(11.5f, true, if (reportCard.grade == "F") Color.rgb(220, 38, 38) else Color.rgb(2, 132, 199))
+            )
+            canvas.drawText("Remarks: ${reportCard.remarks}", 46f, y + 40f, textPaint(9.5f, false, Color.rgb(51, 65, 85)))
+
+            y += 88f
+            val sigLine = Paint().apply { color = Color.rgb(148, 163, 184); strokeWidth = 1f }
+            canvas.drawLine(46f, y, 200f, y, sigLine)
+            canvas.drawLine(A4_WIDTH - 200f, y, A4_WIDTH - 46f, y, sigLine)
+            canvas.drawText("Class Teacher Signature", 123f, y + 14f, textPaint(9f, false, Color.rgb(71, 85, 105)).apply { textAlign = Paint.Align.CENTER })
+            canvas.drawText("Principal Signature & Stamp", A4_WIDTH - 123f, y + 14f, textPaint(9f, false, Color.rgb(71, 85, 105)).apply { textAlign = Paint.Align.CENTER })
+
+            drawFooter(canvas, branding, pageNum)
+            doc.finishPage(page)
+            return writePdfFile(context, doc, "Report_Card_${safeName(student.name)}.pdf")
+        } finally {
+            runCatching { doc.close() }
         }
-
-        y += 16f
-        canvas.drawText(
-            "Total: ${reportCard.totalObtained}/${reportCard.totalMax}   |   Percentage: ${String.format(Locale.US, "%.1f", reportCard.percentage)}%   |   Grade: ${reportCard.grade}",
-            40f, y + 14f, textPaint(12f, true, Color.rgb(2, 132, 199))
-        )
-        canvas.drawText("Remarks: ${reportCard.remarks}", 40f, y + 34f, textPaint(10f, false, Color.rgb(51, 65, 85)))
-
-        drawFooter(canvas, branding, 1)
-        doc.finishPage(page)
-        return writePdfFile(context, doc, "Report_Card_${safeName(student.name)}.pdf")
     }
 
     fun generateDateSheet(
@@ -201,96 +299,239 @@ object EmsPdfGenerator {
         filterLabel: String
     ): File {
         val doc = PdfDocument()
-        var pageNum = 1
-        var page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
-        var canvas = page.canvas
+        try {
+            var pageNum = 1
+            var page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+            var canvas = page.canvas
 
-        var y = drawHeader(canvas, branding, "EXAM DATE SHEET", filterLabel)
-        val headerBand = Paint().apply { color = Color.rgb(10, 22, 46) }
-        canvas.drawRect(36f, y, A4_WIDTH - 36f, y + 22f, headerBand)
-        canvas.drawText("Date & Time", 42f, y + 15f, textPaint(9f, true, Color.WHITE))
-        canvas.drawText("Class", 170f, y + 15f, textPaint(9f, true, Color.WHITE))
-        canvas.drawText("Subject & Syllabus", 275f, y + 15f, textPaint(9f, true, Color.WHITE))
-        canvas.drawText("Marks / Room", A4_WIDTH - 42f, y + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
-        y += 28f
-
-        val linePaint = Paint().apply { color = Color.rgb(226, 232, 240); strokeWidth = 1f }
-        for (item in items.sortedBy { it.date }) {
-            if (y > A4_HEIGHT - 85f) {
-                drawFooter(canvas, branding, pageNum)
-                doc.finishPage(page)
-                pageNum++
-                page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
-                canvas = page.canvas
-                y = drawHeader(canvas, branding, "EXAM DATE SHEET", filterLabel)
+            fun drawTableHeader(c: Canvas, topY: Float): Float {
+                val headerBand = Paint().apply { color = Color.rgb(10, 22, 46) }
+                c.drawRect(36f, topY, A4_WIDTH - 36f, topY + 22f, headerBand)
+                c.drawText("Date & Time", 42f, topY + 15f, textPaint(9f, true, Color.WHITE))
+                c.drawText("Class", 170f, topY + 15f, textPaint(9f, true, Color.WHITE))
+                c.drawText("Subject & Syllabus", 275f, topY + 15f, textPaint(9f, true, Color.WHITE))
+                c.drawText("Marks / Room", A4_WIDTH - 42f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                return topY + 28f
             }
-            canvas.drawText("${item.date} · ${item.time}", 42f, y + 12f, textPaint(9.5f, true, Color.rgb(2, 132, 199)))
-            canvas.drawText("${item.duration} (${item.examType})", 42f, y + 24f, textPaint(8.5f, false, Color.rgb(100, 116, 139)))
-            canvas.drawText("${item.classLevel} (${item.groupName})".take(20), 170f, y + 14f, textPaint(9.5f, false, Color.rgb(15, 23, 42)))
-            canvas.drawText(item.subjectName.take(24), 275f, y + 12f, textPaint(10f, true, Color.rgb(15, 23, 42)))
-            canvas.drawText((item.syllabus.ifBlank { item.title }).take(28), 275f, y + 24f, textPaint(8.5f, false, Color.rgb(71, 85, 105)))
-            val rightText = "${item.totalMarks}M (Pass ${item.passingMarks})${if (item.room.isNotBlank()) " · ${item.room}" else ""}"
-            canvas.drawText(rightText, A4_WIDTH - 42f, y + 14f, textPaint(9f, true, Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT })
-            canvas.drawLine(36f, y + 30f, A4_WIDTH - 36f, y + 30f, linePaint)
-            y += 34f
-        }
 
-        drawFooter(canvas, branding, pageNum)
-        doc.finishPage(page)
-        return writePdfFile(context, doc, "Date_Sheet_${safeName(filterLabel)}.pdf")
+            var y = drawHeader(canvas, branding, "EXAM DATE SHEET", filterLabel)
+            y = drawTableHeader(canvas, y)
+
+            val linePaint = Paint().apply { color = Color.rgb(226, 232, 240); strokeWidth = 1f }
+            for (item in items.sortedWith(compareBy<ExamScheduleEntity> { it.date }.thenBy { it.time })) {
+                if (y > A4_HEIGHT - 85f) {
+                    drawFooter(canvas, branding, pageNum)
+                    doc.finishPage(page)
+                    pageNum++
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+                    canvas = page.canvas
+                    y = drawHeader(canvas, branding, "EXAM DATE SHEET", filterLabel)
+                    y = drawTableHeader(canvas, y)
+                }
+                canvas.drawText("${item.date} · ${item.time}", 42f, y + 12f, textPaint(9.5f, true, Color.rgb(2, 132, 199)))
+                canvas.drawText("${item.duration} (${item.examType})", 42f, y + 24f, textPaint(8.5f, false, Color.rgb(100, 116, 139)))
+                canvas.drawText("${item.classLevel} (${item.groupName})".take(20), 170f, y + 14f, textPaint(9.5f, false, Color.rgb(15, 23, 42)))
+                canvas.drawText(item.subjectName.take(24), 275f, y + 12f, textPaint(10f, true, Color.rgb(15, 23, 42)))
+                canvas.drawText((item.syllabus.ifBlank { item.title }).take(28), 275f, y + 24f, textPaint(8.5f, false, Color.rgb(71, 85, 105)))
+                val rightText = "${item.totalMarks}M (Pass ${item.passingMarks})${if (item.room.isNotBlank()) " · ${item.room}" else ""}"
+                canvas.drawText(rightText, A4_WIDTH - 42f, y + 14f, textPaint(9f, true, Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT })
+                canvas.drawLine(36f, y + 30f, A4_WIDTH - 36f, y + 30f, linePaint)
+                y += 34f
+            }
+
+            drawFooter(canvas, branding, pageNum)
+            doc.finishPage(page)
+            return writePdfFile(context, doc, "Date_Sheet_${safeName(filterLabel)}.pdf")
+        } finally {
+            runCatching { doc.close() }
+        }
     }
+
+    data class TestResultPdfRow(
+        val student: StudentEntity,
+        val obtainedMarks: Int,
+        val passed: Boolean,
+        val isAbsent: Boolean = false
+    )
 
     fun generateTestResultSheet(
         context: Context,
         branding: InstituteBranding,
         paper: ExamScheduleEntity,
-        results: List<Triple<StudentEntity, Int, Boolean>>
+        results: List<TestResultPdfRow>
     ): File {
         val doc = PdfDocument()
-        var pageNum = 1
-        var page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
-        var canvas = page.canvas
+        try {
+            var pageNum = 1
+            var page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+            var canvas = page.canvas
 
-        var y = drawHeader(canvas, branding, "TEST RESULT SHEET", "${paper.subjectName} | ${paper.classLevel}")
-        val passedCount = results.count { it.third }
-        canvas.drawText(
-            "${paper.title} (${paper.examType}) — Date: ${paper.date} | Max: ${paper.totalMarks} | Pass: ${paper.passingMarks} | Passed: $passedCount/${results.size}",
-            40f, y + 14f, textPaint(10f, true, Color.rgb(15, 23, 42))
-        )
-        y += 30f
+            val maxM = paper.totalMarks.coerceAtLeast(1)
+            val appeared = results.filter { !it.isAbsent }
+            val absentCount = results.size - appeared.size
+            val passedCount = appeared.count { it.passed }
+            val highest = appeared.maxOfOrNull { it.obtainedMarks } ?: 0
+            val avgPct = if (appeared.isNotEmpty()) {
+                appeared.sumOf { (it.obtainedMarks.toDouble() / maxM) * 100.0 } / appeared.size
+            } else 0.0
 
-        val headerBand = Paint().apply { color = Color.rgb(10, 22, 46) }
-        canvas.drawRect(36f, y, A4_WIDTH - 36f, y + 22f, headerBand)
-        canvas.drawText("Roll #", 42f, y + 15f, textPaint(9f, true, Color.WHITE))
-        canvas.drawText("Student Name", 110f, y + 15f, textPaint(9f, true, Color.WHITE))
-        canvas.drawText("Marks", 390f, y + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
-        canvas.drawText("Grade", 460f, y + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
-        canvas.drawText("Result", A4_WIDTH - 42f, y + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
-        y += 28f
-
-        for ((stu, obt, passed) in results) {
-            if (y > A4_HEIGHT - 80f) {
-                drawFooter(canvas, branding, pageNum)
-                doc.finishPage(page)
-                pageNum++
-                page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
-                canvas = page.canvas
-                y = drawHeader(canvas, branding, "TEST RESULT SHEET", paper.subjectName)
+            val distinctScores = appeared.map { it.obtainedMarks }.distinct().sortedDescending()
+            fun rankFor(r: TestResultPdfRow): String {
+                if (r.isAbsent) return "—"
+                val idx = distinctScores.indexOf(r.obtainedMarks)
+                return if (idx >= 0) AcademicLevels.formatOrdinal(idx + 1) else "—"
             }
-            val pct = if (paper.totalMarks > 0) (obt.toDouble() / paper.totalMarks) * 100.0 else 0.0
-            val (grade, _) = AcademicLevels.calculateGrade(pct)
-            canvas.drawText(stu.rollNo.ifBlank { "-" }, 42f, y + 12f, textPaint(9.5f, false, Color.rgb(51, 65, 85)))
-            canvas.drawText(stu.name.take(30), 110f, y + 12f, textPaint(10f, true, Color.rgb(15, 23, 42)))
-            canvas.drawText("$obt / ${paper.totalMarks}", 390f, y + 12f, textPaint(10f, true, Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT })
-            canvas.drawText(grade, 460f, y + 12f, textPaint(10f, false, Color.rgb(51, 65, 85)).apply { textAlign = Paint.Align.RIGHT })
-            val resColor = if (passed) Color.rgb(22, 163, 74) else Color.rgb(220, 38, 38)
-            canvas.drawText(if (passed) "PASS" else "FAIL", A4_WIDTH - 42f, y + 12f, textPaint(9.5f, true, resColor).apply { textAlign = Paint.Align.RIGHT })
-            y += 20f
-        }
 
-        drawFooter(canvas, branding, pageNum)
-        doc.finishPage(page)
-        return writePdfFile(context, doc, "Test_Result_${safeName(paper.subjectName)}_${safeName(paper.date)}.pdf")
+            var y = drawHeader(canvas, branding, "TEST RESULT SHEET", "${paper.subjectName} | ${paper.classLevel}")
+            canvas.drawText(
+                "${paper.title} (${paper.examType}) — Date: ${paper.date} | Max: $maxM | Pass: ${paper.passingMarks}",
+                40f, y + 12f, textPaint(10f, true, Color.rgb(15, 23, 42))
+            )
+            canvas.drawText(
+                "Appeared: ${appeared.size} | Absent: $absentCount | Passed: $passedCount | Highest: $highest/$maxM | Avg: ${String.format(Locale.US, "%.1f", avgPct)}%",
+                40f, y + 26f, textPaint(9.5f, false, Color.rgb(51, 65, 85))
+            )
+            y += 40f
+
+            fun drawTableHeader(c: Canvas, topY: Float): Float {
+                val headerBand = Paint().apply { color = Color.rgb(10, 22, 46) }
+                c.drawRect(36f, topY, A4_WIDTH - 36f, topY + 22f, headerBand)
+                c.drawText("Pos", 42f, topY + 15f, textPaint(9f, true, Color.WHITE))
+                c.drawText("Roll #", 80f, topY + 15f, textPaint(9f, true, Color.WHITE))
+                c.drawText("Student Name", 136f, topY + 15f, textPaint(9f, true, Color.WHITE))
+                c.drawText("Marks", 390f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                c.drawText("Grade", 460f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                c.drawText("Result", A4_WIDTH - 42f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                return topY + 28f
+            }
+            y = drawTableHeader(canvas, y)
+
+            val ordered = results.sortedWith(
+                compareBy<TestResultPdfRow> { it.isAbsent }
+                    .thenByDescending { it.obtainedMarks }
+                    .thenBy { it.student.name }
+            )
+
+            for (row in ordered) {
+                if (y > A4_HEIGHT - 80f) {
+                    drawFooter(canvas, branding, pageNum)
+                    doc.finishPage(page)
+                    pageNum++
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+                    canvas = page.canvas
+                    y = drawHeader(canvas, branding, "TEST RESULT SHEET", paper.subjectName)
+                    y = drawTableHeader(canvas, y)
+                }
+                val pct = (row.obtainedMarks.toDouble() / maxM) * 100.0
+                val (grade, _) = AcademicLevels.calculateGrade(pct)
+                canvas.drawText(rankFor(row), 42f, y + 12f, textPaint(9.5f, true, Color.rgb(2, 132, 199)))
+                canvas.drawText(row.student.rollNo.ifBlank { "-" }, 80f, y + 12f, textPaint(9.5f, false, Color.rgb(51, 65, 85)))
+                canvas.drawText(row.student.name.take(28), 136f, y + 12f, textPaint(10f, true, Color.rgb(15, 23, 42)))
+                canvas.drawText(
+                    if (row.isAbsent) "AB / $maxM" else "${row.obtainedMarks} / $maxM",
+                    390f, y + 12f, textPaint(10f, true, Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT }
+                )
+                canvas.drawText(if (row.isAbsent) "AB" else grade, 460f, y + 12f, textPaint(10f, false, Color.rgb(51, 65, 85)).apply { textAlign = Paint.Align.RIGHT })
+                val (resText, resColor) = when {
+                    row.isAbsent -> "ABSENT" to Color.rgb(217, 119, 6)
+                    row.passed -> "PASS" to Color.rgb(22, 163, 74)
+                    else -> "FAIL" to Color.rgb(220, 38, 38)
+                }
+                canvas.drawText(resText, A4_WIDTH - 42f, y + 12f, textPaint(9.5f, true, resColor).apply { textAlign = Paint.Align.RIGHT })
+                y += 20f
+            }
+
+            drawFooter(canvas, branding, pageNum)
+            doc.finishPage(page)
+            return writePdfFile(context, doc, "Test_Result_${safeName(paper.subjectName)}_${safeName(paper.date)}.pdf")
+        } finally {
+            runCatching { doc.close() }
+        }
+    }
+
+    fun generateAttendanceReport(
+        context: Context,
+        branding: InstituteBranding,
+        classLabel: String,
+        monthIso: String,
+        students: List<StudentEntity>,
+        attendance: List<AttendanceEntity>
+    ): File {
+        val doc = PdfDocument()
+        try {
+            var pageNum = 1
+            var page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+            var canvas = page.canvas
+
+            val studentIds = students.map { it.id }.toSet()
+            val monthLogs = attendance.filter { it.date.startsWith(monthIso) && it.studentId in studentIds }
+            val daysMarked = monthLogs.map { it.date }.distinct().size
+            val totalP = monthLogs.count { it.status == "P" }
+            val totalA = monthLogs.count { it.status == "A" }
+            val totalL = monthLogs.count { it.status == "L" }
+            val overallRate = if (monthLogs.isNotEmpty()) (((totalP + totalL * 0.5) / monthLogs.size) * 100).toInt() else 0
+
+            var y = drawHeader(canvas, branding, "ATTENDANCE REPORT", "$classLabel | $monthIso")
+            canvas.drawText(
+                "$classLabel — Month: $monthIso | Days Marked: $daysMarked | P: $totalP | A: $totalA | L: $totalL | Rate: $overallRate%",
+                40f, y + 14f, textPaint(9.5f, true, Color.rgb(15, 23, 42))
+            )
+            y += 30f
+
+            fun drawTableHeader(c: Canvas, topY: Float): Float {
+                val headerBand = Paint().apply { color = Color.rgb(10, 22, 46) }
+                c.drawRect(36f, topY, A4_WIDTH - 36f, topY + 22f, headerBand)
+                c.drawText("Roll #", 42f, topY + 15f, textPaint(9f, true, Color.WHITE))
+                c.drawText("Student Name", 110f, topY + 15f, textPaint(9f, true, Color.WHITE))
+                c.drawText("P", 340f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                c.drawText("A", 385f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                c.drawText("L", 430f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                c.drawText("Rate", 490f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                c.drawText("Status", A4_WIDTH - 42f, topY + 15f, textPaint(9f, true, Color.WHITE).apply { textAlign = Paint.Align.RIGHT })
+                return topY + 28f
+            }
+            y = drawTableHeader(canvas, y)
+            val linePaint = Paint().apply { color = Color.rgb(226, 232, 240); strokeWidth = 1f }
+
+            for (stu in students) {
+                if (y > A4_HEIGHT - 80f) {
+                    drawFooter(canvas, branding, pageNum)
+                    doc.finishPage(page)
+                    pageNum++
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNum).create())
+                    canvas = page.canvas
+                    y = drawHeader(canvas, branding, "ATTENDANCE REPORT", "$classLabel | $monthIso")
+                    y = drawTableHeader(canvas, y)
+                }
+                val logs = monthLogs.filter { it.studentId == stu.id }
+                val pCount = logs.count { it.status == "P" }
+                val aCount = logs.count { it.status == "A" }
+                val lCount = logs.count { it.status == "L" }
+                val rate = if (logs.isNotEmpty()) (((pCount + lCount * 0.5) / logs.size) * 100).toInt() else 0
+                val standing = if (logs.isEmpty()) "N/A" else if (rate >= 75) "GOOD" else "LOW"
+
+                canvas.drawText(stu.rollNo.ifBlank { "-" }, 42f, y + 12f, textPaint(9.5f, false, Color.rgb(51, 65, 85)))
+                canvas.drawText(stu.name.take(30), 110f, y + 12f, textPaint(10f, true, Color.rgb(15, 23, 42)))
+                canvas.drawText("$pCount", 340f, y + 12f, textPaint(10f, true, Color.rgb(22, 163, 74)).apply { textAlign = Paint.Align.RIGHT })
+                canvas.drawText("$aCount", 385f, y + 12f, textPaint(10f, true, Color.rgb(220, 38, 38)).apply { textAlign = Paint.Align.RIGHT })
+                canvas.drawText("$lCount", 430f, y + 12f, textPaint(10f, true, Color.rgb(217, 119, 6)).apply { textAlign = Paint.Align.RIGHT })
+                canvas.drawText(if (logs.isNotEmpty()) "$rate%" else "—", 490f, y + 12f, textPaint(10f, false, Color.rgb(15, 23, 42)).apply { textAlign = Paint.Align.RIGHT })
+                val stColor = when (standing) {
+                    "GOOD" -> Color.rgb(22, 163, 74)
+                    "LOW" -> Color.rgb(220, 38, 38)
+                    else -> Color.rgb(100, 116, 139)
+                }
+                canvas.drawText(standing, A4_WIDTH - 42f, y + 12f, textPaint(9.5f, true, stColor).apply { textAlign = Paint.Align.RIGHT })
+                canvas.drawLine(36f, y + 18f, A4_WIDTH - 36f, y + 18f, linePaint)
+                y += 22f
+            }
+
+            drawFooter(canvas, branding, pageNum)
+            doc.finishPage(page)
+            return writePdfFile(context, doc, "Attendance_${safeName(classLabel)}_${safeName(monthIso)}.pdf")
+        } finally {
+            runCatching { doc.close() }
+        }
     }
 
     fun sharePdf(context: Context, file: File, summaryText: String) {
@@ -336,15 +577,15 @@ object EmsPdfGenerator {
             canvas.drawText(branding.name.take(1).uppercase().ifBlank { "E" }, 64f, 54f, initP)
         }
 
-        canvas.drawText(branding.name.ifBlank { "EMS" }, 106f, 38f, textPaint(16f, true, Color.WHITE))
-        canvas.drawText(branding.tagline, 106f, 56f, textPaint(10f, false, Color.rgb(148, 163, 184)))
+        canvas.drawText(branding.name.ifBlank { "EMS" }.take(34), 106f, 38f, textPaint(16f, true, Color.WHITE))
+        canvas.drawText(branding.tagline.take(46), 106f, 56f, textPaint(10f, false, Color.rgb(148, 163, 184)))
         val contact = listOf(branding.phone, branding.address).filter { it.isNotBlank() }.joinToString(" | ")
         if (contact.isNotBlank()) {
-            canvas.drawText(contact, 106f, 72f, textPaint(9f, false, Color.rgb(148, 163, 184)))
+            canvas.drawText(contact.take(52), 106f, 72f, textPaint(9f, false, Color.rgb(148, 163, 184)))
         }
 
         canvas.drawText(title, A4_WIDTH - 36f, 40f, textPaint(11f, true, Color.rgb(56, 189, 248)).apply { textAlign = Paint.Align.RIGHT })
-        canvas.drawText(subtitle, A4_WIDTH - 36f, 58f, textPaint(9.5f, false, Color.rgb(203, 213, 225)).apply { textAlign = Paint.Align.RIGHT })
+        canvas.drawText(subtitle.take(36), A4_WIDTH - 36f, 58f, textPaint(9.5f, false, Color.rgb(203, 213, 225)).apply { textAlign = Paint.Align.RIGHT })
         return 114f
     }
 
@@ -394,7 +635,6 @@ object EmsPdfGenerator {
         val dir = File(context.cacheDir, "pdfs").apply { mkdirs() }
         val outFile = File(dir, filename)
         FileOutputStream(outFile).use { doc.writeTo(it) }
-        doc.close()
         return outFile
     }
 

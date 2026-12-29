@@ -51,11 +51,7 @@ class SettingsDataStore(private val context: Context) {
     }
 
     val defaultSystemFlow: Flow<EducationSystem> = safeData.map {
-        if (it[Keys.DEFAULT_SYSTEM] == EducationSystem.CAMBRIDGE.name) {
-            EducationSystem.CAMBRIDGE
-        } else {
-            EducationSystem.PACTA
-        }
+        EducationSystem.fromString(it[Keys.DEFAULT_SYSTEM])
     }
 
     val brandingFlow: Flow<InstituteBranding> = safeData.map {
