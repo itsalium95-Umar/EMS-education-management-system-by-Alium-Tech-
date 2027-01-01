@@ -53,7 +53,6 @@ import com.ems.education.data.DemoDataSeeder
 import com.ems.education.model.AcademicLevels
 import com.ems.education.ui.components.EmsAvatar
 import com.ems.education.ui.components.EmsDivider
-import com.ems.education.ui.components.EmsDynamicIsland
 import com.ems.education.ui.components.EmsFormDialog
 import com.ems.education.ui.screens.*
 import com.ems.education.ui.theme.*
@@ -79,7 +78,6 @@ class MainActivity : ComponentActivity() {
             val reportCards by vm.reportCards.collectAsState()
             val alerts by vm.alerts.collectAsState()
             val statusBanner by vm.statusBanner.collectAsState()
-            val islandTask by vm.islandTask.collectAsState()
 
             val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
             LaunchedEffect(Unit) {
@@ -125,13 +123,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val today = remember { AcademicLevels.todayIso() }
-                val activePeriodText = remember(schedule, today) {
-                    schedule
-                        .firstOrNull { it.date == today && it.status == "Scheduled" }
-                        ?.let { "Today: ${it.subjectName} · ${it.time}" }
-                }
-
                 val density = LocalDensity.current
                 val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
@@ -155,28 +146,12 @@ class MainActivity : ComponentActivity() {
                                 )
                                 .statusBarsPadding()
                                 .padding(
-                                    start = EmsSpacing.md,
-                                    end = EmsSpacing.md,
-                                    top = EmsSpacing.xs,
-                                    bottom = EmsSpacing.xs
-                                ),
-                            verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
-                        ) {
-                            // Centered Dynamic Island Morph Pill
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                EmsDynamicIsland(
-                                    task = islandTask,
-                                    activePeriodText = activePeriodText,
-                                    onClickActivePeriod = {
-                                        academicsSubTab = 0
-                                        activeTab = 3
-                                    }
+                                    start = EmsSpacing.screen,
+                                    end = EmsSpacing.screen,
+                                    top = EmsSpacing.sm,
+                                    bottom = EmsSpacing.md
                                 )
-                            }
-
+                        ) {
                             // Layered Translucent Glass Institute Brand Bar
                             Row(
                                 modifier = Modifier
@@ -187,7 +162,7 @@ class MainActivity : ComponentActivity() {
                                         strong = true,
                                         specularPhase = specularPhase
                                     )
-                                    .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                                    .padding(horizontal = EmsSpacing.md, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                             ) {
@@ -205,10 +180,10 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     Text(
                                         text = branding.name.ifBlank { "EMS" },
-                                        style = EmsType.Title,
+                                        style = EmsType.SectionHeading,
                                         color = p.text,
                                         textAlign = TextAlign.Start,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
@@ -216,7 +191,7 @@ class MainActivity : ComponentActivity() {
                                         style = EmsType.Label,
                                         color = p.muted,
                                         textAlign = TextAlign.Start,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -263,7 +238,7 @@ class MainActivity : ComponentActivity() {
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
+                                        .padding(horizontal = EmsSpacing.screen, vertical = EmsSpacing.xs),
                                     shape = RoundedCornerShape(EmsRadius.md),
                                     color = p.glassStrong,
                                     border = BorderStroke(EmsSize.borderThin, p.border)
@@ -271,7 +246,7 @@ class MainActivity : ComponentActivity() {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                                            .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.sm),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
                                     ) {
@@ -437,7 +412,7 @@ class MainActivity : ComponentActivity() {
                         Box(
                             modifier = Modifier
                                 .navigationBarsPadding()
-                                .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs)
+                                .padding(horizontal = EmsSpacing.screen, vertical = EmsSpacing.xs)
                                 .fillMaxWidth()
                                 .crystalGlassDock(
                                     palette = p,
@@ -497,7 +472,7 @@ class MainActivity : ComponentActivity() {
                                                     activeTab = idx
                                                     if (idx == 1) studentsFeeMode = false
                                                 }
-                                                .padding(horizontal = EmsSpacing.xs / 2),
+                                                .padding(horizontal = 2.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {

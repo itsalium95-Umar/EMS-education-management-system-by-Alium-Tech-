@@ -2,6 +2,7 @@ package com.ems.education.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -369,12 +370,12 @@ fun AcademicsScreen(
             .emsProgressiveFadeEdges(edgeColor = p.bg, topFade = 12.dp, bottomFade = 36.dp)
             .emsRubberBandOverscroll(),
         contentPadding = PaddingValues(
-            start = EmsSpacing.md,
-            end = EmsSpacing.md,
+            start = EmsSpacing.screen,
+            end = EmsSpacing.screen,
             top = EmsSpacing.xs,
             bottom = EmsSize.bottomDockClearance + navBottomPad
         ),
-        verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
+        verticalArrangement = Arrangement.spacedBy(EmsSpacing.md)
     ) {
         // Sub-Tab Switcher (scrollable so "Attendance" never clips on narrower screens)
         item {
@@ -402,10 +403,10 @@ fun AcademicsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Board & Stream", style = MaterialTheme.typography.labelMedium, color = p.muted)
+                        Text("Board & Stream", style = EmsType.Label, color = p.muted)
                         Text(
                             text = if (isAllClasses) "All Classes · Unified View" else system.label,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = EmsType.Caption,
                             color = p.accent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -429,7 +430,7 @@ fun AcademicsScreen(
                             }
                         }
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm), modifier = Modifier.fillMaxWidth()) {
                         EmsDropdownField(
                             label = "Class / Level",
                             selectedValue = classLevel,
@@ -518,20 +519,31 @@ fun AcademicsScreen(
 
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
                             items(listOf("ALL") + PAPER_STATUSES) { st ->
-                                FilterChip(
-                                    selected = paperStatusFilter == st,
+                                val selected = paperStatusFilter == st
+                                Surface(
                                     onClick = {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         paperStatusFilter = st
                                     },
-                                    label = {
+                                    shape = RoundedCornerShape(EmsRadius.sm),
+                                    color = if (selected) p.accentContainer else p.surfaceSubtle,
+                                    border = BorderStroke(EmsSize.borderThin, if (selected) p.accent else p.borderSubtle),
+                                    modifier = Modifier.defaultMinSize(minHeight = EmsSize.chipHeight)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(
                                             text = if (st == "ALL") "All" else st,
-                                            style = EmsType.Label,
+                                            style = EmsType.Label.copy(
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (selected) p.accent else p.muted,
                                             maxLines = 1
                                         )
                                     }
-                                )
+                                }
                             }
                         }
 
@@ -642,7 +654,7 @@ fun AcademicsScreen(
                                     )
                                     Text(
                                         text = item.examType,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = EmsType.Caption,
                                         color = p.muted,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -650,7 +662,7 @@ fun AcademicsScreen(
                                 }
                                 Text(
                                     text = "${itemSys.shortLabel} · $itemGrp",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = EmsType.Caption,
                                     color = p.muted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -660,15 +672,15 @@ fun AcademicsScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = item.subjectName,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = EmsType.CardHeading,
                                     color = p.text,
                                     textAlign = TextAlign.Start,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "${item.title} · ${item.date} at ${item.time} (${item.duration})",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = EmsType.Secondary,
                                     color = p.accent,
                                     textAlign = TextAlign.Start,
                                     maxLines = 2,
@@ -680,7 +692,7 @@ fun AcademicsScreen(
                                 text = "Stream: $itemGrp · Marks: ${item.totalMarks} (Pass ${item.passingMarks})" +
                                     (if (item.room.isNotBlank()) " · Room ${item.room}" else "") +
                                     (if (item.syllabus.isNotBlank()) "\nSyllabus: ${item.syllabus}" else ""),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = EmsType.Secondary,
                                 color = p.muted,
                                 textAlign = TextAlign.Start
                             )
@@ -698,7 +710,7 @@ fun AcademicsScreen(
                                     shape = RoundedCornerShape(EmsRadius.sm),
                                     modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                 ) {
-                                    Text("Marks ($classStudentsCount)", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                    Text("Marks ($classStudentsCount)", style = EmsType.Label.copy(fontWeight = FontWeight.Bold), maxLines = 1)
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -709,7 +721,7 @@ fun AcademicsScreen(
                                     shape = RoundedCornerShape(EmsRadius.sm),
                                     modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                 ) {
-                                    Text(if (item.status == "Completed") "Reopen" else "Complete", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                    Text(if (item.status == "Completed") "Reopen" else "Complete", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
                                 }
                                 Spacer(Modifier.weight(1f))
                                 TextButton(
@@ -717,14 +729,14 @@ fun AcademicsScreen(
                                     contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
                                     modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                 ) {
-                                    Text("Edit", style = MaterialTheme.typography.labelMedium)
+                                    Text("Edit", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
                                 }
                                 TextButton(
                                     onClick = { deletePaperCandidate = item },
                                     contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
                                     modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                 ) {
-                                    Text("Delete", style = MaterialTheme.typography.labelMedium, color = p.bad)
+                                    Text("Delete", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), color = p.bad)
                                 }
                             }
                         }
@@ -747,18 +759,18 @@ fun AcademicsScreen(
                             .fillMaxWidth()
                             .height(IntrinsicSize.Min)
                             .crystalGlass(p, EmsRadius.md)
-                            .padding(vertical = EmsSpacing.xs),
+                            .padding(vertical = EmsSpacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AttStatCol("Present", "$pDay", p.good, Modifier.weight(1f))
                         Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
                         AttStatCol("Absent", "$aDay", p.bad, Modifier.weight(1f))
                         Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
-                        AttStatCol("Late", "$lDay", p.warn, Modifier.weight(1f))
+                        AttStatCol("Late", "$lDay", p.warn, Modifier.weight(0.85f))
                         Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
-                        AttStatCol("Unmarked", "$unDay", p.muted, Modifier.weight(1f))
+                        AttStatCol("Unmarked", "$unDay", p.muted, Modifier.weight(1.25f))
                         Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
-                        AttStatCol("Rate", "$rateDay%", p.accent, Modifier.weight(1f))
+                        AttStatCol("Rate", "$rateDay%", p.accent, Modifier.weight(0.9f))
                     }
                 }
 
@@ -789,11 +801,11 @@ fun AcademicsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(monthTitle, style = MaterialTheme.typography.titleMedium, color = p.text)
-                                Text("Selected: $attDate", style = MaterialTheme.typography.labelSmall, color = p.accent)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(monthTitle, style = EmsType.Title, color = p.text)
+                                Text("Selected: $attDate", style = EmsType.Caption, color = p.accent)
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
@@ -821,7 +833,7 @@ fun AcademicsScreen(
                             listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat").forEach { wd ->
                                 Text(
                                     text = wd,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = EmsType.Caption,
                                     color = p.muted,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.weight(1f)
@@ -833,7 +845,7 @@ fun AcademicsScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs), modifier = Modifier.fillMaxWidth()) {
                                 week.forEach { day ->
                                     if (day == null) {
-                                        Spacer(Modifier.weight(1f).height(42.dp))
+                                        Spacer(Modifier.weight(1f).height(48.dp))
                                     } else {
                                         val iso = calMonth.atDay(day).toString()
                                         val sel = iso == attDate
@@ -841,7 +853,7 @@ fun AcademicsScreen(
                                         Column(
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(42.dp)
+                                                .height(48.dp)
                                                 .clip(RoundedCornerShape(EmsRadius.xs))
                                                 .background(if (sel) p.accent else p.surfaceSubtle)
                                                 .border(
@@ -855,14 +867,14 @@ fun AcademicsScreen(
                                         ) {
                                             Text(
                                                 text = "$day",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
                                                 color = if (sel) p.accentInk else p.text
                                             )
                                             if (summary != null) {
                                                 Text(
                                                     text = "${summary.first}P/${summary.second}A",
-                                                    fontSize = 8.sp,
-                                                    lineHeight = 9.sp,
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 11.sp,
                                                     color = if (sel) p.accentInk else p.good,
                                                     maxLines = 1
                                                 )
@@ -1034,7 +1046,7 @@ fun AcademicsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .crystalGlass(p, EmsRadius.md, specularPhase = specularPhase)
-                                .padding(EmsSpacing.sm),
+                                .padding(EmsSpacing.md),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                         ) {
@@ -1046,10 +1058,10 @@ fun AcademicsScreen(
                                 ) {
                                     Text(
                                         text = stu.name,
-                                        style = EmsType.Title,
+                                        style = EmsType.CardHeading,
                                         color = p.text,
                                         textAlign = TextAlign.Start,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
@@ -1057,9 +1069,9 @@ fun AcademicsScreen(
                                 }
                                 Text(
                                     text = "Roll #${stu.rollNo.ifBlank { "—" }} · $stuGrp",
-                                    style = EmsType.Body,
+                                    style = EmsType.Secondary,
                                     color = p.muted,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -1111,7 +1123,7 @@ fun AcademicsScreen(
                             ) {
                                 Text(
                                     text = "Report Card Builder",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = EmsType.SectionHeading,
                                     color = p.text,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1158,7 +1170,7 @@ fun AcademicsScreen(
                                     ) {
                                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(EmsSpacing.xxs))
-                                        Text("Auto-Fill", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                        Text("Auto-Fill", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
                                     }
                                 }
                             }
@@ -1181,7 +1193,7 @@ fun AcademicsScreen(
                             if (filteredRcStudents.isEmpty()) {
                                 Text(
                                     text = "No students match \"$rcStudentSearch\".",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = EmsType.Secondary,
                                     color = p.muted
                                 )
                             } else {
@@ -1217,14 +1229,14 @@ fun AcademicsScreen(
                                             Column(Modifier.weight(1f)) {
                                                 Text(
                                                     text = s.name,
-                                                    style = MaterialTheme.typography.labelLarge,
+                                                    style = EmsType.Secondary.copy(fontWeight = FontWeight.SemiBold),
                                                     color = if (selected) p.accent else p.text,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
                                                     text = "Roll #${s.rollNo.ifBlank { "—" }} · $sGrp",
-                                                    style = MaterialTheme.typography.labelSmall,
+                                                    style = EmsType.Caption,
                                                     color = p.muted,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
@@ -1244,7 +1256,7 @@ fun AcademicsScreen(
                                 val stSys = EducationSystem.fromString(st.system)
                                 Text(
                                     text = "${stSys.shortLabel} · ${st.classLevel} (${st.groupName}) · Roll #${st.rollNo.ifBlank { "—" }}",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = EmsType.Secondary,
                                     color = p.muted
                                 )
                             }
@@ -1271,7 +1283,7 @@ fun AcademicsScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
                                     Text(
                                         text = "Add subjects for ${st?.classLevel ?: "this class"} in the Subjects tab first.",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = EmsType.Secondary,
                                         color = p.muted
                                     )
                                     TextButton(
@@ -1285,7 +1297,7 @@ fun AcademicsScreen(
                                             onChangeSubTab(3)
                                         }
                                     ) {
-                                        Text("Open Subjects Manager", style = MaterialTheme.typography.labelMedium)
+                                        Text("Open Subjects Manager", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
                                     }
                                 }
                             } else {
@@ -1305,7 +1317,7 @@ fun AcademicsScreen(
                                         Column(Modifier.weight(1f)) {
                                             Text(
                                                 text = sub.subjectName,
-                                                style = MaterialTheme.typography.titleSmall,
+                                                style = EmsType.CardHeading,
                                                 color = p.text,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -1313,7 +1325,7 @@ fun AcademicsScreen(
                                             Text(
                                                 text = "Max ${sub.maxMarks} · Pass ${sub.passingMarks} · " +
                                                     if (isAbs) "AB" else "${"%.0f".format(subPct)}% ($subGrade)",
-                                                style = MaterialTheme.typography.bodySmall,
+                                                style = EmsType.Caption,
                                                 color = if (isFail) p.bad else p.good
                                             )
                                         }
@@ -1365,10 +1377,10 @@ fun AcademicsScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Total: $totalObt / $totalMax", style = MaterialTheme.typography.titleSmall, color = p.text)
+                                    Text("Total: $totalObt / $totalMax", style = EmsType.CardHeading, color = p.text)
                                     Text(
                                         text = "${"%.1f".format(pct)}% ($grade)",
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = EmsType.CardHeading,
                                         color = if (anyFailed) p.warn else p.accent
                                     )
                                 }
@@ -1445,16 +1457,33 @@ fun AcademicsScreen(
                                 .fillMaxWidth()
                                 .crystalGlass(p, EmsRadius.lg)
                                 .padding(EmsSpacing.md),
-                            verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
+                            verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                         ) {
                             EmsSectionHeader(title = "Saved Results & Report Cards", trailing = "${filteredHistory.size}")
-                            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
-                                listOf("all" to "All", "report" to "Report Cards", "test" to "Test Results").forEach { (id, lbl) ->
-                                    FilterChip(
-                                        selected = rcHistoryFilter == id,
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                                items(listOf("all" to "All", "report" to "Report Cards", "test" to "Test Results")) { (id, lbl) ->
+                                    val selected = rcHistoryFilter == id
+                                    Surface(
                                         onClick = { rcHistoryFilter = id },
-                                        label = { Text(lbl, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
-                                    )
+                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        color = if (selected) p.accentContainer else p.surfaceSubtle,
+                                        border = BorderStroke(EmsSize.borderThin, if (selected) p.accent else p.borderSubtle),
+                                        modifier = Modifier.defaultMinSize(minHeight = EmsSize.chipHeight)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = lbl,
+                                                style = EmsType.Label.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                color = if (selected) p.accent else p.muted,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1478,7 +1507,7 @@ fun AcademicsScreen(
                                     ) {
                                         Text(
                                             text = "${st.name} — ${rc.examTitle}",
-                                            style = MaterialTheme.typography.titleSmall.copy(lineHeight = 18.sp),
+                                            style = EmsType.CardHeading,
                                             color = p.text,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
@@ -1488,7 +1517,7 @@ fun AcademicsScreen(
                                     }
                                     Text(
                                         text = "${rc.termDate} · ${rc.totalObtained}/${rc.totalMax} (${"%.1f".format(rc.percentage)}%) · Grade ${rc.grade}",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = EmsType.Secondary,
                                         color = p.muted,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -1522,7 +1551,7 @@ fun AcademicsScreen(
                                     contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
                                     modifier = Modifier.defaultMinSize(minHeight = 36.dp)
                                 ) {
-                                    Text("Edit", style = MaterialTheme.typography.labelMedium)
+                                    Text("Edit", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
                                 }
                                 TextButton(
                                     onClick = {
@@ -1554,8 +1583,8 @@ fun AcademicsScreen(
             // 3: SUBJECTS MANAGER
             3 -> {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = { editingSubject = null; showAddSubj = true },
                                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight),
@@ -1564,7 +1593,7 @@ fun AcademicsScreen(
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
                                 Spacer(Modifier.width(EmsSpacing.xxs))
-                                Text("Add Subject", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                Text("Add Subject", style = EmsType.Label.copy(fontWeight = FontWeight.Bold), maxLines = 1)
                             }
                             OutlinedButton(
                                 onClick = { loadBoardSubjects() },
@@ -1576,7 +1605,7 @@ fun AcademicsScreen(
                                 Spacer(Modifier.width(EmsSpacing.xxs))
                                 Text(
                                     text = if (isAllClasses) "Load All (${visibleSubjects.size})" else "Load ${system.shortLabel}",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1604,7 +1633,8 @@ fun AcademicsScreen(
                                 "Tap \"Load Board Subjects\" to populate standard ${system.shortLabel} subjects for $classLevel ($groupName), or add them manually."
                             },
                             actionLabel = if (matchingSubjects.isEmpty()) "Load Board Subjects" else null,
-                            onAction = if (matchingSubjects.isEmpty()) { { loadBoardSubjects() } } else null
+                            onAction = if (matchingSubjects.isEmpty()) { { loadBoardSubjects() } } else null,
+                            secondaryAction = true
                         )
                     }
                 } else {
@@ -1626,9 +1656,9 @@ fun AcademicsScreen(
                                 ) {
                                     Text(
                                         text = sub.name,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = EmsType.CardHeading,
                                         color = p.text,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
@@ -1636,20 +1666,20 @@ fun AcademicsScreen(
                                 }
                                 Text(
                                     text = "${subSys.shortLabel} · $subGrp · Max ${sub.maxMarks} (Pass $passMarks)",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = EmsType.Secondary,
                                     color = p.muted,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                             TextButton(
                                 onClick = { editingSubject = sub; showAddSubj = true },
                                 modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
-                            ) { Text("Edit", style = MaterialTheme.typography.labelMedium) }
+                            ) { Text("Edit", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold)) }
                             TextButton(
                                 onClick = { deleteSubjectCandidate = sub },
                                 modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
-                            ) { Text("Delete", style = MaterialTheme.typography.labelMedium, color = p.bad) }
+                            ) { Text("Delete", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), color = p.bad) }
                         }
                     }
                 }
@@ -1850,7 +1880,7 @@ fun AcademicsScreen(
                         dlgPaperGroup = AcademicLevels.normalizeGroup(next, dlgPaperClass, dlgPaperGroup)
                     }
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm), modifier = Modifier.fillMaxWidth()) {
                     EmsDropdownField(
                         label = "Class",
                         selectedValue = dlgPaperClass,
@@ -1871,36 +1901,66 @@ fun AcademicsScreen(
                 }
             }
 
-            Text("Category", style = MaterialTheme.typography.labelMedium, color = p.muted)
+            Text("Category", style = EmsType.Label, color = p.muted)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
                 items(AcademicLevels.examTypes) { type ->
-                    FilterChip(
-                        selected = examType == type,
+                    val selected = examType == type
+                    Surface(
                         onClick = {
                             examType = type
                             if (editing == null && (title.isBlank() || title in AcademicLevels.examTypes)) {
                                 title = type
                             }
                         },
-                        label = { Text(type, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
-                    )
+                        shape = RoundedCornerShape(EmsRadius.sm),
+                        color = if (selected) p.accentContainer else p.surfaceSubtle,
+                        border = BorderStroke(EmsSize.borderThin, if (selected) p.accent else p.borderSubtle),
+                        modifier = Modifier.defaultMinSize(minHeight = EmsSize.chipHeight)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = type,
+                                style = EmsType.Label.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                                color = if (selected) p.accent else p.muted,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
 
             if (dlgSubjects.isNotEmpty()) {
-                Text("Select Subject", style = MaterialTheme.typography.labelMedium, color = p.muted)
+                Text("Select Subject", style = EmsType.Label, color = p.muted)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
                     items(dlgSubjects, key = { it.id }) { sub ->
-                        FilterChip(
-                            selected = subjectId == sub.id || subjectName == sub.name,
+                        val selected = subjectId == sub.id || subjectName == sub.name
+                        Surface(
                             onClick = {
                                 subjectId = sub.id
                                 subjectName = sub.name
                                 totalMarks = sub.maxMarks.toString()
                                 passingMarks = (sub.maxMarks * 0.4).roundToInt().toString()
                             },
-                            label = { Text("${sub.name} (${sub.maxMarks})", style = MaterialTheme.typography.labelSmall, maxLines = 1) }
-                        )
+                            shape = RoundedCornerShape(EmsRadius.sm),
+                            color = if (selected) p.accentContainer else p.surfaceSubtle,
+                            border = BorderStroke(EmsSize.borderThin, if (selected) p.accent else p.borderSubtle),
+                            modifier = Modifier.defaultMinSize(minHeight = EmsSize.chipHeight)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${sub.name} (${sub.maxMarks})",
+                                    style = EmsType.Label.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                                    color = if (selected) p.accent else p.muted,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1919,15 +1979,15 @@ fun AcademicsScreen(
                 errorMessage = "Enter subject name",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next)
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm), modifier = Modifier.fillMaxWidth()) {
                 EmsTextField(value = date, onValueChange = { date = it }, label = "Date", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
                 EmsTextField(value = time, onValueChange = { time = it }, label = "Time", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm), modifier = Modifier.fillMaxWidth()) {
                 EmsTextField(value = duration, onValueChange = { duration = it }, label = "Duration", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
                 EmsTextField(value = room, onValueChange = { room = it }, label = "Room / Hall", modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm), modifier = Modifier.fillMaxWidth()) {
                 EmsTextField(
                     value = totalMarks,
                     onValueChange = { raw ->
@@ -1955,9 +2015,10 @@ fun AcademicsScreen(
                 onValueChange = { syllabus = it },
                 label = "Syllabus / Chapters",
                 singleLine = false,
+                minLines = 3,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)
             )
-            Text("Status", style = MaterialTheme.typography.labelMedium, color = p.muted)
+            Text("Status", style = EmsType.Label, color = p.muted)
             EmsSegmentedControl(
                 options = PAPER_STATUSES,
                 selectedIndex = PAPER_STATUSES.indexOf(status).coerceAtLeast(0),
@@ -2098,7 +2159,7 @@ fun AcademicsScreen(
             if (enrolled.isEmpty()) {
                 Text(
                     text = "No students enrolled in ${paper.classLevel} ($pGrp) yet.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = EmsType.Body,
                     color = p.bad
                 )
             } else {
@@ -2130,7 +2191,7 @@ fun AcademicsScreen(
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = st.name,
-                                style = MaterialTheme.typography.titleSmall,
+                                style = EmsType.CardHeading,
                                 color = p.text,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -2141,7 +2202,7 @@ fun AcademicsScreen(
                                     curStr.isNotBlank() -> if (passed) " · Pass" else " · Fail"
                                     else -> ""
                                 },
-                                style = MaterialTheme.typography.bodySmall,
+                                style = EmsType.Caption,
                                 color = when {
                                     isAbs -> p.warn
                                     curStr.isBlank() -> p.muted
@@ -2168,7 +2229,7 @@ fun AcademicsScreen(
                                 scoreMap[st.id] = if (digits.isEmpty()) "" else digits.toInt().coerceIn(0, maxM).toString()
                                 absentMap[st.id] = false
                             },
-                            placeholder = { Text("0–$maxM", style = MaterialTheme.typography.bodySmall) },
+                            placeholder = { Text("0–$maxM", style = EmsType.Caption) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
@@ -2257,8 +2318,8 @@ private fun PaperStatColumn(label: String, value: String, color: Color, modifier
         verticalArrangement = Arrangement.spacedBy(2.dp),
         horizontalAlignment = Alignment.Start
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = p.muted, maxLines = 1)
-        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = color, maxLines = 1)
+        Text(label, style = EmsType.Label, color = p.muted, maxLines = 1)
+        Text(value, style = EmsType.Title, color = color, maxLines = 1)
     }
 }
 
@@ -2267,16 +2328,12 @@ private fun AttStatCol(label: String, value: String, color: Color, modifier: Mod
     val p = LocalGlassPalette.current
     Column(
         modifier = modifier.padding(horizontal = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                letterSpacing = (-0.2).sp
-            ),
+            style = EmsType.Caption,
             color = p.muted,
             maxLines = 1,
             softWrap = false,
@@ -2284,7 +2341,7 @@ private fun AttStatCol(label: String, value: String, color: Color, modifier: Mod
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            style = EmsType.CardHeading,
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

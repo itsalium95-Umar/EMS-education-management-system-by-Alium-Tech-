@@ -361,7 +361,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const displayedList = subMode === 'fees' ? filteredFeeStudents : filteredStudents;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <SegmentedControl
         options={[
           { id: 'directory', label: 'Directory' },
@@ -372,13 +372,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       />
 
       {/* Expanding Search & Origin-Aware Filters */}
-      <div className="space-y-2">
+      <div className="space-y-3">
         <ExpandingSearchHeader
           title={subMode === 'fees' ? 'Fee Ledger' : 'Students'}
           countLabel={displayedList.length > 0 ? String(displayedList.length) : undefined}
           query={search}
           onQueryChange={setSearch}
           placeholder="Search name, roll no, or phone"
+          isPageTitle
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -399,7 +400,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     setSystemFilter(code);
                     setClassFilter('ALL');
                   }}
-                  className="pressable type-label min-h-[36px] rounded-[12px] px-3 whitespace-nowrap"
+                  className="pressable type-label min-h-[36px] rounded-[12px] px-3.5 font-semibold whitespace-nowrap"
                   style={
                     selected
                       ? {
@@ -438,20 +439,20 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         <div className="space-y-2.5">
           <div className="glass-card grid grid-cols-3 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[16px] py-3">
             <div className="px-3 text-start">
-              <div className="text-[11px] font-medium text-[var(--muted)]">Expected</div>
-              <div className="tabular-nums mt-0.5 truncate text-sm font-bold text-[var(--text)]">
+              <div className="type-label text-[var(--muted)]">Expected</div>
+              <div className="type-title tabular-nums mt-0.5 truncate text-[var(--text)]">
                 Rs {feeStats.expected.toLocaleString()}
               </div>
             </div>
             <div className="px-3 text-start">
-              <div className="text-[11px] font-medium text-[var(--muted)]">Collected</div>
-              <div className="tabular-nums mt-0.5 truncate text-sm font-bold text-[var(--good)]">
+              <div className="type-label text-[var(--muted)]">Collected</div>
+              <div className="type-title tabular-nums mt-0.5 truncate text-[var(--good)]">
                 Rs {feeStats.collected.toLocaleString()}
               </div>
             </div>
             <div className="px-3 text-start">
-              <div className="text-[11px] font-medium text-[var(--muted)]">Pending</div>
-              <div className="tabular-nums mt-0.5 truncate text-sm font-bold text-[var(--bad)]">
+              <div className="type-label text-[var(--muted)]">Pending</div>
+              <div className="type-title tabular-nums mt-0.5 truncate text-[var(--bad)]">
                 {feeStats.defaulters}
               </div>
             </div>
@@ -548,10 +549,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     onClick={() => setSelectedStudentId(stu.id)}
                     className="min-w-0 flex-1 text-start"
                   >
-                    <h3 className="truncate text-[16px] font-semibold leading-snug text-[var(--text)]">
+                    <h3 className="type-card line-clamp-2 text-[var(--text)]">
                       {stu.name}
                     </h3>
-                    <p className="mt-0.5 truncate text-xs leading-snug text-[var(--muted)]">
+                    <p className="type-secondary mt-0.5 line-clamp-2 text-[var(--muted)]">
                       Roll #{stu.rollNo || '—'} · {stu.classLevel} ({stu.group})
                     </p>
                   </button>
@@ -568,7 +569,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => dialPhone(stu.guardianPhone)}
-                    className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                    className="pressable type-label inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                   >
                     <Phone className="h-4 w-4 shrink-0" />
                     <span>Call</span>
@@ -581,7 +582,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         `Assalam-o-Alaikum, message from ${db.settings.branding.name || 'EMS'} regarding ${stu.name} (${stu.classLevel}).`
                       )
                     }
-                    className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                    className="pressable type-label inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                   >
                     <MessageCircle className="h-4 w-4 shrink-0" />
                     <span>WhatsApp</span>
@@ -593,7 +594,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setVoidFeeCandidate(latestPayment)}
-                          className="pressable min-h-[40px] rounded-[10px] px-2 text-xs font-medium text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
+                          className="pressable type-label min-h-[40px] rounded-[10px] px-2 text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
                         >
                           Void
                         </button>
@@ -609,7 +610,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                               })
                             );
                           }}
-                          className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                          className="pressable type-label inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                         >
                           <FileText className="h-4 w-4 shrink-0" />
                           <span>Receipt</span>
@@ -619,7 +620,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => openCollectFeeModal(stu.id)}
-                        className="glass-cta pressable inline-flex min-h-[40px] items-center gap-1 rounded-[12px] px-3 text-xs font-semibold whitespace-nowrap"
+                        className="glass-cta pressable type-label inline-flex min-h-[40px] items-center gap-1 rounded-[12px] px-3 whitespace-nowrap"
                       >
                         <Wallet className="h-4 w-4 shrink-0" />
                         <span>Collect</span>
@@ -628,7 +629,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleExportStudentFullPdf(stu)}
-                        className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                        className="pressable type-label inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                       >
                         <FileText className="h-4 w-4 shrink-0" />
                         <span>Record PDF</span>
@@ -648,7 +649,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           type="button"
           onClick={openCreateStudent}
           aria-label="Enroll Student"
-          className="glass-cta pressable fixed bottom-[92px] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-[16px] shadow-lg sm:right-[max(24px,calc(50%-424px))]"
+          className="glass-cta pressable fixed bottom-[96px] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-[16px] shadow-lg sm:right-[max(24px,calc(50%-424px))]"
         >
           <Plus className="h-6 w-6" />
         </button>
@@ -657,7 +658,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       {/* STUDENT ADD / EDIT DIALOG */}
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-5"
+          style={{ backgroundColor: 'var(--scrim)' }}
           role="dialog"
           aria-modal="true"
           aria-label={editingId ? 'Edit Student' : 'Enroll Student'}
@@ -667,8 +669,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             noValidate
             className="glass-strong flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[20px]"
           >
-            <div className="flex items-center justify-between gap-3 px-4 py-3">
-              <h2 className="truncate text-[18px] font-bold text-[var(--text)]">
+            <div className="flex items-center justify-between gap-3 px-5 py-4">
+              <h2 className="type-section truncate text-[var(--text)]">
                 {editingId ? 'Edit Student' : 'Enroll Student'}
               </h2>
               <button
@@ -687,7 +689,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               {/* Photo Picker */}
               <div className="flex items-center gap-3">
                 <EmsAvatar name={name || 'S'} imageUrl={photoDataUrl} size="md" />
-                <label className="pressable flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[var(--border)] px-3 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]">
+                <label className="pressable type-label flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[var(--border)] px-3 text-[var(--accent)] hover:bg-[var(--surface-subtle)]">
                   <Camera className="h-4 w-4 shrink-0" />
                   <span>{photoDataUrl ? 'Change Photo' : 'Add Student Photo'}</span>
                   <input
@@ -701,16 +703,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setPhotoDataUrl('')}
-                    className="pressable min-h-[46px] rounded-[12px] px-3 text-xs font-semibold text-[var(--bad)]"
+                    className="pressable type-label min-h-[48px] rounded-[12px] px-3 text-[var(--bad)]"
                   >
                     Remove
                   </button>
                 )}
               </div>
-              {photoError && <p className="text-xs text-[var(--bad)]">{photoError}</p>}
+              {photoError && <p className="type-label text-[var(--bad)]">{photoError}</p>}
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
+                <label className="type-label mb-1.5 block text-[var(--muted)]">
                   Student Name *
                 </label>
                 <input
@@ -726,15 +728,15 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   }
                 />
                 {attemptedStudentSubmit && !name.trim() && (
-                  <p className="mt-1 text-xs text-[var(--bad)]">
+                  <p className="type-label mt-1 text-[var(--bad)]">
                     Enter student&apos;s full name
                   </p>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Roll No
                   </label>
                   <input
@@ -746,7 +748,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Monthly Fee (Rs)
                   </label>
                   <input
@@ -761,11 +763,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </div>
 
               <div>
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <label className="block text-xs font-medium text-[var(--muted)]">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label className="type-label block text-[var(--muted)]">
                     Education Board
                   </label>
-                  <span className="truncate text-[11px] font-medium text-[var(--accent)]">
+                  <span className="type-caption truncate font-medium text-[var(--accent)]">
                     {getSystemLabel(system)}
                   </span>
                 </div>
@@ -776,9 +778,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Class / Level
                   </label>
                   <select
@@ -795,7 +797,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Group / Stream
                   </label>
                   <select
@@ -813,7 +815,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="type-label mb-1.5 block text-[var(--muted)]">
                   Guardian Name
                 </label>
                 <input
@@ -825,9 +827,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Guardian Phone *
                   </label>
                   <input
@@ -843,13 +845,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     }
                   />
                   {attemptedStudentSubmit && !guardianPhone.trim() && (
-                    <p className="mt-1 text-xs text-[var(--bad)]">
+                    <p className="type-label mt-1 text-[var(--bad)]">
                       Enter guardian contact number
                     </p>
                   )}
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Admission Date
                   </label>
                   <input
@@ -862,36 +864,32 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="type-label mb-1.5 block text-[var(--muted)]">
                   Address
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="Street, sector, city"
-                  className="glass-input"
+                  className="glass-input min-h-[76px] resize-none py-3"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-center gap-1 bg-[var(--accent-container)] px-4 py-1 text-[11px] font-semibold text-[var(--accent)]">
-              <span>Scroll down to review all fields</span>
-            </div>
-
             <div className="ems-divider" />
 
-            <div className="flex items-center justify-end gap-2 bg-[var(--glass-strong-lo)] px-5 py-3">
+            <div className="flex items-center justify-end gap-3 bg-[var(--glass-strong-lo)] px-5 py-3.5">
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="pressable min-h-[46px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                className="pressable type-body min-h-[48px] rounded-[12px] border border-[var(--border)] px-4 font-semibold text-[var(--text)] hover:bg-[var(--surface-subtle)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="glass-cta pressable min-h-[46px] rounded-[12px] px-5 text-sm font-semibold"
+                className="glass-cta pressable type-body min-h-[48px] rounded-[12px] px-5 font-semibold"
               >
                 {editingId ? 'Save Changes' : 'Enroll'}
               </button>
@@ -903,18 +901,19 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       {/* STUDENT PROFILE DIALOG */}
       {selectedStudent && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-5"
+          style={{ backgroundColor: 'var(--scrim)' }}
           role="dialog"
           aria-modal="true"
           aria-label={selectedStudent.name}
         >
           <div className="glass-strong flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[20px]">
-            <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <div className="flex items-center justify-between gap-3 px-5 py-4">
               <div className="min-w-0 flex-1 text-start">
-                <h2 className="truncate text-[18px] font-bold text-[var(--text)]">
+                <h2 className="type-section truncate text-[var(--text)]">
                   {selectedStudent.name}
                 </h2>
-                <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                <p className="type-label mt-0.5 truncate text-[var(--muted)]">
                   Roll #{selectedStudent.rollNo || '—'} · {selectedStudent.classLevel} (
                   {selectedStudent.group})
                 </p>
@@ -931,22 +930,22 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-start">
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 text-start">
               <div className="flex items-center gap-4">
                 <EmsAvatar
                   name={selectedStudent.name}
                   imageUrl={selectedStudent.photoDataUrl}
                   size="lg"
                 />
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="truncate text-sm font-semibold text-[var(--text)]">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="type-title truncate text-[var(--text)]">
                     {selectedStudent.guardianName || 'Guardian Not Set'}
                   </p>
-                  <p className="font-mono-data text-xs text-[var(--muted)]">
+                  <p className="type-body font-mono-data text-[var(--muted)]">
                     {selectedStudent.guardianPhone}
                   </p>
                   {selectedStudent.address && (
-                    <p className="line-clamp-2 text-xs text-[var(--muted)]">
+                    <p className="type-label line-clamp-2 text-[var(--muted)]">
                       {selectedStudent.address}
                     </p>
                   )}
@@ -968,23 +967,23 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 );
 
                 return (
-                  <div className="space-y-2 text-xs">
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-[var(--muted)]">Attendance</span>
-                      <span className="font-medium text-[var(--text)]">
+                      <span className="type-body text-[var(--muted)]">Attendance</span>
+                      <span className="type-label text-end text-[var(--text)]">
                         {pCount} Present · {aCount} Absent · {lCount} Leave
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-[var(--muted)]">Fees Paid</span>
-                      <span className="tabular-nums font-medium text-[var(--text)]">
+                      <span className="type-body text-[var(--muted)]">Fees Paid</span>
+                      <span className="type-label tabular-nums text-end text-[var(--text)]">
                         Rs {stFees.reduce((s, f) => s + f.amount, 0).toLocaleString()} (
                         {stFees.length} receipt(s))
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-[var(--muted)]">Report Cards</span>
-                      <span className="font-medium text-[var(--text)]">
+                      <span className="type-body text-[var(--muted)]">Report Cards</span>
+                      <span className="type-label text-end text-[var(--text)]">
                         {stReports.length} saved
                       </span>
                     </div>
@@ -992,7 +991,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     {stFees.length > 0 && (
                       <>
                         <div className="ems-divider my-2" />
-                        <p className="text-xs font-semibold text-[var(--text)]">
+                        <p className="type-label text-[var(--text)]">
                           Recent Receipts
                         </p>
                         <div className="divide-y divide-[var(--border-subtle)]">
@@ -1002,10 +1001,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                               className="flex items-center justify-between gap-2 py-2"
                             >
                               <div className="min-w-0">
-                                <p className="truncate font-semibold text-[var(--text)]">
+                                <p className="type-secondary truncate font-semibold text-[var(--text)]">
                                   {f.month} · Rs {f.amount.toLocaleString()}
                                 </p>
-                                <p className="font-mono-data text-[11px] text-[var(--muted)]">
+                                <p className="type-caption font-mono-data text-[var(--muted)]">
                                   {f.receiptNo} · {f.method} · {f.paidDate}
                                 </p>
                               </div>
@@ -1020,7 +1019,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                                     })
                                   )
                                 }
-                                className="pressable min-h-[34px] shrink-0 rounded-[10px] px-2.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                                className="pressable type-label min-h-[34px] shrink-0 rounded-[10px] px-2.5 text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                               >
                                 Receipt
                               </button>
@@ -1038,7 +1037,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleExportStudentFullPdf(selectedStudent)}
-                className="glass-cta pressable flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[16px] text-sm font-semibold"
+                className="glass-cta pressable type-label flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[16px] font-bold"
               >
                 <FileText className="h-4 w-4 shrink-0" />
                 <span>Export Full Record (PDF)</span>
@@ -1052,7 +1051,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     setSelectedStudentId(null);
                     openCollectFeeModal(sId);
                   }}
-                  className="pressable min-h-[46px] flex-1 rounded-[16px] border border-[var(--border)] text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                  className="pressable type-label min-h-[48px] flex-1 rounded-[16px] border border-[var(--border)] text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                 >
                   Collect Fee
                 </button>
@@ -1063,7 +1062,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     setSelectedStudentId(null);
                     setDeleteCandidate(stu);
                   }}
-                  className="pressable min-h-[46px] rounded-[16px] px-4 text-sm font-semibold text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
+                  className="pressable type-label min-h-[48px] rounded-[16px] px-4 text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
                 >
                   Delete
                 </button>
@@ -1072,11 +1071,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="flex items-center justify-end gap-2 px-4 py-3">
+            <div className="flex items-center justify-end gap-3 px-5 py-3.5">
               <button
                 type="button"
                 onClick={() => setSelectedStudentId(null)}
-                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                className="pressable type-body min-h-[48px] rounded-[12px] border border-[var(--border)] px-4 font-semibold text-[var(--text)] hover:bg-[var(--surface-subtle)]"
               >
                 Close
               </button>
@@ -1087,7 +1086,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   setSelectedStudentId(null);
                   openEditStudent(target);
                 }}
-                className="glass-cta pressable min-h-[46px] rounded-[12px] px-5 text-sm font-semibold"
+                className="glass-cta pressable type-body min-h-[48px] rounded-[12px] px-5 font-semibold"
               >
                 Edit
               </button>
@@ -1099,7 +1098,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       {/* COLLECT FEE DIALOG */}
       {collectModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-5"
+          style={{ backgroundColor: 'var(--scrim)' }}
           role="dialog"
           aria-modal="true"
           aria-label="Collect Fee"
@@ -1109,13 +1109,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             noValidate
             className="glass-strong flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-[20px]"
           >
-            <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <div className="flex items-center justify-between gap-3 px-5 py-4">
               <div className="min-w-0 flex-1 text-start">
-                <h2 className="truncate text-[18px] font-bold text-[var(--text)]">
+                <h2 className="type-section truncate text-[var(--text)]">
                   Collect Fee
                 </h2>
                 {collectTargetStudent && (
-                  <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                  <p className="type-label mt-0.5 truncate text-[var(--muted)]">
                     {collectTargetStudent.name} · {collectTargetStudent.classLevel}
                   </p>
                 )}
@@ -1132,9 +1132,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-start">
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 text-start">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="type-label mb-1.5 block text-[var(--muted)]">
                   Student *
                 </label>
                 <select
@@ -1155,13 +1155,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   ))}
                 </select>
                 {attemptedFeeSubmit && !collectTargetStudent && (
-                  <p className="mt-1 text-xs text-[var(--bad)]">Please select a student</p>
+                  <p className="type-label mt-1 text-[var(--bad)]">Please select a student</p>
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Month (YYYY-MM)
                   </label>
                   <input
@@ -1172,7 +1172,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Amount (Rs) *
                   </label>
                   <input
@@ -1188,7 +1188,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     }
                   />
                   {attemptedFeeSubmit && (Number(feeAmount) || 0) <= 0 && (
-                    <p className="mt-1 text-xs text-[var(--bad)]">
+                    <p className="type-label mt-1 text-[var(--bad)]">
                       Enter an amount greater than 0
                     </p>
                   )}
@@ -1196,7 +1196,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="type-label mb-1.5 block text-[var(--muted)]">
                   Payment Method
                 </label>
                 <SegmentedControl
@@ -1211,9 +1211,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Payment Date
                   </label>
                   <input
@@ -1224,7 +1224,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Notes (Optional)
                   </label>
                   <input
@@ -1240,17 +1240,17 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="flex items-center justify-end gap-2 px-4 py-3">
+            <div className="flex items-center justify-end gap-3 px-5 py-3.5">
               <button
                 type="button"
                 onClick={() => setCollectModalOpen(false)}
-                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                className="pressable type-body min-h-[48px] rounded-[12px] border border-[var(--border)] px-4 font-semibold text-[var(--text)] hover:bg-[var(--surface-subtle)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="glass-cta pressable min-h-[46px] rounded-[12px] px-4 text-sm font-semibold whitespace-nowrap"
+                className="glass-cta pressable type-body min-h-[48px] rounded-[12px] px-4 font-semibold whitespace-nowrap"
               >
                 Save &amp; Receipt PDF
               </button>

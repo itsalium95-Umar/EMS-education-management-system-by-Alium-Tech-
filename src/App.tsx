@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 import { BottomDock } from './components/BottomDock';
-import { DynamicIslandTask, RubberBandContainer } from './components/EmsUi';
+import { RubberBandContainer } from './components/EmsUi';
 import { HomeView } from './components/HomeView';
 import { MasterSheetView } from './components/MasterSheetView';
 import { NotificationDrawer, OfflineAlertItem } from './components/NotificationDrawer';
@@ -66,35 +66,9 @@ export default function App() {
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
-  const [islandTask, setIslandTask] = useState<DynamicIslandTask | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
-  const islandTimersRef = useRef<number[]>([]);
 
   const isOnline = useOnlineStatus();
-
-  const clearIslandTimers = useCallback(() => {
-    for (const id of islandTimersRef.current) {
-      window.clearTimeout(id);
-    }
-    islandTimersRef.current = [];
-  }, []);
-
-  const notifyIslandEvent = useCallback(
-    (runningLabel: string, completedLabel: string) => {
-      clearIslandTimers();
-      const taskId = `island_${Date.now()}`;
-      setIslandTask({ id: taskId, title: runningLabel, status: 'running' });
-
-      const t1 = window.setTimeout(() => {
-        setIslandTask({ id: taskId, title: completedLabel, status: 'done' });
-      }, 420);
-      const t2 = window.setTimeout(() => {
-        setIslandTask((cur) => (cur?.id === taskId ? null : cur));
-      }, 2400);
-      islandTimersRef.current = [t1, t2];
-    },
-    [clearIslandTimers]
-  );
 
   const showBanner = useCallback((message: string) => {
     setStatusBanner(message);
@@ -106,6 +80,13 @@ export default function App() {
       bannerTimerRef.current = null;
     }, 3600);
   }, []);
+
+  const notifyIslandEvent = useCallback(
+    (_runningLabel: string, completedLabel: string) => {
+      if (completedLabel) showBanner(completedLabel);
+    },
+    [showBanner]
+  );
 
   const clearBanner = useCallback(() => {
     if (bannerTimerRef.current !== null) {
@@ -120,9 +101,8 @@ export default function App() {
       if (bannerTimerRef.current !== null) {
         window.clearTimeout(bannerTimerRef.current);
       }
-      clearIslandTimers();
     };
-  }, [clearIslandTimers]);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -149,14 +129,6 @@ export default function App() {
     if (!hydrated) return;
     saveDatabase(db);
   }, [db, hydrated]);
-
-  const activePeriodText = useMemo(() => {
-    const today = getTodayISO();
-    const match = db.schedule.find(
-      (item) => item.date === today && (item.status || 'Scheduled') === 'Scheduled'
-    );
-    return match ? `Today: ${match.subjectName} · ${match.time}` : null;
-  }, [db.schedule]);
 
   // Compute genuine offline alerts strictly from real stored data (zero dummy alerts)
   const alerts: OfflineAlertItem[] = useMemo(() => {
@@ -272,21 +244,15 @@ export default function App() {
       {/* Ambient Directional Light Backdrop (pure radial washes, zero blur) */}
       <div aria-hidden="true" className="ambient-backdrop" />
 
-      {/* Full-Bleed Hero Header with Dynamic Island */}
+      {/* Full-Bleed Hero Header */}
       <TopHeader
         branding={db.settings.branding}
         alertCount={alerts.length}
-        islandTask={islandTask}
-        activePeriodText={activePeriodText}
-        onClickActivePeriod={() => {
-          setAcademicsSubTab('schedule');
-          setActiveTab('academics');
-        }}
         onOpenNotifications={() => setNotifOpen(true)}
       />
 
       {/* Scrollable Content Shell flowing beneath the crystal-clear translucent BottomDock */}
-      <div className="relative z-10 mx-auto w-full max-w-4xl px-4 pb-28 sm:px-6">
+      <div className="relative z-10 mx-auto w-full max-w-4xl px-5 pb-32">
         {statusBanner && (
           <div
             role="status"

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -120,13 +121,13 @@ fun StudentsScreen(
                 .emsProgressiveFadeEdges(edgeColor = p.bg, topFade = 12.dp, bottomFade = 36.dp)
                 .emsRubberBandOverscroll(),
             contentPadding = PaddingValues(
-                start = EmsSpacing.md,
-                end = EmsSpacing.md,
+                start = EmsSpacing.screen,
+                end = EmsSpacing.screen,
                 top = EmsSpacing.xs,
                 bottom = if (feeMode) EmsSize.bottomDockClearance + navBottomPad
                 else EmsSize.fabListBottomClearance + navBottomPad
             ),
-            verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
+            verticalArrangement = Arrangement.spacedBy(EmsSpacing.md)
         ) {
             item {
                 EmsSegmentedControl(
@@ -137,13 +138,14 @@ fun StudentsScreen(
             }
 
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+                Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)) {
                     EmsExpandingSearchHeader(
                         title = if (feeMode) "Fee Ledger" else "Students",
                         subtitle = "${filtered.size} student(s)",
                         query = search,
                         onQueryChange = { search = it },
-                        placeholder = "Search name, roll no, or phone"
+                        placeholder = "Search name, roll no, or phone",
+                        isPageTitle = true
                     )
                     val filterOptions = listOf("ALL" to "All") + EducationSystem.entries.map { it.name to it.shortLabel }
                     LazyRow(
@@ -151,20 +153,34 @@ fun StudentsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         items(filterOptions) { (code, lbl) ->
-                            FilterChip(
-                                selected = systemFilter == code,
+                            val selected = systemFilter == code
+                            Surface(
                                 onClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     systemFilter = code
                                 },
-                                label = {
+                                shape = RoundedCornerShape(EmsRadius.sm),
+                                color = if (selected) p.accentContainer else p.surfaceSubtle,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    EmsSize.borderThin,
+                                    if (selected) p.accent else p.borderSubtle
+                                ),
+                                modifier = Modifier.defaultMinSize(minHeight = EmsSize.chipHeight)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Text(
                                         text = lbl,
-                                        style = EmsType.Label,
+                                        style = EmsType.Label.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (selected) p.accent else p.muted,
                                         maxLines = 1
                                     )
                                 }
-                            )
+                            }
                         }
                     }
                 }
@@ -269,18 +285,18 @@ fun StudentsScreen(
                             ) {
                                 Text(
                                     text = stu.name,
-                                    style = EmsType.Title,
+                                    style = EmsType.CardHeading,
                                     color = p.text,
                                     textAlign = TextAlign.Start,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "Roll #${stu.rollNo.ifBlank { "—" }} · ${stu.classLevel} (${stu.groupName})",
-                                    style = EmsType.Body,
+                                    style = EmsType.Secondary,
                                     color = p.muted,
                                     textAlign = TextAlign.Start,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -408,7 +424,7 @@ fun StudentsScreen(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(end = EmsSpacing.md, bottom = EmsSize.fabBottomOffset)
+                    .padding(end = EmsSpacing.screen, bottom = EmsSize.fabBottomOffset)
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Enroll Student")
             }
@@ -608,7 +624,8 @@ private fun StudentFormDialog(
             )
             OutlinedButton(
                 onClick = { picker.launch("image/*") },
-                shape = RoundedCornerShape(EmsRadius.xs),
+                shape = RoundedCornerShape(EmsRadius.sm),
+                border = BorderStroke(EmsSize.borderThin, LocalGlassPalette.current.border),
                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
             ) {
                 Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
@@ -629,7 +646,7 @@ private fun StudentFormDialog(
             )
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm), modifier = Modifier.fillMaxWidth()) {
             EmsTextField(
                 value = rollNo,
                 onValueChange = { rollNo = it },
@@ -650,7 +667,7 @@ private fun StudentFormDialog(
         }
 
         val boards = EducationSystem.entries
-        Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -673,7 +690,7 @@ private fun StudentFormDialog(
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm), modifier = Modifier.fillMaxWidth()) {
             EmsDropdownField(
                 label = "Class / Level",
                 selectedValue = classLevel,
@@ -719,6 +736,7 @@ private fun StudentFormDialog(
             onValueChange = { address = it },
             label = "Address",
             singleLine = false,
+            minLines = 3,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Words,
                 imeAction = ImeAction.Done
@@ -815,6 +833,7 @@ private fun StudentProfileDialog(
             OutlinedButton(
                 onClick = onCollectFee,
                 shape = RoundedCornerShape(EmsRadius.md),
+                border = BorderStroke(EmsSize.borderThin, p.border),
                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
             ) {
                 Text("Collect Fee", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))

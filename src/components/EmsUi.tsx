@@ -210,7 +210,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   className = '',
 }) => (
   <div className={`flex items-center justify-between gap-2 ${className}`}>
-    <h2 className="type-title min-w-0 flex-1 truncate text-start text-[var(--text)]">{title}</h2>
+    <h2 className="type-title min-w-0 flex-1 line-clamp-2 text-start text-[var(--text)]">{title}</h2>
     {trailing ? (
       onTrailingClick ? (
         <button
@@ -219,12 +219,12 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
             triggerHaptic('light');
             onTrailingClick();
           }}
-          className="pressable type-label min-h-[36px] shrink-0 rounded-[12px] px-2.5 text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
+          className="pressable type-label min-h-[36px] max-w-[48%] shrink-0 truncate rounded-[12px] px-2.5 font-semibold text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
         >
           {trailing}
         </button>
       ) : (
-        <span className="type-label shrink-0 text-[var(--muted)] whitespace-nowrap">
+        <span className="type-label max-w-[48%] shrink-0 truncate text-[var(--muted)] whitespace-nowrap">
           {trailing}
         </span>
       )
@@ -251,8 +251,9 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
     0,
     options.findIndex((o) => o.id === selectedId)
   );
+  const useScrollable = scrollable || options.length >= 4;
 
-  if (scrollable) {
+  if (useScrollable) {
     return (
       <div
         className={`glass-card flex items-center gap-1 overflow-x-auto rounded-[16px] p-1 ${className}`}
@@ -307,8 +308,8 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
                 if (!selected) triggerHaptic('light');
                 onSelect(opt.id);
               }}
-              className={`pressable type-label relative z-10 flex min-h-[40px] items-center justify-center rounded-[12px] px-2 truncate whitespace-nowrap ${
-                selected ? 'font-bold text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'
+              className={`pressable type-label relative z-10 flex min-h-[40px] items-center justify-center rounded-[12px] px-1.5 whitespace-nowrap ${
+                selected ? 'font-bold text-[var(--text)]' : 'font-semibold text-[var(--muted)] hover:text-[var(--text)]'
               }`}
             >
               <span className="truncate">{opt.label}</span>
@@ -326,6 +327,7 @@ interface ExpandingSearchHeaderProps {
   query: string;
   onQueryChange: (val: string) => void;
   placeholder: string;
+  isPageTitle?: boolean;
 }
 
 /**
@@ -337,6 +339,7 @@ export const ExpandingSearchHeader: React.FC<ExpandingSearchHeaderProps> = ({
   query,
   onQueryChange,
   placeholder,
+  isPageTitle = false,
 }) => {
   const [expanded, setExpanded] = useState(Boolean(query));
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -355,11 +358,13 @@ export const ExpandingSearchHeader: React.FC<ExpandingSearchHeaderProps> = ({
   return (
     <div className="min-h-[48px]">
       {!expanded ? (
-        <div className="flex min-h-[48px] items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            <h2 className="type-title truncate text-start text-[var(--text)]">{title}</h2>
+        <div className="flex min-h-[48px] items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-0.5 text-start">
+            <h2 className={`${isPageTitle ? 'type-page' : 'type-title'} line-clamp-2 text-[var(--text)]`}>
+              {title}
+            </h2>
             {countLabel ? (
-              <span className="type-label shrink-0 text-[var(--accent)]">{countLabel}</span>
+              <p className="type-secondary truncate text-[var(--muted)]">{countLabel}</p>
             ) : null}
           </div>
           <button
@@ -369,9 +374,9 @@ export const ExpandingSearchHeader: React.FC<ExpandingSearchHeaderProps> = ({
               triggerHaptic('light');
               setExpanded(true);
             }}
-            className="glass-card pressable inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[var(--accent)]"
+            className="glass-card pressable inline-flex h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[var(--text)]"
           >
-            <Search className="h-4 w-4 shrink-0" />
+            <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" />
             <span className="type-label">Search</span>
           </button>
         </div>
@@ -385,7 +390,7 @@ export const ExpandingSearchHeader: React.FC<ExpandingSearchHeaderProps> = ({
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
               placeholder={placeholder}
-              className="glass-input pl-10 pr-10"
+              className="glass-input type-secondary pl-10 pr-10 text-[var(--text)]"
             />
             <button
               type="button"
@@ -798,6 +803,7 @@ interface EmptyStateProps {
   title: string;
   subtitle: string;
   actionLabel?: string;
+  secondaryAction?: boolean;
   onAction?: () => void;
 }
 
@@ -806,9 +812,10 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   title,
   subtitle,
   actionLabel,
+  secondaryAction = true,
   onAction,
 }) => (
-  <div className="glass-card flex flex-col items-start gap-4 rounded-[20px] p-4 text-start">
+  <div className="glass-card flex flex-col items-start gap-3 rounded-[20px] p-4 text-start">
     <div
       className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px]"
       style={{ background: 'var(--accent-container)', color: 'var(--accent)' }}
@@ -816,8 +823,8 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       <Icon className="h-5 w-5" />
     </div>
     <div className="space-y-1">
-      <h3 className="type-title text-[var(--text)]">{title}</h3>
-      <p className="type-body text-[var(--muted)]">{subtitle}</p>
+      <h3 className="type-card text-[var(--text)]">{title}</h3>
+      <p className="type-secondary text-[var(--muted)]">{subtitle}</p>
     </div>
     {actionLabel && onAction ? (
       <button
@@ -826,7 +833,11 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           triggerHaptic('light');
           onAction();
         }}
-        className="glass-cta pressable type-label min-h-[42px] rounded-[12px] px-4 whitespace-nowrap"
+        className={
+          secondaryAction
+            ? 'pressable type-label min-h-[40px] rounded-[12px] border border-[var(--accent)]/60 px-4 text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]'
+            : 'glass-cta pressable type-label min-h-[40px] rounded-[12px] px-4 whitespace-nowrap'
+        }
       >
         {actionLabel}
       </button>
@@ -893,7 +904,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           <button
             type="button"
             onClick={onDismiss}
-            className="pressable type-label min-h-[42px] rounded-[12px] px-4 text-[var(--text)] hover:bg-[var(--surface-subtle)]"
+            className="pressable type-label min-h-[42px] rounded-[12px] border border-[var(--border)] px-4 text-[var(--text)] hover:bg-[var(--surface-subtle)]"
           >
             Cancel
           </button>

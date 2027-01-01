@@ -89,8 +89,8 @@ fun HomeScreen(
             .emsProgressiveFadeEdges(edgeColor = p.bg, topFade = 12.dp, bottomFade = 36.dp)
             .emsRubberBandOverscroll(),
         contentPadding = PaddingValues(
-            start = EmsSpacing.md,
-            end = EmsSpacing.md,
+            start = EmsSpacing.screen,
+            end = EmsSpacing.screen,
             top = EmsSpacing.xs,
             bottom = EmsSize.bottomDockClearance + navBottomPad
         ),
@@ -110,19 +110,19 @@ fun HomeScreen(
                             onOpenAcademicsSubTab(1)
                         }
                     }
-                    .padding(EmsSpacing.lg),
+                    .padding(EmsSpacing.screen),
                 verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Today's Attendance",
-                        style = EmsType.Title,
+                        style = EmsType.CardHeading,
                         color = p.text,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
@@ -132,45 +132,45 @@ fun HomeScreen(
                     )
                 }
 
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "$attPct%",
-                            style = EmsType.Display,
-                            color = p.accent,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = if (students.isEmpty()) {
-                                "No students enrolled yet"
-                            } else {
-                                "$presentCount Present · $absentCount Absent · ${students.size} Total"
-                            },
-                            style = EmsType.Body,
-                            color = p.muted,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = "$attPct%",
+                        style = EmsType.Display,
+                        color = p.accent,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = if (students.isEmpty()) {
+                            "No students enrolled yet"
+                        } else {
+                            "$presentCount Present · $absentCount Absent · ${students.size} Total"
+                        },
+                        style = EmsType.Secondary,
+                        color = p.muted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 EmsDivider()
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
                             text = "Pending Fees ($month)",
                             style = EmsType.Label,
                             color = p.muted,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
@@ -183,21 +183,23 @@ fun HomeScreen(
                     }
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(EmsRadius.xs))
+                            .defaultMinSize(minHeight = 40.dp)
+                            .clip(RoundedCornerShape(EmsRadius.sm))
                             .background(p.accentContainer)
-                            .border(EmsSize.borderThin, p.accent.copy(alpha = 0.4f), RoundedCornerShape(EmsRadius.xs))
+                            .border(EmsSize.borderThin, p.accent.copy(alpha = 0.4f), RoundedCornerShape(EmsRadius.sm))
                             .clickable(role = Role.Button) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onOpenAcademicsSubTab(1)
                             }
-                            .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                            .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
                     ) {
                         Text(
                             text = "Mark Today",
                             style = EmsType.Label.copy(fontWeight = FontWeight.Bold),
-                            color = p.accent
+                            color = p.accent,
+                            maxLines = 1
                         )
                         Icon(
                             imageVector = Icons.Rounded.ArrowForward,
@@ -210,7 +212,7 @@ fun HomeScreen(
             }
         }
 
-        // 2. Layered Secondary Glass Stats Strip
+        // 2. Layered Secondary Glass Stats Strip (Equal 3-Column Width & Hierarchy)
         item {
             Row(
                 modifier = Modifier
@@ -231,7 +233,7 @@ fun HomeScreen(
                     label = "Fees Collected",
                     value = "Rs $monthlyCollected",
                     valueColor = p.good,
-                    modifier = Modifier.weight(1.2f),
+                    modifier = Modifier.weight(1f),
                     onClick = onQuickCollectFee
                 )
                 Box(Modifier.width(EmsSize.borderThin).fillMaxHeight().background(p.borderSubtle))
@@ -246,18 +248,19 @@ fun HomeScreen(
         }
 
         item {
+            Spacer(Modifier.height(EmsSpacing.xxs))
             EmsSectionHeader(title = "Quick Actions")
         }
 
-        // 3. Spacious Two-Column Action Grid
+        // 3. Spacious Two-Column Action Grid (Uniform 12dp grid gap & card geometry)
         item {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
+                verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
+                    horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
                     QuickActionCell(
                         label = "Add Student",
@@ -274,7 +277,7 @@ fun HomeScreen(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
+                    horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
                     QuickActionCell(
                         label = "Collect Fee",
@@ -283,7 +286,7 @@ fun HomeScreen(
                         onClick = onQuickCollectFee
                     )
                     QuickActionCell(
-                        label = "Report Card",
+                        label = "Report Cards",
                         icon = Icons.Rounded.Description,
                         modifier = Modifier.weight(1f),
                         onClick = { onOpenAcademicsSubTab(2) }
@@ -291,7 +294,7 @@ fun HomeScreen(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
+                    horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
                     QuickActionCell(
                         label = "Add Staff",
@@ -300,7 +303,7 @@ fun HomeScreen(
                         onClick = onQuickAddStaff
                     )
                     QuickActionCell(
-                        label = "Date Sheet",
+                        label = "Date Sheets",
                         icon = Icons.Rounded.CalendarMonth,
                         modifier = Modifier.weight(1f),
                         onClick = { onOpenAcademicsSubTab(0) }
@@ -316,7 +319,8 @@ fun HomeScreen(
                     title = "No students enrolled yet",
                     subtitle = "Enroll your first student to manage classes, fee receipts, attendance, and exam results.",
                     actionLabel = "Enroll Student",
-                    onAction = onQuickAddStudent
+                    onAction = onQuickAddStudent,
+                    secondaryAction = true
                 )
             }
         }
@@ -340,7 +344,7 @@ private fun SecondaryStatCell(
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.md),
+            .padding(horizontal = EmsSpacing.sm, vertical = 14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.Start
     ) {
@@ -384,7 +388,7 @@ private fun QuickActionCell(
 
     Column(
         modifier = modifier
-            .defaultMinSize(minHeight = 104.dp)
+            .defaultMinSize(minHeight = 100.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -403,16 +407,16 @@ private fun QuickActionCell(
                     }
                 )
             }
-            .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.md),
+            .padding(EmsSpacing.md),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
                 .size(EmsSize.avatarSm)
-                .clip(RoundedCornerShape(EmsRadius.xs))
+                .clip(RoundedCornerShape(EmsRadius.sm))
                 .background(p.accentContainer)
-                .border(EmsSize.borderThin, p.accent.copy(alpha = 0.35f), RoundedCornerShape(EmsRadius.xs)),
+                .border(EmsSize.borderThin, p.accent.copy(alpha = 0.3f), RoundedCornerShape(EmsRadius.sm)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -425,7 +429,7 @@ private fun QuickActionCell(
         Spacer(Modifier.height(EmsSpacing.xs))
         Text(
             text = label,
-            style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
+            style = EmsType.Secondary.copy(fontWeight = FontWeight.SemiBold),
             color = p.text,
             textAlign = TextAlign.Center,
             maxLines = 2,

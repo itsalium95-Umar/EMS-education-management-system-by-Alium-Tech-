@@ -2,6 +2,7 @@ package com.ems.education.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,12 +97,12 @@ fun SettingsScreen(
             .emsProgressiveFadeEdges(edgeColor = p.bg, topFade = 12.dp, bottomFade = 36.dp)
             .emsRubberBandOverscroll(),
         contentPadding = PaddingValues(
-            start = EmsSpacing.md,
-            end = EmsSpacing.md,
+            start = EmsSpacing.screen,
+            end = EmsSpacing.screen,
             top = EmsSpacing.xs,
             bottom = EmsSize.bottomDockClearance + navBottomPad
         ),
-        verticalArrangement = Arrangement.spacedBy(EmsSpacing.md)
+        verticalArrangement = Arrangement.spacedBy(EmsSpacing.lg)
     ) {
         // Appearance
         item {
@@ -116,7 +117,7 @@ fun SettingsScreen(
                 ) {
                     primaryThemes.chunked(2).forEach { row ->
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs),
+                            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             row.forEach { skin ->
@@ -125,7 +126,7 @@ fun SettingsScreen(
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 80.dp)
+                                        .defaultMinSize(minHeight = 88.dp)
                                         .clip(RoundedCornerShape(EmsRadius.md))
                                         .background(if (active) p.accentContainer else p.surfaceSubtle)
                                         .border(
@@ -137,7 +138,7 @@ fun SettingsScreen(
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onSelectTheme(skin)
                                         }
-                                        .padding(EmsSpacing.sm),
+                                        .padding(EmsSpacing.md),
                                     verticalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Row(
@@ -166,7 +167,7 @@ fun SettingsScreen(
                                     Spacer(Modifier.height(EmsSpacing.xs))
                                     Text(
                                         text = skin.label,
-                                        style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
+                                        style = EmsType.Secondary.copy(fontWeight = FontWeight.SemiBold),
                                         color = p.text,
                                         textAlign = TextAlign.Start,
                                         maxLines = 2,
@@ -189,7 +190,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .crystalGlass(p, EmsRadius.lg, specularPhase = specularPhase)
                         .padding(EmsSpacing.md),
-                    verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
+                    verticalArrangement = Arrangement.spacedBy(EmsSpacing.md)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -208,20 +209,21 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = "Institute Logo",
-                                style = EmsType.Title,
+                                style = EmsType.CardHeading,
                                 color = p.text,
                                 textAlign = TextAlign.Start
                             )
                             Text(
                                 text = "Shown on hero banner, PDF receipts, and report cards.",
-                                style = EmsType.Body,
+                                style = EmsType.Secondary,
                                 color = p.muted,
                                 textAlign = TextAlign.Start
                             )
                         }
                         OutlinedButton(
                             onClick = { logoPicker.launch("image/*") },
-                            shape = RoundedCornerShape(EmsRadius.xs),
+                            shape = RoundedCornerShape(EmsRadius.sm),
+                            border = BorderStroke(EmsSize.borderThin, p.border),
                             contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
                             modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                         ) {
@@ -329,8 +331,8 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Subjects Manager", style = EmsType.Title, color = p.text)
-                            Text("$subjectCount configured subject(s)", style = EmsType.Body, color = p.muted)
+                            Text("Subjects Manager", style = EmsType.CardHeading, color = p.text)
+                            Text("$subjectCount configured subject(s)", style = EmsType.Secondary, color = p.muted)
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -385,33 +387,41 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(EmsRadius.xs))
+                            .clip(RoundedCornerShape(EmsRadius.sm))
                             .clickable(role = Role.Button) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onOpenMasterSheet()
                             }
-                            .padding(vertical = EmsSpacing.xs),
+                            .padding(vertical = EmsSpacing.xxs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.TableChart,
-                            contentDescription = null,
-                            tint = p.accent,
-                            modifier = Modifier.size(EmsSize.iconMd)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(EmsSize.avatarSm)
+                                .clip(RoundedCornerShape(EmsRadius.sm))
+                                .background(p.accentContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.TableChart,
+                                contentDescription = null,
+                                tint = p.accent,
+                                modifier = Modifier.size(EmsSize.iconMd)
+                            )
+                        }
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = "Master Institute Sheet",
-                                style = EmsType.Title,
+                                style = EmsType.CardHeading,
                                 color = p.text
                             )
                             Text(
-                                text = "Excel-style grid view & A4 Landscape PDF export",
-                                style = EmsType.Body,
+                                text = "Excel-style grid view · A4 Landscape PDF export",
+                                style = EmsType.Secondary,
                                 color = p.muted
                             )
                         }
@@ -438,7 +448,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs),
+                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Button(
@@ -455,6 +465,7 @@ fun SettingsScreen(
                         OutlinedButton(
                             onClick = { showRestoreConfirm = true },
                             shape = RoundedCornerShape(EmsRadius.md),
+                            border = BorderStroke(EmsSize.borderThin, p.border),
                             contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
                         ) {
@@ -466,6 +477,7 @@ fun SettingsScreen(
                         OutlinedButton(
                             onClick = onRemoveDemoStudents,
                             shape = RoundedCornerShape(EmsRadius.md),
+                            border = BorderStroke(EmsSize.borderThin, p.border),
                             contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
                             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                         ) {
@@ -540,7 +552,7 @@ private fun NotifToggleRow(label: String, checked: Boolean, onToggle: (Boolean) 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = EmsSize.minTouchTarget)
+            .defaultMinSize(minHeight = EmsSize.fieldHeight)
             .padding(vertical = EmsSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)

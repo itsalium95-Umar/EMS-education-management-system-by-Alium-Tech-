@@ -322,34 +322,44 @@ fun EmsSectionHeader(
     ) {
         Text(
             text = title,
-            style = EmsType.Title,
+            style = EmsType.SectionHeading,
             color = p.text,
             textAlign = TextAlign.Start,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         if (!trailing.isNullOrBlank()) {
+            Spacer(Modifier.width(EmsSpacing.xs))
             if (onTrailingClick != null) {
                 TextButton(
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onTrailingClick()
                     },
-                    contentPadding = PaddingValues(horizontal = EmsSpacing.xs, vertical = EmsSpacing.xs),
-                    modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                    contentPadding = PaddingValues(horizontal = EmsSpacing.xs, vertical = EmsSpacing.xxs),
+                    modifier = Modifier
+                        .widthIn(max = 176.dp)
+                        .defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                 ) {
                     Text(
                         text = trailing,
-                        style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
-                        color = p.accent
+                        style = EmsType.Secondary.copy(fontWeight = FontWeight.SemiBold),
+                        color = p.accent,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             } else {
                 Text(
                     text = trailing,
-                    style = EmsType.Label,
-                    color = p.muted
+                    style = EmsType.Secondary,
+                    color = p.muted,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 176.dp)
                 )
             }
         }
@@ -372,8 +382,9 @@ fun EmsSegmentedControl(
     val specularPhase = LocalSpecularPhase.current
     val haptics = LocalHapticFeedback.current
     val safeSelected = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
+    val useScrollable = scrollable || options.size >= 4 || options.isEmpty()
 
-    if (scrollable || options.isEmpty()) {
+    if (useScrollable) {
         Row(
             modifier = modifier
                 .fillMaxWidth()
@@ -454,7 +465,7 @@ fun EmsSegmentedControl(
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSelect(index)
                             }
-                            .padding(horizontal = EmsSpacing.xs),
+                            .padding(horizontal = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -485,6 +496,7 @@ fun EmsExpandingSearchHeader(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,
+    isPageTitle: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val p = LocalGlassPalette.current
@@ -503,12 +515,12 @@ fun EmsExpandingSearchHeader(
         targetState = expanded || query.isNotEmpty(),
         transitionSpec = {
             (fadeIn(tween(180)) + scaleIn(
-                initialScale = 0.94f,
+                initialScale = 0.96f,
                 transformOrigin = TransformOrigin(1f, 0.5f),
-                animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium)
             )).togetherWith(
                 fadeOut(tween(140)) + scaleOut(
-                    targetScale = 0.96f,
+                    targetScale = 0.97f,
                     transformOrigin = TransformOrigin(1f, 0.5f)
                 )
             )
@@ -522,41 +534,53 @@ fun EmsExpandingSearchHeader(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = EmsSize.minTouchTarget),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
                         text = title,
-                        style = EmsType.Title,
+                        style = if (isPageTitle) EmsType.PageHeading else EmsType.SectionHeading,
                         color = p.text,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             text = subtitle,
-                            style = EmsType.Label,
+                            style = EmsType.Secondary,
                             color = p.muted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-                Box(
+                Row(
                     modifier = Modifier
-                        .size(EmsSize.minTouchTarget)
+                        .defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                         .crystalGlass(p, EmsRadius.pill, strong = false, specularPhase = specularPhase)
                         .clickable(role = Role.Button) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             expanded = true
-                        },
-                    contentAlignment = Alignment.Center
+                        }
+                        .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Search,
-                        contentDescription = "Search",
+                        contentDescription = "Search $title",
                         tint = p.accent,
-                        modifier = Modifier.size(EmsSize.iconMd)
+                        modifier = Modifier.size(EmsSize.iconSm)
+                    )
+                    Text(
+                        text = "Search",
+                        style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
+                        color = p.text,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -576,7 +600,7 @@ fun EmsExpandingSearchHeader(
                 )
                 Box(
                     modifier = Modifier
-                        .size(EmsSize.minTouchTarget)
+                        .size(EmsSize.buttonHeight)
                         .crystalGlass(p, EmsRadius.md, strong = false, specularPhase = specularPhase)
                         .clickable(role = Role.Button) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -611,7 +635,7 @@ fun EmsSearchField(
         placeholder = {
             Text(
                 text = placeholder,
-                style = EmsType.Body,
+                style = EmsType.Secondary,
                 color = p.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -644,13 +668,15 @@ fun EmsSearchField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = p.text,
             unfocusedTextColor = p.text,
-            focusedContainerColor = p.surfaceSubtle.copy(alpha = 0.6f),
-            unfocusedContainerColor = p.surfaceSubtle.copy(alpha = 0.4f),
+            focusedContainerColor = p.surfaceSubtle.copy(alpha = 0.72f),
+            unfocusedContainerColor = p.surfaceSubtle.copy(alpha = 0.56f),
             focusedBorderColor = p.accent,
-            unfocusedBorderColor = p.borderSubtle,
+            unfocusedBorderColor = p.border,
             cursorColor = p.accent
         ),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = EmsSize.buttonHeight)
     )
 }
 
@@ -983,6 +1009,7 @@ fun EmsEmptyState(
     subtitle: String,
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
+    secondaryAction: Boolean = true,
     onAction: (() -> Unit)? = null
 ) {
     val p = LocalGlassPalette.current
@@ -993,14 +1020,14 @@ fun EmsEmptyState(
         modifier = modifier
             .fillMaxWidth()
             .crystalGlass(p, EmsRadius.lg, specularPhase = specularPhase)
-            .padding(EmsSpacing.lg),
+            .padding(EmsSpacing.md),
         verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
             modifier = Modifier
                 .size(EmsSize.avatarSm)
-                .clip(RoundedCornerShape(EmsRadius.xs))
+                .clip(RoundedCornerShape(EmsRadius.sm))
                 .background(p.accentContainer),
             contentAlignment = Alignment.Center
         ) {
@@ -1011,30 +1038,50 @@ fun EmsEmptyState(
                 modifier = Modifier.size(EmsSize.iconMd)
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = title,
-                style = EmsType.Title,
+                style = EmsType.CardHeading,
                 color = p.text,
                 textAlign = TextAlign.Start
             )
             Text(
                 text = subtitle,
-                style = EmsType.Body,
+                style = EmsType.Secondary,
                 color = p.muted,
                 textAlign = TextAlign.Start
             )
         }
         if (!actionLabel.isNullOrBlank() && onAction != null) {
-            Button(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onAction()
-                },
-                shape = RoundedCornerShape(EmsRadius.xs),
-                modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
-            ) {
-                Text(actionLabel, style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
+            if (secondaryAction) {
+                OutlinedButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onAction()
+                    },
+                    shape = RoundedCornerShape(EmsRadius.sm),
+                    border = BorderStroke(EmsSize.borderThin, p.accent.copy(alpha = 0.55f)),
+                    contentPadding = PaddingValues(horizontal = EmsSpacing.md, vertical = 0.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
+                        color = p.accent
+                    )
+                }
+            } else {
+                Button(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onAction()
+                    },
+                    shape = RoundedCornerShape(EmsRadius.sm),
+                    contentPadding = PaddingValues(horizontal = EmsSpacing.md, vertical = 0.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                ) {
+                    Text(actionLabel, style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
+                }
             }
         }
     }
@@ -1086,17 +1133,19 @@ fun EmsDropdownField(
     )
 
     Box(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = label,
-                style = EmsType.Label,
+                style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
                 color = p.muted,
-                textAlign = TextAlign.Start
+                textAlign = TextAlign.Start,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = EmsSize.buttonHeight)
+                    .defaultMinSize(minHeight = EmsSize.fieldHeight)
                     .clip(RoundedCornerShape(EmsRadius.md))
                     .background(p.surfaceSubtle.copy(alpha = 0.72f))
                     .border(EmsSize.borderThin, if (expanded) p.accent else p.border, RoundedCornerShape(EmsRadius.md))
@@ -1104,15 +1153,15 @@ fun EmsDropdownField(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         expanded = true
                     }
-                    .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                    .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
             ) {
                 Text(
                     text = selectedValue,
                     style = EmsType.Body.copy(fontWeight = FontWeight.Medium),
                     color = p.text,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
@@ -1215,31 +1264,35 @@ fun EmsTextField(
     isError: Boolean = false,
     errorMessage: String? = null,
     singleLine: Boolean = true,
+    minLines: Int = 1,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     val p = LocalGlassPalette.current
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = label,
-            style = EmsType.Label,
+            style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
             color = if (isError) p.bad else p.muted,
-            textAlign = TextAlign.Start
+            textAlign = TextAlign.Start,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             placeholder = placeholder?.let {
-                { Text(it, style = EmsType.Body, color = p.muted.copy(alpha = 0.78f)) }
+                { Text(it, style = EmsType.Secondary, color = p.muted.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             },
             isError = isError,
             supportingText = if (isError && !errorMessage.isNullOrBlank()) {
                 { Text(errorMessage, style = EmsType.Label, color = p.bad) }
             } else null,
             singleLine = singleLine,
+            minLines = if (singleLine) 1 else minLines.coerceAtLeast(2),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             shape = RoundedCornerShape(EmsRadius.md),
@@ -1248,14 +1301,16 @@ fun EmsTextField(
                 focusedTextColor = p.text,
                 unfocusedTextColor = p.text,
                 disabledTextColor = p.muted,
-                focusedContainerColor = p.surfaceSubtle.copy(alpha = 0.65f),
-                unfocusedContainerColor = p.surfaceSubtle.copy(alpha = 0.42f),
+                focusedContainerColor = p.surfaceSubtle.copy(alpha = 0.72f),
+                unfocusedContainerColor = p.surfaceSubtle.copy(alpha = 0.54f),
                 focusedBorderColor = p.accent,
                 unfocusedBorderColor = p.border,
                 errorBorderColor = p.bad,
                 cursorColor = p.accent
             ),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = EmsSize.fieldHeight)
         )
     }
 }
@@ -1321,11 +1376,13 @@ fun EmsConfirmDialog(
             }
         },
         dismissButton = {
-            TextButton(
+            OutlinedButton(
                 onClick = onDismiss,
+                shape = RoundedCornerShape(EmsRadius.sm),
+                border = BorderStroke(EmsSize.borderThin, p.border),
                 modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
             ) {
-                Text("Cancel", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
+                Text("Cancel", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), color = p.text)
             }
         }
     )
@@ -1357,6 +1414,7 @@ fun EmsFormDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Color.Black.copy(alpha = if (p.isDark) 0.76f else 0.56f))
                 .imePadding()
                 .navigationBarsPadding()
                 .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.md),
@@ -1375,7 +1433,7 @@ fun EmsFormDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = EmsSpacing.md, end = EmsSpacing.xs, top = EmsSpacing.sm, bottom = EmsSpacing.sm),
+                            .padding(start = EmsSpacing.screen, end = EmsSpacing.sm, top = EmsSpacing.sm, bottom = EmsSpacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -1385,7 +1443,7 @@ fun EmsFormDialog(
                         ) {
                             Text(
                                 text = title,
-                                style = EmsType.Title,
+                                style = EmsType.SectionHeading,
                                 color = p.text,
                                 textAlign = TextAlign.Start,
                                 maxLines = 1,
@@ -1394,7 +1452,7 @@ fun EmsFormDialog(
                             if (!subtitle.isNullOrBlank()) {
                                 Text(
                                     text = subtitle,
-                                    style = EmsType.Label,
+                                    style = EmsType.Secondary,
                                     color = p.muted,
                                     textAlign = TextAlign.Start,
                                     maxLines = 2,
@@ -1419,7 +1477,7 @@ fun EmsFormDialog(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .verticalScroll(scrollState)
-                            .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.md),
+                            .padding(horizontal = EmsSpacing.screen, vertical = EmsSpacing.md),
                         verticalArrangement = Arrangement.spacedBy(EmsSpacing.md),
                         content = content
                     )
@@ -1428,8 +1486,8 @@ fun EmsFormDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(p.accentContainer.copy(alpha = 0.45f))
-                                .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
+                                .background(p.accentContainer.copy(alpha = 0.35f))
+                                .padding(horizontal = EmsSpacing.md, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
@@ -1439,7 +1497,7 @@ fun EmsFormDialog(
                                 tint = p.accent,
                                 modifier = Modifier.size(EmsSize.iconSm)
                             )
-                            Spacer(Modifier.width(EmsSpacing.xs))
+                            Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Scroll down for more fields",
                                 style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
@@ -1450,32 +1508,46 @@ fun EmsFormDialog(
 
                     EmsDivider()
 
-                    // Sticky Footer Action Bar
+                    // Sticky Footer Action Bar with balanced Primary vs Secondary buttons
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(p.glassStrongLo)
-                            .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.sm),
-                        horizontalArrangement = Arrangement.End,
+                            .padding(horizontal = EmsSpacing.screen, vertical = EmsSpacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(
+                        OutlinedButton(
                             onClick = onDismiss,
-                            modifier = Modifier.defaultMinSize(minHeight = EmsSize.buttonHeight)
+                            shape = RoundedCornerShape(EmsRadius.sm),
+                            border = BorderStroke(EmsSize.borderThin, p.border),
+                            modifier = Modifier
+                                .then(if (showConfirm) Modifier.weight(1f) else Modifier.fillMaxWidth())
+                                .height(EmsSize.buttonHeight)
                         ) {
-                            Text(dismissLabel, style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
+                            Text(
+                                text = dismissLabel,
+                                style = EmsType.Body.copy(fontWeight = FontWeight.SemiBold),
+                                color = p.text,
+                                maxLines = 1
+                            )
                         }
                         if (showConfirm) {
-                            Spacer(Modifier.width(EmsSpacing.xs))
                             Button(
                                 onClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onConfirm()
                                 },
-                                shape = RoundedCornerShape(EmsRadius.xs),
-                                modifier = Modifier.defaultMinSize(minHeight = EmsSize.buttonHeight)
+                                shape = RoundedCornerShape(EmsRadius.sm),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(EmsSize.buttonHeight)
                             ) {
-                                Text(confirmLabel, style = EmsType.Label.copy(fontWeight = FontWeight.Bold))
+                                Text(
+                                    text = confirmLabel,
+                                    style = EmsType.Body.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1
+                                )
                             }
                         }
                     }

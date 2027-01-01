@@ -339,19 +339,19 @@ fun Modifier.spotlightGlass(
     val shape = RoundedCornerShape(cornerRadius)
     val fillBrush = Brush.linearGradient(
         colors = listOf(
-            palette.accentContainer.copy(alpha = if (palette.isDark) 0.42f else 0.22f),
+            palette.accentContainer.copy(alpha = if (palette.isDark) 0.22f else 0.14f),
             palette.glassStrong,
             palette.glassLo
         ),
         start = Offset(0f, 0f),
         end = Offset(720f, 680f)
     )
-    val sweepShift = cos(specularPhase * 2.0 * PI).toFloat() * 160f
+    val sweepShift = cos(specularPhase * 2.0 * PI).toFloat() * 140f
     val borderBrush = Brush.linearGradient(
         colors = listOf(
             palette.specular,
-            palette.accent.copy(alpha = 0.55f),
-            palette.rimBottom
+            palette.accent.copy(alpha = 0.34f),
+            palette.borderSubtle
         ),
         start = Offset(sweepShift, 0f),
         end = Offset(700f + sweepShift, 520f)
@@ -382,7 +382,7 @@ fun Modifier.toneGradientSurface(
 }
 
 /**
- * Crystal-clear floating Liquid Glass bottom dock shell (translucent refraction, zero heavy blur).
+ * Subtle translucent Liquid Glass bottom dock shell (zero heavy blur).
  */
 fun Modifier.crystalGlassDock(
     palette: LiquidGlassPalette,
@@ -392,16 +392,16 @@ fun Modifier.crystalGlassDock(
     val shape = RoundedCornerShape(cornerRadius)
     val fillBrush = Brush.verticalGradient(
         colors = listOf(
-            palette.specular.copy(alpha = if (palette.isDark) 0.10f else 0.78f),
+            if (palette.isDark) palette.glassHi.copy(alpha = 0.86f) else palette.glassStrong.copy(alpha = 0.94f),
             palette.dockBg
         )
     )
-    val sweepShift = sin(specularPhase * 2.0 * PI).toFloat() * 140f
+    val sweepShift = sin(specularPhase * 2.0 * PI).toFloat() * 110f
     val rimBrush = Brush.linearGradient(
         colors = listOf(
-            palette.specular,
+            palette.specular.copy(alpha = if (palette.isDark) 0.22f else 0.72f),
             palette.border,
-            palette.rimBottom
+            palette.borderSubtle
         ),
         start = Offset(sweepShift, 0f),
         end = Offset(640f + sweepShift, 180f)
@@ -413,7 +413,7 @@ fun Modifier.crystalGlassDock(
 }
 
 /**
- * Crystal-clear sliding Liquid Glass pill indicator inside the navigation dock.
+ * Understated translucent active pill indicator inside the navigation dock.
  */
 fun Modifier.crystalGlassPill(
     palette: LiquidGlassPalette,
@@ -423,16 +423,16 @@ fun Modifier.crystalGlassPill(
     val shape = RoundedCornerShape(cornerRadius)
     val fillBrush = Brush.verticalGradient(
         colors = listOf(
-            palette.specular.copy(alpha = if (palette.isDark) 0.22f else 0.92f),
-            palette.accent.copy(alpha = if (palette.isDark) 0.24f else 0.20f)
+            palette.accent.copy(alpha = if (palette.isDark) 0.18f else 0.14f),
+            palette.accent.copy(alpha = if (palette.isDark) 0.10f else 0.08f)
         )
     )
-    val sweepShift = cos(specularPhase * 2.0 * PI).toFloat() * 100f
+    val sweepShift = cos(specularPhase * 2.0 * PI).toFloat() * 80f
     val rimBrush = Brush.linearGradient(
         colors = listOf(
-            palette.specular,
-            palette.accent.copy(alpha = 0.65f),
-            palette.rimBottom
+            palette.accent.copy(alpha = 0.36f),
+            palette.border,
+            palette.borderSubtle
         ),
         start = Offset(sweepShift, 0f),
         end = Offset(240f + sweepShift, 140f)

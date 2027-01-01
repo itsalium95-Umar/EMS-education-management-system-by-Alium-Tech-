@@ -225,28 +225,34 @@ fun MasterSheetScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(p.glassStrong)
-                    .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                    .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
             ) {
-                IconButton(onClick = onClose) {
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.size(EmsSize.avatarSm)
+                ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back to Settings",
                         tint = p.text
                     )
                 }
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
                         text = "Master Institute Sheet",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = EmsType.CardHeading,
                         color = p.text,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "${branding.name.ifBlank { "EMS" }} · Excel Grid View",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = EmsType.Caption,
                         color = p.muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -265,7 +271,7 @@ fun MasterSheetScreen(
                             modifier = Modifier.size(EmsSize.iconSm)
                         )
                         Spacer(Modifier.width(EmsSpacing.xxs))
-                        Text("Export PDF", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        Text("Export PDF", style = EmsType.Label.copy(fontWeight = FontWeight.Bold), maxLines = 1)
                     }
                     DropdownMenu(
                         expanded = showExportMenu,
@@ -274,8 +280,8 @@ fun MasterSheetScreen(
                         DropdownMenuItem(
                             text = {
                                 Column {
-                                    Text("Export Current Sheet", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("A4 Landscape PDF (${activeTab.label})", style = MaterialTheme.typography.bodySmall, color = p.muted)
+                                    Text("Export Current Sheet", style = EmsType.Body.copy(fontWeight = FontWeight.SemiBold), color = p.text)
+                                    Text("A4 Landscape PDF (${activeTab.label})", style = EmsType.Secondary, color = p.muted)
                                 }
                             },
                             leadingIcon = { Icon(Icons.Rounded.TableChart, contentDescription = null) },
@@ -318,8 +324,8 @@ fun MasterSheetScreen(
                         DropdownMenuItem(
                             text = {
                                 Column {
-                                    Text("Export Complete Institute Report", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("Multi-page A4 Landscape (All 6 Sheets)", style = MaterialTheme.typography.bodySmall, color = p.muted)
+                                    Text("Export Complete Institute Report", style = EmsType.Body.copy(fontWeight = FontWeight.SemiBold), color = p.text)
+                                    Text("Multi-page A4 Landscape (All 6 Sheets)", style = EmsType.Secondary, color = p.muted)
                                 }
                             },
                             leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
@@ -371,15 +377,15 @@ fun MasterSheetScreen(
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(p.glass)
-                    .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                    .background(p.glass),
+                contentPadding = PaddingValues(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
                 horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
             ) {
                 items(MasterSheetTab.entries) { tab ->
                     val selected = tab == activeTab
                     Box(
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 36.dp)
+                            .defaultMinSize(minHeight = 38.dp)
                             .clip(RoundedCornerShape(EmsRadius.sm))
                             .background(if (selected) p.accent else p.surfaceSubtle)
                             .border(
@@ -393,7 +399,7 @@ fun MasterSheetScreen(
                     ) {
                         Text(
                             text = tab.label,
-                            style = MaterialTheme.typography.labelMedium.copy(
+                            style = EmsType.Label.copy(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             ),
                             color = if (selected) p.accentInk else p.text,
@@ -409,7 +415,7 @@ fun MasterSheetScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                    .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
             ) {
                 Row(
@@ -433,7 +439,7 @@ fun MasterSheetScreen(
                     Box {
                         Surface(
                             modifier = Modifier
-                                .defaultMinSize(minHeight = 36.dp)
+                                .defaultMinSize(minHeight = EmsSize.chipHeight)
                                 .clickable(role = Role.Button) { showClassMenu = true },
                             shape = RoundedCornerShape(EmsRadius.sm),
                             color = if (selectedClass != "All Classes") p.accentContainer else p.surfaceSubtle,
@@ -455,7 +461,7 @@ fun MasterSheetScreen(
                                 )
                                 Text(
                                     text = selectedClass,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = EmsType.Label,
                                     color = p.text,
                                     maxLines = 1
                                 )
@@ -493,7 +499,7 @@ fun MasterSheetScreen(
                         Box {
                             Surface(
                                 modifier = Modifier
-                                    .defaultMinSize(minHeight = 36.dp)
+                                    .defaultMinSize(minHeight = EmsSize.chipHeight)
                                     .clickable(role = Role.Button) { showMonthMenu = true },
                                 shape = RoundedCornerShape(EmsRadius.sm),
                                 color = p.surfaceSubtle,
@@ -512,7 +518,7 @@ fun MasterSheetScreen(
                                     )
                                     Text(
                                         text = selectedMonth,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = EmsType.Label,
                                         color = p.text,
                                         maxLines = 1
                                     )
@@ -533,7 +539,9 @@ fun MasterSheetScreen(
                                         text = {
                                             Text(
                                                 text = m,
-                                                fontWeight = if (m == selectedMonth) FontWeight.Bold else FontWeight.Normal
+                                                style = EmsType.Body.copy(
+                                                    fontWeight = if (m == selectedMonth) FontWeight.Bold else FontWeight.Normal
+                                                )
                                             )
                                         },
                                         onClick = {
@@ -550,22 +558,22 @@ fun MasterSheetScreen(
 
                     Text(
                         text = "${sheetData.rows.size} row(s)",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = EmsType.Caption,
                         color = p.muted
                     )
                 }
             }
 
             // Excel-Style Spreadsheet Grid (Pinned Header Row + Pinned First Column + Synced Horizontal Scroll)
-            val pinnedColWidth = 148.dp
-            val headerHeight = 42.dp
-            val rowHeight = 50.dp
+            val pinnedColWidth = 152.dp
+            val headerHeight = 44.dp
+            val rowHeight = 56.dp
 
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = EmsSpacing.xs)
+                    .padding(horizontal = EmsSpacing.md)
                     .clip(RoundedCornerShape(EmsRadius.md))
                     .border(EmsSize.borderThin, p.border, RoundedCornerShape(EmsRadius.md))
                     .background(p.glass)
@@ -583,12 +591,12 @@ fun MasterSheetScreen(
                             .width(pinnedColWidth)
                             .fillMaxHeight()
                             .background(p.glassStrong)
-                            .padding(horizontal = EmsSpacing.xs),
+                            .padding(horizontal = EmsSpacing.sm),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Text(
                             text = sheetData.pinnedTitle,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            style = EmsType.Label.copy(fontWeight = FontWeight.Bold),
                             color = p.accent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -613,14 +621,14 @@ fun MasterSheetScreen(
                                 modifier = Modifier
                                     .width(col.width)
                                     .fillMaxHeight()
-                                    .padding(horizontal = EmsSpacing.xs),
+                                    .padding(horizontal = EmsSpacing.sm),
                                 contentAlignment = if (col.align == TextAlign.End) Alignment.CenterEnd
                                     else if (col.align == TextAlign.Center) Alignment.Center
                                     else Alignment.CenterStart
                             ) {
                                 Text(
                                     text = col.title,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    style = EmsType.Label.copy(fontWeight = FontWeight.Bold),
                                     color = p.text,
                                     textAlign = col.align,
                                     maxLines = 1,
@@ -634,6 +642,7 @@ fun MasterSheetScreen(
                                     .background(p.borderSubtle)
                             )
                         }
+                        Spacer(Modifier.width(EmsSpacing.md))
                     }
                 }
 
@@ -648,7 +657,7 @@ fun MasterSheetScreen(
                     ) {
                         Text(
                             text = "No records match the selected class or search filter.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = EmsType.Body,
                             color = p.muted,
                             textAlign = TextAlign.Center
                         )
@@ -679,12 +688,12 @@ fun MasterSheetScreen(
                                             .width(pinnedColWidth)
                                             .fillMaxHeight()
                                             .background(pinnedBg)
-                                            .padding(horizontal = EmsSpacing.xs),
+                                            .padding(horizontal = EmsSpacing.sm),
                                         verticalArrangement = Arrangement.Center
                                     ) {
                                         Text(
                                             text = row.pinnedPrimary,
-                                            style = MaterialTheme.typography.bodySmall.copy(
+                                            style = EmsType.Secondary.copy(
                                                 fontWeight = if (row.isSummary) FontWeight.Bold else FontWeight.SemiBold
                                             ),
                                             color = if (row.isSummary) p.accent else p.text,
@@ -694,7 +703,7 @@ fun MasterSheetScreen(
                                         if (row.pinnedSecondary.isNotBlank()) {
                                             Text(
                                                 text = row.pinnedSecondary,
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = EmsType.Caption,
                                                 color = p.muted,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -720,14 +729,14 @@ fun MasterSheetScreen(
                                                 modifier = Modifier
                                                     .width(col.width)
                                                     .fillMaxHeight()
-                                                    .padding(horizontal = EmsSpacing.xs),
+                                                    .padding(horizontal = EmsSpacing.sm),
                                                 contentAlignment = if (col.align == TextAlign.End) Alignment.CenterEnd
                                                     else if (col.align == TextAlign.Center) Alignment.Center
                                                     else Alignment.CenterStart
                                             ) {
                                                 Text(
                                                     text = cell.text,
-                                                    style = MaterialTheme.typography.bodySmall.copy(
+                                                    style = EmsType.Secondary.copy(
                                                         fontWeight = if (cell.bold || row.isSummary) FontWeight.Bold else FontWeight.Normal
                                                     ),
                                                     color = cell.color ?: p.text,
@@ -743,6 +752,7 @@ fun MasterSheetScreen(
                                                     .background(p.borderSubtle)
                                             )
                                         }
+                                        Spacer(Modifier.width(EmsSpacing.md))
                                     }
                                 }
                                 HorizontalDivider(thickness = EmsSize.borderThin, color = p.borderSubtle)
@@ -756,21 +766,21 @@ fun MasterSheetScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = sheetData.footerSummary,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = EmsType.Caption,
                     color = p.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "Swipe grid horizontally →",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "Swipe grid →",
+                    style = EmsType.Caption,
                     color = p.accent
                 )
             }

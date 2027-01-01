@@ -1,38 +1,26 @@
 import React from 'react';
 import { Bell } from 'lucide-react';
 import { InstituteBranding } from '../types';
-import { DynamicIsland, DynamicIslandTask, EmsAvatar, triggerHaptic } from './EmsUi';
+import { EmsAvatar, triggerHaptic } from './EmsUi';
 
 interface TopHeaderProps {
   branding: InstituteBranding;
   alertCount: number;
-  islandTask: DynamicIslandTask | null;
-  activePeriodText?: string | null;
-  onClickActivePeriod?: () => void;
   onOpenNotifications: () => void;
 }
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
   branding,
   alertCount,
-  islandTask,
-  activePeriodText,
-  onClickActivePeriod,
   onOpenNotifications,
 }) => {
   const isDefaultBrand =
     !branding.name.trim() || branding.name.trim().toUpperCase() === 'EMS';
 
   return (
-    <header className="hero-bleed relative z-20 w-full px-4 pb-3 pt-[max(8px,env(safe-area-inset-top))] sm:px-6">
-      <div className="mx-auto max-w-4xl space-y-2">
-        <DynamicIsland
-          task={islandTask}
-          activePeriodText={activePeriodText}
-          onClickActivePeriod={onClickActivePeriod}
-        />
-
-        <div className="glass-strong flex items-center justify-between gap-2 rounded-[20px] px-3 py-2">
+    <header className="hero-bleed relative z-20 w-full px-5 pb-3.5 pt-[max(12px,env(safe-area-inset-top))]">
+      <div className="mx-auto max-w-4xl">
+        <div className="glass-strong flex items-center justify-between gap-3 rounded-[20px] px-4 py-3.5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <EmsAvatar
               name={branding.name || 'EMS'}
@@ -42,10 +30,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               useDefaultBrandLogo={isDefaultBrand}
             />
             <div className="min-w-0 flex-1 text-start">
-              <h1 className="type-title truncate text-[var(--text)]">
+              <h1 className="type-section line-clamp-2 text-[var(--text)]">
                 {branding.name || 'EMS'}
               </h1>
-              <p className="type-label truncate text-[var(--muted)]">
+              <p className="type-label mt-0.5 line-clamp-2 text-[var(--muted)]">
                 {branding.tagline || 'Education Management System'}
               </p>
             </div>

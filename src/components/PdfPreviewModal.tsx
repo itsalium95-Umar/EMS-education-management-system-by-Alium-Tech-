@@ -78,12 +78,12 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ pdf, onClose }
       aria-label={pdf.title}
     >
       <div className="glass-strong flex h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[20px] sm:h-[88vh] sm:rounded-[20px]">
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center justify-between gap-3 px-5 py-4">
           <div className="min-w-0 flex-1 text-start">
-            <h2 className="truncate text-[16px] font-bold leading-snug text-[var(--text)]">
+            <h2 className="type-section truncate text-[var(--text)]">
               {pdf.title}
             </h2>
-            <p className="truncate font-mono-data text-xs text-[var(--muted)]">{pdf.filename}</p>
+            <p className="type-label truncate font-mono-data text-[var(--muted)]">{pdf.filename}</p>
           </div>
           <button
             type="button"
@@ -118,11 +118,11 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ pdf, onClose }
 
         <div className="ems-divider" />
 
-        <div className="grid grid-cols-3 gap-2 p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <div className="grid grid-cols-3 gap-2 p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={handleDownload}
-            className="ems-subtle pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-xs font-semibold text-[var(--text)] whitespace-nowrap sm:px-3"
+            className="ems-subtle pressable type-label flex min-h-[46px] items-center justify-center gap-1.5 rounded-[12px] border border-[var(--border)] px-2 text-[var(--text)] whitespace-nowrap sm:px-3"
           >
             <Download className="h-4 w-4 shrink-0" />
             <span>Save PDF</span>
@@ -130,7 +130,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ pdf, onClose }
           <button
             type="button"
             onClick={handlePrint}
-            className="ems-subtle pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-xs font-semibold text-[var(--text)] whitespace-nowrap sm:px-3"
+            className="ems-subtle pressable type-label flex min-h-[46px] items-center justify-center gap-1.5 rounded-[12px] border border-[var(--border)] px-2 text-[var(--text)] whitespace-nowrap sm:px-3"
           >
             <Printer className="h-4 w-4 shrink-0" />
             <span>Print</span>
@@ -138,7 +138,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ pdf, onClose }
           <button
             type="button"
             onClick={handleWhatsAppShare}
-            className="glass-cta pressable flex min-h-[46px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-xs font-bold whitespace-nowrap sm:px-3"
+            className="glass-cta pressable type-label flex min-h-[46px] items-center justify-center gap-1.5 rounded-[12px] px-2 font-bold whitespace-nowrap sm:px-3"
           >
             <Share2 className="h-4 w-4 shrink-0" />
             <span>WhatsApp</span>

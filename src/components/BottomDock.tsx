@@ -29,7 +29,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({ activeTab, onSelectTab }
 
       <nav
         aria-label="Primary Navigation"
-        className="glass-dock fixed bottom-[max(8px,env(safe-area-inset-bottom))] left-1/2 z-40 w-[calc(100%-32px)] max-w-[540px] -translate-x-1/2 rounded-[24px] p-2"
+        className="glass-dock fixed bottom-[max(8px,env(safe-area-inset-bottom))] left-1/2 z-40 w-[calc(100%-40px)] max-w-[540px] -translate-x-1/2 rounded-[20px] p-2"
       >
         <div className="relative grid grid-cols-5">
           {/* Crystal-Clear Translucent Gliding Liquid Glass Pill */}
@@ -54,7 +54,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({ activeTab, onSelectTab }
               >
                 <Icon
                   className={`h-5 w-5 shrink-0 transition-transform duration-200 ${
-                    isActive ? 'scale-110 text-[var(--accent)]' : 'scale-95 text-[var(--muted)]'
+                    isActive ? 'scale-105 text-[var(--accent)]' : 'scale-95 text-[var(--muted)]'
                   }`}
                 />
                 <span

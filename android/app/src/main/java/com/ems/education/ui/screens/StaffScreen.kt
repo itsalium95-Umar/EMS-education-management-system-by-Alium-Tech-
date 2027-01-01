@@ -78,12 +78,12 @@ fun StaffScreen(
                 .emsProgressiveFadeEdges(edgeColor = p.bg, topFade = 12.dp, bottomFade = 36.dp)
                 .emsRubberBandOverscroll(),
             contentPadding = PaddingValues(
-                start = EmsSpacing.md,
-                end = EmsSpacing.md,
+                start = EmsSpacing.screen,
+                end = EmsSpacing.screen,
                 top = EmsSpacing.xs,
                 bottom = EmsSize.fabListBottomClearance + navBottomPad
             ),
-            verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
+            verticalArrangement = Arrangement.spacedBy(EmsSpacing.md)
         ) {
             item {
                 EmsExpandingSearchHeader(
@@ -91,7 +91,8 @@ fun StaffScreen(
                     subtitle = "${filtered.size} member(s)",
                     query = search,
                     onQueryChange = { search = it },
-                    placeholder = "Search staff by name, role, or subject"
+                    placeholder = "Search staff by name, role, or subject",
+                    isPageTitle = true
                 )
             }
 
@@ -104,7 +105,8 @@ fun StaffScreen(
                         actionLabel = if (staff.isEmpty()) "Add Staff" else null,
                         onAction = if (staff.isEmpty()) {
                             { editingStaff = null; showForm = true }
-                        } else null
+                        } else null,
+                        secondaryAction = true
                     )
                 }
             } else {
@@ -135,20 +137,20 @@ fun StaffScreen(
                             ) {
                                 Text(
                                     text = member.name,
-                                    style = EmsType.Title,
+                                    style = EmsType.CardHeading,
                                     color = p.text,
                                     textAlign = TextAlign.Start,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = listOf(member.designation, member.subject)
                                         .filter { it.isNotBlank() }
                                         .joinToString(" · "),
-                                    style = EmsType.Body,
+                                    style = EmsType.Secondary,
                                     color = p.muted,
                                     textAlign = TextAlign.Start,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
@@ -243,7 +245,7 @@ fun StaffScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = EmsSpacing.md, bottom = EmsSize.fabBottomOffset)
+                .padding(end = EmsSpacing.screen, bottom = EmsSize.fabBottomOffset)
         ) {
             Icon(Icons.Rounded.Add, contentDescription = "Add Staff")
         }

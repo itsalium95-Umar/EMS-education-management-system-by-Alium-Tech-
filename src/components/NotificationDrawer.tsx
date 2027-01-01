@@ -38,12 +38,12 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       aria-label="Notifications"
     >
       <div className="glass-strong flex max-h-[82vh] w-full max-w-md flex-col overflow-hidden rounded-[20px]">
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center justify-between gap-3 px-5 py-4">
           <div className="min-w-0 flex-1 text-start">
-            <h2 className="truncate text-[18px] font-bold leading-snug text-[var(--text)]">
+            <h2 className="type-section truncate text-[var(--text)]">
               Notifications
             </h2>
-            <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+            <p className="type-label mt-0.5 truncate text-[var(--muted)]">
               {alerts.length === 0 ? 'All caught up' : `${alerts.length} reminder(s)`}
             </p>
           </div>
@@ -59,21 +59,21 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
 
         <div className="ems-divider" />
 
-        <div className="flex-1 overflow-y-auto overscroll-contain p-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5">
           {permissionStatus === 'default' && (
             <div className="ems-subtle mb-3 flex items-center justify-between gap-3 rounded-[14px] p-3 text-start">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[var(--text)]">
+                <p className="type-label text-[var(--text)]">
                   Browser Alerts
                 </p>
-                <p className="mt-0.5 text-[11px] leading-snug text-[var(--muted)]">
+                <p className="type-caption mt-0.5 text-[var(--muted)]">
                   Allow local device notifications for reminders.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onEnableDeviceAlerts}
-                className="glass-cta pressable min-h-[36px] shrink-0 rounded-[10px] px-3 text-xs font-semibold whitespace-nowrap"
+                className="glass-cta pressable type-label min-h-[36px] shrink-0 rounded-[10px] px-3 whitespace-nowrap"
               >
                 Enable
               </button>
@@ -83,7 +83,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           {alerts.length === 0 ? (
             <div className="flex items-center gap-3 py-2 text-start">
               <BellOff className="h-6 w-6 shrink-0 text-[var(--muted)]" />
-              <p className="text-sm text-[var(--muted)]">No pending alerts right now.</p>
+              <p className="type-body text-[var(--muted)]">No pending alerts right now.</p>
             </div>
           ) : (
             <div className="divide-y divide-[var(--border-subtle)]">
@@ -97,10 +97,10 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                   }}
                   className="pressable flex w-full flex-col items-start gap-1 rounded-[10px] px-2 py-2.5 text-start hover:bg-[var(--surface-subtle)]"
                 >
-                  <p className="text-sm font-semibold leading-snug text-[var(--text)]">
+                  <p className="type-card text-[var(--text)]">
                     {alert.title}
                   </p>
-                  <p className="text-xs leading-snug text-[var(--muted)]">{alert.detail}</p>
+                  <p className="type-secondary text-[var(--muted)]">{alert.detail}</p>
                 </button>
               ))}
             </div>
@@ -109,11 +109,11 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
 
         <div className="ems-divider" />
 
-        <div className="flex justify-end px-4 py-2.5">
+        <div className="flex justify-end px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="pressable min-h-[40px] rounded-[12px] px-4 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+            className="pressable type-body min-h-[44px] rounded-[12px] border border-[var(--border)] px-4 font-semibold text-[var(--text)] hover:bg-[var(--surface-subtle)]"
           >
             Close
           </button>

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   BadgeCheck,
   CalendarDays,
   CheckSquare,
@@ -93,10 +94,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* 1. VISUAL HIERARCHY: Top Critical Spotlight Card */}
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
         onClick={() => {
           triggerHaptic('light');
           if (showPendingFeeSpotlight) {
@@ -105,51 +107,99 @@ export const HomeView: React.FC<HomeViewProps> = ({
             onNavigate('academics', 'attendance');
           }
         }}
-        className="glass-spotlight pressable block w-full rounded-[20px] p-4 text-start"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            triggerHaptic('light');
+            if (showPendingFeeSpotlight) {
+              onQuickCollectFee();
+            } else {
+              onNavigate('academics', 'attendance');
+            }
+          }
+        }}
+        className="glass-spotlight pressable block w-full cursor-pointer rounded-[20px] p-5 text-start"
       >
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex items-center gap-2">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
               {showPendingFeeSpotlight ? (
                 <AlertCircle className="h-4 w-4 shrink-0 text-[var(--warn)]" />
               ) : (
                 <TrendingUp className="h-4 w-4 shrink-0 text-[var(--accent)]" />
               )}
-              <span className="type-label uppercase tracking-wide text-[var(--accent)]">
+              <span className="type-card line-clamp-2 text-[var(--text)]">
                 {showPendingFeeSpotlight ? 'Pending Monthly Fees' : "Today's Attendance"}
               </span>
             </div>
+            <span
+              className="type-caption shrink-0 rounded-[8px] border px-2.5 py-1 font-semibold"
+              style={{
+                color: pendingFeeStudents > 0 ? 'var(--warn)' : 'var(--good)',
+                backgroundColor: 'var(--surface-subtle)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              {pendingFeeStudents > 0 ? `${pendingFeeStudents} Fee(s) Due` : 'Active Ledger'}
+            </span>
+          </div>
 
-            <div className="type-display tabular-nums text-[var(--text)]">
+          <div className="space-y-1">
+            <div className="type-display tabular-nums text-[var(--accent)]">
               {showPendingFeeSpotlight
                 ? `Rs ${pendingFees.toLocaleString()}`
                 : totalStudents > 0
                   ? `${attendancePct}%`
                   : 'Ready'}
             </div>
-
-            <p className="type-body text-[var(--muted)]">
+            <p className="type-secondary text-[var(--muted)]">
               {showPendingFeeSpotlight
-                ? `${pendingFeeStudents} student(s) have unpaid dues this month · Tap to collect`
+                ? `${pendingFeeStudents} student(s) have unpaid dues this month`
                 : totalStudents > 0
                   ? todayAttendance.length > 0
-                    ? `${presentToday} of ${totalStudents} present today · Pending fees Rs ${pendingFees.toLocaleString()}`
+                    ? `${presentToday} Present · ${totalStudents - presentToday} Absent/Unmarked · ${totalStudents} Total`
                     : `${totalStudents} enrolled students · Tap to mark today's attendance`
                   : 'Enroll your first student to activate live attendance & fee analytics'}
             </p>
           </div>
 
-          <span
-            className="type-label shrink-0 rounded-[12px] border px-3 py-2 text-[var(--accent)]"
-            style={{
-              backgroundColor: 'var(--accent-container)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            {showPendingFeeSpotlight ? 'Ledger' : 'Mark'}
-          </span>
+          <div className="h-px w-full bg-[var(--border-subtle)]" />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="type-label text-[var(--muted)]">
+                Pending Fees ({currentMonth})
+              </div>
+              <div
+                className="type-title truncate tabular-nums"
+                style={{ color: pendingFees > 0 ? 'var(--warn)' : 'var(--good)' }}
+              >
+                Rs {pendingFees.toLocaleString()}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                triggerHaptic('light');
+                if (showPendingFeeSpotlight) {
+                  onQuickCollectFee();
+                } else {
+                  onNavigate('academics', 'attendance');
+                }
+              }}
+              className="type-label pressable inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-[12px] border px-4 py-2 font-bold text-[var(--accent)]"
+              style={{
+                backgroundColor: 'var(--accent-container)',
+                borderColor: 'var(--border)',
+              }}
+            >
+              <span>{showPendingFeeSpotlight ? 'View Ledger' : 'Mark Today'}</span>
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </button>
+          </div>
         </div>
-      </button>
+      </div>
 
       {/* 2. LAYERED SECONDARY GLASS STATS STRIP */}
       <div className="glass-card grid grid-cols-3 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[20px]">
@@ -159,10 +209,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
             triggerHaptic('light');
             onNavigate('students');
           }}
-          className="pressable flex min-h-[88px] flex-col items-start justify-between p-4 text-start hover:bg-[var(--surface-subtle)]"
+          className="pressable flex min-h-[88px] flex-col items-start justify-between px-3 py-3.5 text-start hover:bg-[var(--surface-subtle)]"
         >
-          <span className="type-label text-[var(--muted)]">Students</span>
-          <span className="type-title tabular-nums text-[var(--accent)]">{totalStudents}</span>
+          <span className="type-label line-clamp-2 text-[var(--muted)]">Students</span>
+          <span className="type-title tabular-nums text-[var(--text)]">{totalStudents}</span>
         </button>
 
         <button
@@ -171,10 +221,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
             triggerHaptic('light');
             onQuickCollectFee();
           }}
-          className="pressable flex min-h-[88px] flex-col items-start justify-between p-4 text-start hover:bg-[var(--surface-subtle)]"
+          className="pressable flex min-h-[88px] flex-col items-start justify-between px-3 py-3.5 text-start hover:bg-[var(--surface-subtle)]"
         >
-          <span className="type-label text-[var(--muted)]">Collected</span>
-          <span className="type-title tabular-nums truncate w-full text-[var(--good)]">
+          <span className="type-label line-clamp-2 text-[var(--muted)]">Fees Collected</span>
+          <span className="type-title w-full truncate tabular-nums text-[var(--good)]">
             Rs {monthlyCollected.toLocaleString()}
           </span>
         </button>
@@ -185,42 +235,44 @@ export const HomeView: React.FC<HomeViewProps> = ({
             triggerHaptic('light');
             onNavigate('staff');
           }}
-          className="pressable flex min-h-[88px] flex-col items-start justify-between p-4 text-start hover:bg-[var(--surface-subtle)]"
+          className="pressable flex min-h-[88px] flex-col items-start justify-between px-3 py-3.5 text-start hover:bg-[var(--surface-subtle)]"
         >
-          <span className="type-label text-[var(--muted)]">Staff</span>
+          <span className="type-label line-clamp-2 text-[var(--muted)]">Staff</span>
           <span className="type-title tabular-nums text-[var(--text)]">{totalStaff}</span>
         </button>
       </div>
 
       {/* 3. SPACIOUS TWO-COLUMN ACTION GRID */}
-      <SectionHeader title="Quick Actions" />
+      <section className="space-y-3">
+        <SectionHeader title="Quick Actions" />
 
-      <div className="grid grid-cols-2 gap-4">
-        {quickActions.map(({ label, Icon, onClick }) => (
-          <button
-            key={label}
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onClick();
-            }}
-            className="glass-card pressable flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-[20px] p-4 text-center hover:bg-[var(--surface-subtle)]"
-          >
-            <span
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-[var(--border-subtle)]"
-              style={{
-                background: 'var(--accent-container)',
-                color: 'var(--accent)',
+        <div className="grid grid-cols-2 gap-3">
+          {quickActions.map(({ label, Icon, onClick }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                onClick();
               }}
+              className="glass-card pressable flex min-h-[100px] flex-col items-center justify-center gap-2 rounded-[16px] p-4 text-center hover:bg-[var(--surface-subtle)]"
             >
-              <Icon className="h-5 w-5" />
-            </span>
-            <span className="type-body line-clamp-2 w-full font-semibold text-[var(--text)]">
-              {label}
-            </span>
-          </button>
-        ))}
-      </div>
+              <span
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-[var(--border-subtle)]"
+                style={{
+                  background: 'var(--accent-container)',
+                  color: 'var(--accent)',
+                }}
+              >
+                <Icon className="h-5 w-5" />
+              </span>
+              <span className="type-secondary line-clamp-2 w-full font-semibold text-[var(--text)]">
+                {label}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       {totalStudents === 0 && (
         <EmptyState

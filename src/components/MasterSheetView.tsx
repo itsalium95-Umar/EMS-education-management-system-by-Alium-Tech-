@@ -781,9 +781,9 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
       aria-label="Master Institute Sheet"
     >
       {/* Top Bar */}
-      <header className="glass-strong border-x-0 border-t-0 px-3 py-2.5 sm:px-5">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
+      <header className="glass-strong border-x-0 border-t-0 px-5 py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={onClose}
@@ -795,11 +795,11 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
             <div className="min-w-0 text-start">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-                <h1 className="truncate text-[16px] font-bold leading-tight text-[var(--text)] sm:text-[18px]">
+                <h1 className="type-card line-clamp-2 text-[var(--text)]">
                   Master Institute Sheet
                 </h1>
               </div>
-              <p className="truncate text-[11px] text-[var(--muted)] sm:text-xs">
+              <p className="type-caption truncate text-[var(--muted)]">
                 {db.settings.branding.name || 'EMS'} · Excel Grid View
               </p>
             </div>
@@ -810,7 +810,7 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
             <button
               type="button"
               onClick={() => setExportMenuOpen((v) => !v)}
-              className="glass-cta pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3 text-xs font-bold whitespace-nowrap sm:px-3.5 sm:text-sm"
+              className="glass-cta pressable type-label flex min-h-[40px] items-center gap-1.5 rounded-[12px] px-3 font-bold whitespace-nowrap sm:px-3.5"
             >
               <Printer className="h-4 w-4 shrink-0" />
               <span>Export PDF</span>
@@ -818,18 +818,18 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
             </button>
 
             {exportMenuOpen && (
-              <div className="glass-strong origin-menu-surface-right absolute right-0 top-12 z-50 w-72 overflow-hidden rounded-[16px] p-1.5 shadow-2xl">
+              <div className="glass-strong origin-menu-surface-right absolute right-0 top-12 z-50 w-72 overflow-hidden rounded-[16px] p-2 shadow-2xl">
                 <button
                   type="button"
                   onClick={handleExportCurrentSheet}
-                  className="pressable flex w-full items-start gap-2.5 rounded-[12px] p-2.5 text-start hover:bg-[var(--surface-subtle)]"
+                  className="pressable flex w-full items-start gap-3 rounded-[12px] p-2.5 text-start hover:bg-[var(--surface-subtle)]"
                 >
                   <FileText className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[var(--text)] sm:text-sm">
+                    <p className="type-secondary font-semibold text-[var(--text)]">
                       Export Current Sheet
                     </p>
-                    <p className="text-[11px] leading-snug text-[var(--muted)]">
+                    <p className="type-caption leading-snug text-[var(--muted)]">
                       A4 Landscape PDF of {SHEET_TABS.find((t) => t.id === activeTab)?.label}
                     </p>
                   </div>
@@ -838,14 +838,14 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
                 <button
                   type="button"
                   onClick={handleExportCompleteReport}
-                  className="pressable flex w-full items-start gap-2.5 rounded-[12px] p-2.5 text-start hover:bg-[var(--surface-subtle)]"
+                  className="pressable flex w-full items-start gap-3 rounded-[12px] p-2.5 text-start hover:bg-[var(--surface-subtle)]"
                 >
                   <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0 text-[var(--good)]" />
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[var(--text)] sm:text-sm">
+                    <p className="type-secondary font-semibold text-[var(--text)]">
                       Export Complete Institute Report
                     </p>
-                    <p className="text-[11px] leading-snug text-[var(--muted)]">
+                    <p className="type-caption leading-snug text-[var(--muted)]">
                       Multi-page A4 Landscape PDF combining all 6 sheets
                     </p>
                   </div>
@@ -857,10 +857,10 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
       </header>
 
       {/* Workbook Sheet Tabs + Filters */}
-      <div className="border-b border-[var(--border-subtle)] bg-[var(--glass-lo)] px-3 py-2.5 sm:px-5">
-        <div className="mx-auto max-w-7xl space-y-2.5">
+      <div className="border-b border-[var(--border-subtle)] bg-[var(--glass-lo)] px-5 py-3">
+        <div className="mx-auto max-w-7xl space-y-3">
           {/* Top Sheet Tabs */}
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5">
             {SHEET_TABS.map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -868,9 +868,9 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`pressable shrink-0 rounded-[11px] border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`pressable type-label inline-flex min-h-[38px] shrink-0 items-center rounded-[12px] border px-3.5 whitespace-nowrap transition-colors ${
                     active
-                      ? 'glass-cta shadow-sm'
+                      ? 'glass-cta font-bold shadow-sm'
                       : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--muted)] hover:text-[var(--text)]'
                   }`}
                 >
@@ -878,11 +878,12 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
                 </button>
               );
             })}
+            <span className="w-2 shrink-0" aria-hidden="true" />
           </div>
 
           {/* Search + Class + Month Filters */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[180px] flex-1">
+            <div className="relative min-w-[200px] flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
               <input
                 type="text"
@@ -893,7 +894,7 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
                     ? 'Search staff, designation, subject...'
                     : 'Search name, roll #, guardian, phone...'
                 }
-                className="glass-input !min-h-[40px] !rounded-[12px] !py-1.5 !pl-9 !pr-8 text-xs sm:text-sm"
+                className="glass-input !min-h-[44px] !rounded-[12px] !py-2 !pl-9 !pr-8"
               />
               {searchQuery && (
                 <button
@@ -912,7 +913,7 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
                 aria-label="Filter by class"
-                className="glass-input !min-h-[40px] !w-auto min-w-[140px] !rounded-[12px] !py-1.5 text-xs font-medium sm:text-sm"
+                className="glass-input !min-h-[44px] !w-auto min-w-[140px] !rounded-[12px] !py-2 font-medium"
               >
                 {classOptions.map((cls) => (
                   <option key={cls} value={cls}>
@@ -927,7 +928,7 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 aria-label="Filter by month"
-                className="glass-input !min-h-[40px] !w-auto min-w-[120px] !rounded-[12px] !py-1.5 text-xs font-medium sm:text-sm"
+                className="glass-input !min-h-[44px] !w-auto min-w-[128px] !rounded-[12px] !py-2 font-medium"
               >
                 {monthOptions.map((m) => (
                   <option key={m} value={m}>
@@ -942,38 +943,38 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
           {activeTab === 'overview' && (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               <div className="ems-subtle rounded-[12px] px-3 py-2 text-start">
-                <p className="text-[11px] text-[var(--muted)]">Students</p>
-                <p className="tabular-nums text-sm font-bold text-[var(--text)]">
+                <p className="type-caption text-[var(--muted)]">Students</p>
+                <p className="type-body tabular-nums font-bold text-[var(--text)]">
                   {overviewStats.totalStudents}{' '}
-                  <span className="text-[11px] font-normal text-[var(--muted)]">
+                  <span className="type-caption font-normal text-[var(--muted)]">
                     ({overviewStats.classCount} cls)
                   </span>
                 </p>
               </div>
               <div className="ems-subtle rounded-[12px] px-3 py-2 text-start">
-                <p className="text-[11px] text-[var(--muted)]">Fees Collected</p>
-                <p className="tabular-nums text-sm font-bold text-[var(--good)]">
+                <p className="type-caption text-[var(--muted)]">Fees Collected</p>
+                <p className="type-body tabular-nums font-bold text-[var(--good)]">
                   {formatRs(overviewStats.collectedFee)}
                 </p>
               </div>
               <div className="ems-subtle rounded-[12px] px-3 py-2 text-start">
-                <p className="text-[11px] text-[var(--muted)]">Fees Pending</p>
-                <p className="tabular-nums text-sm font-bold text-[var(--warn)]">
+                <p className="type-caption text-[var(--muted)]">Fees Pending</p>
+                <p className="type-body tabular-nums font-bold text-[var(--warn)]">
                   {formatRs(overviewStats.pendingFee)}
                 </p>
               </div>
               <div className="ems-subtle rounded-[12px] px-3 py-2 text-start">
-                <p className="text-[11px] text-[var(--muted)]">Staff</p>
-                <p className="tabular-nums text-sm font-bold text-[var(--text)]">
+                <p className="type-caption text-[var(--muted)]">Staff</p>
+                <p className="type-body tabular-nums font-bold text-[var(--text)]">
                   {overviewStats.staffCount}{' '}
-                  <span className="text-[11px] font-normal text-[var(--muted)]">
+                  <span className="type-caption font-normal text-[var(--muted)]">
                     ({overviewStats.paidStaffCount} paid)
                   </span>
                 </p>
               </div>
               <div className="ems-subtle col-span-2 rounded-[12px] px-3 py-2 text-start sm:col-span-1">
-                <p className="text-[11px] text-[var(--muted)]">Total Payroll</p>
-                <p className="tabular-nums text-sm font-bold text-[var(--accent)]">
+                <p className="type-caption text-[var(--muted)]">Total Payroll</p>
+                <p className="type-body tabular-nums font-bold text-[var(--accent)]">
                   {formatRs(overviewStats.totalPayroll)}
                 </p>
               </div>
@@ -987,8 +988,8 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
         {activeGrid.rows.length === 0 ? (
           <div className="flex h-full min-h-[240px] flex-col items-center justify-center p-6 text-center">
             <FileSpreadsheet className="mb-2 h-9 w-9 text-[var(--muted)] opacity-60" />
-            <p className="text-sm font-semibold text-[var(--text)]">No records found</p>
-            <p className="mt-1 max-w-sm text-xs text-[var(--muted)]">
+            <p className="type-card text-[var(--text)]">No records found</p>
+            <p className="type-secondary mt-1 max-w-sm text-[var(--muted)]">
               Add records or adjust the class, month, or search filter above.
             </p>
           </div>
@@ -1008,10 +1009,10 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
                         width: `${col.widthPx}px`,
                         minWidth: `${col.widthPx}px`,
                       }}
-                      className={`sticky top-0 border-b border-r border-[var(--border)] bg-[var(--glass-strong)] px-3 py-2.5 text-[11px] font-bold tracking-wide text-[var(--text)] uppercase select-none ${
+                      className={`type-label sticky top-0 border-b border-[var(--border)] bg-[var(--glass-strong)] px-3 py-3 tracking-wide text-[var(--text)] uppercase select-none ${
                         isFirst
-                          ? 'left-0 z-30 shadow-[2px_0_6px_rgba(0,0,0,0.22)]'
-                          : 'z-20'
+                          ? 'left-0 z-30 border-r-2 border-r-[var(--border)] shadow-[2px_0_8px_rgba(0,0,0,0.08)]'
+                          : 'z-20 border-r border-r-[var(--border)]'
                       } ${
                         col.align === 'right'
                           ? 'text-right'
@@ -1046,16 +1047,16 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
                             width: `${col.widthPx}px`,
                             minWidth: `${col.widthPx}px`,
                           }}
-                          className={`border-b border-r border-[var(--border-subtle)] px-3 py-2.5 leading-snug ${
+                          className={`type-secondary border-b border-[var(--border-subtle)] px-3 py-3 leading-snug ${
                             isFirst
-                              ? `sticky left-0 z-10 font-semibold shadow-[2px_0_6px_rgba(0,0,0,0.18)] ${
+                              ? `sticky left-0 z-10 border-r-2 border-r-[var(--border)] font-semibold shadow-[2px_0_8px_rgba(0,0,0,0.08)] ${
                                   row.isTotal
                                     ? 'bg-[var(--surface-subtle)]'
                                     : rowIdx % 2 === 1
                                       ? 'bg-[var(--glass-lo)]'
                                       : 'bg-[var(--bg)]'
                                 }`
-                              : ''
+                              : 'border-r border-r-[var(--border-subtle)]'
                           } ${
                             col.align === 'right'
                               ? 'tabular-nums text-right'
@@ -1079,7 +1080,7 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
       </div>
 
       {/* Bottom Workbook Status Bar */}
-      <footer className="border-t border-[var(--border-subtle)] bg-[var(--glass-lo)] px-3 py-2 pb-[max(8px,env(safe-area-inset-bottom))] text-[11px] text-[var(--muted)] sm:px-5">
+      <footer className="type-caption border-t border-[var(--border-subtle)] bg-[var(--glass-lo)] px-4 py-2.5 pb-[max(10px,env(safe-area-inset-bottom))] text-[var(--muted)] sm:px-5">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <span>
             Sheet: <strong className="text-[var(--text)]">{SHEET_TABS.find((t) => t.id === activeTab)?.label}</strong> ·{' '}

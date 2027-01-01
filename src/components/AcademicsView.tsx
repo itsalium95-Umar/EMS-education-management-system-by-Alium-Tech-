@@ -944,7 +944,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   }, [db.reportCards, db.students, rcHistoryFilter, rcClassFilter, rcStudentSearch]);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* Sub-Tabs */}
       <SegmentedControl
         options={[
@@ -962,8 +962,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       {activeSubTab !== 'reportCard' && (
         <div className="glass-card space-y-3 rounded-[20px] p-4 text-start">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--muted)]">Board &amp; Stream</span>
-            <span className="truncate text-xs font-semibold text-[var(--accent)]">
+            <span className="type-label text-[var(--muted)]">Board &amp; Stream</span>
+            <span className="type-caption truncate font-semibold text-[var(--accent)]">
               {isAllClasses ? 'All Classes · Unified View' : getSystemLabel(system)}
             </span>
           </div>
@@ -974,7 +974,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             onSelect={(id) => handleSystemChange(id as EducationSystem)}
           />
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <OriginSelect
               label="Class / Level"
               value={classLevel}
@@ -1001,24 +1001,24 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
       {/* ==================== 1. PAPER & TEST CENTER ==================== */}
       {activeSubTab === 'schedule' && (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {/* Compact Stat Strip */}
-          <div className="glass-card grid grid-cols-3 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[16px] py-3">
-            <div className="px-3 text-start">
-              <div className="text-[11px] font-medium text-[var(--muted)]">Total</div>
-              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--text)]">
+          <div className="glass-card grid grid-cols-3 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[16px] py-3.5">
+            <div className="px-3.5 text-start">
+              <div className="type-label text-[var(--muted)]">Total</div>
+              <div className="type-title tabular-nums mt-0.5 text-[var(--text)]">
                 {scopedScheduleStats.total}
               </div>
             </div>
-            <div className="px-3 text-start">
-              <div className="text-[11px] font-medium text-[var(--muted)]">Scheduled</div>
-              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--accent)]">
+            <div className="px-3.5 text-start">
+              <div className="type-label text-[var(--muted)]">Scheduled</div>
+              <div className="type-title tabular-nums mt-0.5 text-[var(--accent)]">
                 {scopedScheduleStats.scheduled}
               </div>
             </div>
-            <div className="px-3 text-start">
-              <div className="text-[11px] font-medium text-[var(--muted)]">Completed</div>
-              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--good)]">
+            <div className="px-3.5 text-start">
+              <div className="type-label text-[var(--muted)]">Completed</div>
+              <div className="type-title tabular-nums mt-0.5 text-[var(--good)]">
                 {scopedScheduleStats.completed}
               </div>
             </div>
@@ -1052,7 +1052,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             placeholder="Search subject, class, exam title, or syllabus"
           />
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {(['All', 'Scheduled', 'Completed', 'Postponed'] as const).map((st) => {
               const selected = schedStatusFilter === st;
               return (
@@ -1060,7 +1060,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   key={st}
                   type="button"
                   onClick={() => setSchedStatusFilter(st)}
-                  className="pressable min-h-[34px] rounded-[10px] px-3 text-xs font-semibold whitespace-nowrap"
+                  className="pressable type-label min-h-[36px] rounded-[12px] px-3.5 font-semibold whitespace-nowrap"
                   style={
                     selected
                       ? {
@@ -1167,25 +1167,25 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <StatusLabel text={badgeText} tone={statusTone} />
                         <StatusLabel text={item.classLevel} tone="accent" />
-                        <span className="truncate text-[11px] font-medium text-[var(--muted)]">
+                        <span className="type-caption truncate text-[var(--muted)]">
                           {item.examType || 'Monthly Test'}
                         </span>
                       </div>
-                      <span className="truncate text-[11px] font-medium text-[var(--muted)]">
+                      <span className="type-caption truncate text-[var(--muted)]">
                         {getSystemLabel(normalizeEducationSystem(item.system), true)} · {item.group}
                       </span>
                     </div>
 
                     <div className="space-y-0.5">
-                      <h3 className="truncate text-[16px] font-semibold text-[var(--text)]">
+                      <h3 className="type-card line-clamp-2 text-[var(--text)]">
                         {item.subjectName}
                       </h3>
-                      <p className="text-xs text-[var(--accent)]">
+                      <p className="type-label text-[var(--accent)]">
                         {item.title} · {item.date} at {item.time} ({item.duration || '2 Hours'})
                       </p>
                     </div>
 
-                    <p className="text-xs text-[var(--muted)]">
+                    <p className="type-secondary text-[var(--muted)]">
                       Marks: {maxM} (Pass {passM})
                       {item.room ? ` · Room ${item.room}` : ''}
                       {item.syllabus ? (
@@ -1199,7 +1199,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => openMarksSheet(item)}
-                        className="glass-cta pressable min-h-[40px] rounded-[12px] px-3 text-xs font-semibold whitespace-nowrap"
+                        className="glass-cta pressable type-label min-h-[40px] rounded-[12px] px-3 whitespace-nowrap"
                       >
                         Marks ({classStudentsCount})
                       </button>
@@ -1212,7 +1212,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                           onUpdateSchedule({ ...item, status: nextStatus });
                           onShowMessage(`Marked ${item.subjectName} as ${nextStatus}.`);
                         }}
-                        className="pressable min-h-[40px] rounded-[12px] border border-[var(--border)] px-3 text-xs font-semibold text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
+                        className="pressable type-label min-h-[40px] rounded-[12px] border border-[var(--border)] px-3 text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
                       >
                         {status === 'Completed' ? 'Reopen' : 'Complete'}
                       </button>
@@ -1221,14 +1221,14 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openEditScheduleModal(item)}
-                          className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                          className="pressable type-label min-h-[40px] rounded-[10px] px-2.5 text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                         >
                           Edit
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeletePaperCandidate(item)}
-                          className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-medium text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
+                          className="pressable type-label min-h-[40px] rounded-[10px] px-2.5 text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
                         >
                           Delete
                         </button>
@@ -1244,50 +1244,50 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
       {/* ==================== 2. DAILY & MONTHLY ATTENDANCE ==================== */}
       {activeSubTab === 'attendance' && (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {/* Daily Summary Strip */}
-          <div className="glass-card grid grid-cols-5 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[16px] py-2.5">
+          <div className="glass-card grid grid-cols-[1fr_1fr_0.85fr_1.25fr_0.9fr] divide-x divide-[var(--border-subtle)] overflow-hidden rounded-[16px] py-3">
             <div className="px-1 text-center">
-              <div className="text-[10px] font-medium tracking-tight text-[var(--muted)]">Present</div>
-              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--good)]">
+              <div className="type-caption whitespace-nowrap text-[var(--muted)]">Present</div>
+              <div className="type-card tabular-nums mt-1 font-bold text-[var(--good)]">
                 {dayStats.p}
               </div>
             </div>
             <div className="px-1 text-center">
-              <div className="text-[10px] font-medium tracking-tight text-[var(--muted)]">Absent</div>
-              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--bad)]">
+              <div className="type-caption whitespace-nowrap text-[var(--muted)]">Absent</div>
+              <div className="type-card tabular-nums mt-1 font-bold text-[var(--bad)]">
                 {dayStats.a}
               </div>
             </div>
             <div className="px-1 text-center">
-              <div className="text-[10px] font-medium tracking-tight text-[var(--muted)]">Late</div>
-              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--warn)]">
+              <div className="type-caption whitespace-nowrap text-[var(--muted)]">Late</div>
+              <div className="type-card tabular-nums mt-1 font-bold text-[var(--warn)]">
                 {dayStats.l}
               </div>
             </div>
             <div className="px-1 text-center">
-              <div className="text-[10px] font-medium tracking-tight text-[var(--muted)]">Unmarked</div>
-              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--muted)]">
+              <div className="type-caption whitespace-nowrap text-[var(--muted)]">Unmarked</div>
+              <div className="type-card tabular-nums mt-1 font-bold text-[var(--muted)]">
                 {dayStats.unmarked}
               </div>
             </div>
             <div className="px-1 text-center">
-              <div className="text-[10px] font-medium tracking-tight text-[var(--muted)]">Rate</div>
-              <div className="tabular-nums mt-0.5 text-sm font-bold text-[var(--accent)]">
+              <div className="type-caption whitespace-nowrap text-[var(--muted)]">Rate</div>
+              <div className="type-card tabular-nums mt-1 font-bold text-[var(--accent)]">
                 {dayStats.rate}%
               </div>
             </div>
           </div>
 
           {/* Monthly Calendar */}
-          <div className="glass-card space-y-2.5 rounded-[20px] p-4 text-start">
+          <div className="glass-card space-y-3 rounded-[20px] p-4 text-start">
             <div className="flex items-center justify-between gap-2">
               <SectionHeader
                 title={formatMonthLabel(calMonthIso)}
                 trailing={attDate}
                 className="flex-1"
               />
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   aria-label="Previous month"
@@ -1298,7 +1298,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                         : { year: prev.year, month: prev.month - 1 }
                     )
                   }
-                  className="ems-subtle pressable grid h-8 w-8 place-items-center rounded-[10px] text-[var(--text)]"
+                  className="ems-subtle pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--text)]"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -1312,14 +1312,14 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                         : { year: prev.year, month: prev.month + 1 }
                     )
                   }
-                  className="ems-subtle pressable grid h-8 w-8 place-items-center rounded-[10px] text-[var(--text)]"
+                  className="ems-subtle pressable grid h-9 w-9 place-items-center rounded-[10px] text-[var(--text)]"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-[var(--muted)]">
+            <div className="grid grid-cols-7 gap-1 text-center type-caption text-[var(--muted)]">
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
                 <div key={d} className="py-0.5">
                   {d}
@@ -1330,7 +1330,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             <div className="grid grid-cols-7 gap-1">
               {calendarDays.map((cell, idx) => {
                 if (!cell.day) {
-                  return <div key={`empty-${idx}`} className="h-10" />;
+                  return <div key={`empty-${idx}`} className="h-12" />;
                 }
                 const summary = attendanceSummaryByDate.get(cell.iso);
                 const isSelected = cell.iso === attDate;
@@ -1339,7 +1339,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     key={cell.iso}
                     type="button"
                     onClick={() => setAttDate(cell.iso)}
-                    className="pressable flex h-10 flex-col items-center justify-center rounded-[8px] text-xs font-medium"
+                    className="pressable flex h-12 flex-col items-center justify-center rounded-[10px] type-label font-medium"
                     style={
                       isSelected
                         ? {
@@ -1357,7 +1357,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     <span className="tabular-nums font-semibold leading-none">{cell.day}</span>
                     {summary && (
                       <span
-                        className="tabular-nums mt-0.5 text-[9px] font-medium leading-none"
+                        className="tabular-nums mt-0.5 text-[10px] font-medium leading-none"
                         style={{ color: isSelected ? 'var(--accent-ink)' : 'var(--good)' }}
                       >
                         {summary.p}P/{summary.a}A
@@ -1454,13 +1454,13 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   >
                     <EmsAvatar name={stu.name} imageUrl={stu.photoDataUrl} size="sm" />
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-semibold text-[var(--text)]">
+                      <div className="flex items-start gap-1.5">
+                        <span className="type-card line-clamp-2 text-[var(--text)]">
                           {stu.name}
                         </span>
                         <StatusLabel text={stu.classLevel} tone="accent" />
                       </div>
-                      <div className="truncate text-xs text-[var(--muted)]">
+                      <div className="type-secondary line-clamp-2 text-[var(--muted)]">
                         Roll #{stu.rollNo || '—'} · {stuGrp}
                       </div>
                     </div>
@@ -1613,7 +1613,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               )}
 
               {selectedRcStudent && (
-                <p className="text-xs text-[var(--muted)]">
+                <p className="type-label text-[var(--muted)]">
                   {getSystemLabel(normalizeEducationSystem(selectedRcStudent.system), true)} ·{' '}
                   {selectedRcStudent.classLevel} ({selectedRcStudent.group}) · Roll #
                   {selectedRcStudent.rollNo || '—'}
@@ -1622,7 +1622,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
               <div className="grid grid-cols-1 gap-3">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Exam Title
                   </label>
                   <input
@@ -1633,7 +1633,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Result Date
                   </label>
                   <input
@@ -1977,13 +1977,13 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     className="glass-card flex items-center justify-between gap-3 rounded-[16px] px-4 py-3 text-start"
                   >
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="truncate text-sm font-semibold text-[var(--text)]">
+                      <div className="flex items-start gap-1.5">
+                        <h3 className="type-card line-clamp-2 text-[var(--text)]">
                           {sub.name}
                         </h3>
                         <StatusLabel text={sub.classLevel} tone="accent" />
                       </div>
-                      <p className="tabular-nums truncate text-xs text-[var(--muted)]">
+                      <p className="type-secondary tabular-nums line-clamp-2 text-[var(--muted)]">
                         {getSystemLabel(subSys, true)} · {subGrp} · Max {sub.maxMarks} (Pass {Math.round(sub.maxMarks * 0.4)})
                       </p>
                     </div>
@@ -1991,14 +1991,14 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => openEditSubject(sub)}
-                        className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                        className="pressable type-label min-h-[40px] rounded-[10px] px-2.5 text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeleteSubjectCandidate(sub)}
-                        className="pressable min-h-[40px] rounded-[10px] px-2.5 text-xs font-semibold text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
+                        className="pressable type-label min-h-[40px] rounded-[10px] px-2.5 text-[var(--bad)] hover:bg-[var(--surface-subtle)]"
                       >
                         Delete
                       </button>
@@ -2014,7 +2014,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       {/* SUBJECT FORM DIALOG */}
       {subjModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-5"
+          style={{ backgroundColor: 'var(--scrim)' }}
           role="dialog"
           aria-modal="true"
           aria-label={editingSubjId ? 'Edit Subject' : 'Add Subject'}
@@ -2024,12 +2025,12 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             noValidate
             className="glass-strong flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-[20px]"
           >
-            <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <div className="flex items-center justify-between gap-3 px-5 py-4">
               <div className="min-w-0 flex-1 text-start">
-                <h3 className="truncate text-[18px] font-bold text-[var(--text)]">
+                <h3 className="type-section truncate text-[var(--text)]">
                   {editingSubjId ? 'Edit Subject' : 'Add Subject'}
                 </h3>
-                <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                <p className="type-label mt-0.5 truncate text-[var(--muted)]">
                   {getSystemLabel(subjDlgSys, true)} · {subjDlgClass} ({subjDlgGroup})
                 </p>
               </div>
@@ -2045,9 +2046,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="space-y-3 overflow-y-auto p-4 text-start">
+            <div className="space-y-4 overflow-y-auto p-5 text-start">
               {(isAllClasses || Boolean(editingSubjId)) && (
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <SegmentedControl
                     options={BOARD_SYSTEMS.map((b) => ({ id: b.id, label: b.compactLabel }))}
                     selectedId={subjDlgSys}
@@ -2064,9 +2065,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       setSubjDlgGroup(normalizeGroupForClass(nextSys, nextCls, subjDlgGroup));
                     }}
                   />
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                      <label className="type-label mb-1.5 block text-[var(--muted)]">
                         Class
                       </label>
                       <select
@@ -2086,7 +2087,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                      <label className="type-label mb-1.5 block text-[var(--muted)]">
                         Stream
                       </label>
                       <select
@@ -2106,7 +2107,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="type-label mb-1.5 block text-[var(--muted)]">
                   Subject Name *
                 </label>
                 <input
@@ -2122,11 +2123,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   }
                 />
                 {attemptedSubjSubmit && !subjName.trim() && (
-                  <p className="mt-1 text-xs text-[var(--bad)]">Enter subject name</p>
+                  <p className="type-label mt-1 text-[var(--bad)]">Enter subject name</p>
                 )}
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="type-label mb-1.5 block text-[var(--muted)]">
                   Max Marks
                 </label>
                 <input
@@ -2141,17 +2142,17 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="flex items-center justify-end gap-2 px-4 py-3">
+            <div className="flex items-center justify-end gap-3 px-5 py-3.5">
               <button
                 type="button"
                 onClick={() => setSubjModalOpen(false)}
-                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                className="pressable type-body min-h-[48px] rounded-[12px] border border-[var(--border)] px-4 font-semibold text-[var(--text)] hover:bg-[var(--surface-subtle)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="glass-cta pressable min-h-[46px] rounded-[12px] px-5 text-sm font-semibold"
+                className="glass-cta pressable type-body min-h-[48px] rounded-[12px] px-5 font-semibold"
               >
                 Save
               </button>
@@ -2163,7 +2164,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       {/* PAPER / SCHEDULE DIALOG */}
       {schedModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-5"
+          style={{ backgroundColor: 'var(--scrim)' }}
           role="dialog"
           aria-modal="true"
           aria-label={editingSchedId ? 'Edit Paper' : 'Schedule Paper'}
@@ -2173,12 +2175,12 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             noValidate
             className="glass-strong flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[20px]"
           >
-            <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <div className="flex items-center justify-between gap-3 px-5 py-4">
               <div className="min-w-0 flex-1 text-start">
-                <h3 className="truncate text-[18px] font-bold text-[var(--text)]">
+                <h3 className="type-section truncate text-[var(--text)]">
                   {editingSchedId ? 'Edit Paper' : 'Schedule Paper'}
                 </h3>
-                <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                <p className="type-label mt-0.5 truncate text-[var(--muted)]">
                   {getSystemLabel(schedDlgSys, true)} · {schedDlgClass} ({schedDlgGroup})
                 </p>
               </div>
@@ -2194,9 +2196,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-start">
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 text-start">
               {(isAllClasses || schedScope === 'all' || Boolean(editingSchedId)) && (
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <SegmentedControl
                     options={BOARD_SYSTEMS.map((b) => ({ id: b.id, label: b.compactLabel }))}
                     selectedId={schedDlgSys}
@@ -2221,9 +2223,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       setSchedSubjectId(firstSub?.id || '');
                     }}
                   />
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                      <label className="type-label mb-1.5 block text-[var(--muted)]">
                         Class
                       </label>
                       <select
@@ -2251,7 +2253,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                      <label className="type-label mb-1.5 block text-[var(--muted)]">
                         Stream
                       </label>
                       <select
@@ -2281,7 +2283,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="type-label mb-1.5 block text-[var(--muted)]">
                   Exam Type
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -2318,7 +2320,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="type-label mb-1.5 block text-[var(--muted)]">
                   Paper / Test Title
                 </label>
                 <input
@@ -2332,7 +2334,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
               {schedDlgSubjects.length > 0 && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Subject
                   </label>
                   <select
@@ -2360,7 +2362,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
               {(!schedSubjectId || schedDlgSubjects.length === 0) && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Subject Name *
                   </label>
                   <input
@@ -2376,14 +2378,14 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     }
                   />
                   {attemptedPaperSubmit && !schedCustomSubject.trim() && (
-                    <p className="mt-1 text-xs text-[var(--bad)]">Enter subject name</p>
+                    <p className="type-label mt-1 text-[var(--bad)]">Enter subject name</p>
                   )}
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Exam Date
                   </label>
                   <input
@@ -2394,7 +2396,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Time
                   </label>
                   <input
@@ -2407,9 +2409,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Duration
                   </label>
                   <input
@@ -2421,7 +2423,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Room / Hall
                   </label>
                   <input
@@ -2434,9 +2436,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Total Marks
                   </label>
                   <input
@@ -2453,7 +2455,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                  <label className="type-label mb-1.5 block text-[var(--muted)]">
                     Passing Marks
                   </label>
                   <input
@@ -2467,7 +2469,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="type-label mb-1.5 block text-[var(--muted)]">
                   Syllabus / Chapters (Optional)
                 </label>
                 <input
@@ -2480,7 +2482,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                <label className="type-label mb-1.5 block text-[var(--muted)]">
                   Status
                 </label>
                 <SegmentedControl
@@ -2497,17 +2499,17 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
             <div className="ems-divider" />
 
-            <div className="flex items-center justify-end gap-2 px-4 py-3">
+            <div className="flex items-center justify-end gap-3 px-5 py-3.5">
               <button
                 type="button"
                 onClick={() => setSchedModalOpen(false)}
-                className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                className="pressable type-body min-h-[48px] rounded-[12px] border border-[var(--border)] px-4 font-semibold text-[var(--text)] hover:bg-[var(--surface-subtle)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="glass-cta pressable min-h-[46px] rounded-[12px] px-5 text-sm font-semibold"
+                className="glass-cta pressable type-body min-h-[48px] rounded-[12px] px-5 font-semibold"
               >
                 Save Paper
               </button>
@@ -2534,7 +2536,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center p-5"
+            style={{ backgroundColor: 'var(--scrim)' }}
             role="dialog"
             aria-modal="true"
             aria-label="Enter Marks"
@@ -2543,12 +2546,12 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               onSubmit={handleSaveMarksSheet}
               className="glass-strong flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[20px]"
             >
-              <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="flex items-center justify-between gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1 text-start">
-                  <h3 className="truncate text-[18px] font-bold text-[var(--text)]">
+                  <h3 className="type-section truncate text-[var(--text)]">
                     Marks: {marksPaper.subjectName}
                   </h3>
-                  <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                  <p className="type-label mt-0.5 truncate text-[var(--muted)]">
                     {marksPaper.classLevel} ({marksPaper.group}) · Max {maxM} (Pass {passM})
                   </p>
                 </div>
@@ -2591,9 +2594,9 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 </div>
               )}
 
-              <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4 text-start">
+              <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-5 text-start">
                 {enrolled.length === 0 ? (
-                  <p className="text-sm text-[var(--muted)]">
+                  <p className="type-body text-[var(--muted)]">
                     No students enrolled in {marksPaper.classLevel} ({marksPaper.group}).
                   </p>
                 ) : (
@@ -2604,10 +2607,10 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                     return (
                       <div key={stu.id} className="flex items-center justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-[var(--text)]">
+                          <div className="type-card truncate text-[var(--text)]">
                             {stu.name}
                           </div>
-                          <div className="text-xs text-[var(--muted)]">
+                          <div className="type-secondary text-[var(--muted)]">
                             Roll #{stu.rollNo || '—'} ·{' '}
                             <span
                               style={{
@@ -2679,18 +2682,18 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
               <div className="ems-divider" />
 
-              <div className="flex items-center justify-end gap-2 px-4 py-3">
+              <div className="flex items-center justify-end gap-3 px-5 py-3.5">
                 <button
                   type="button"
                   onClick={() => setMarksPaper(null)}
-                  className="pressable min-h-[40px] rounded-[12px] px-4 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
+                  className="pressable type-body min-h-[48px] rounded-[12px] border border-[var(--border)] px-4 font-semibold text-[var(--text)] hover:bg-[var(--surface-subtle)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={enrolled.length === 0}
-                  className="glass-cta pressable min-h-[46px] rounded-[12px] px-4 text-sm font-semibold disabled:opacity-40"
+                  className="glass-cta pressable type-body min-h-[48px] rounded-[12px] px-4 font-semibold disabled:opacity-40"
                 >
                   Save &amp; Result PDF
                 </button>

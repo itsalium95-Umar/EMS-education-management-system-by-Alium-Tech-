@@ -144,11 +144,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* 1. Appearance (4 Liquid Glass Skins with AMOLED Black primary) */}
       <section className="space-y-2">
         <SectionHeader title="Appearance" trailing={activeSkinLabel} />
-        <div className="glass-card grid grid-cols-2 gap-4 rounded-[20px] p-4">
+        <div className="glass-card grid grid-cols-2 gap-3 rounded-[20px] p-4">
           {SKINS.map((skin) => {
             const active = settings.theme === skin.id;
             return (
@@ -187,7 +187,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     ))}
                   </div>
                 </div>
-                <span className="type-label line-clamp-2 text-[var(--text)]">{skin.label}</span>
+                <span className="type-secondary font-semibold line-clamp-2 text-[var(--text)]">{skin.label}</span>
               </button>
             );
           })}
@@ -210,8 +210,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               useDefaultBrandLogo={!settings.branding.logoDataUrl}
             />
             <div className="min-w-0 flex-1 space-y-1">
-              <p className="type-body font-semibold text-[var(--text)]">Institute Logo</p>
-              <p className="type-label text-[var(--muted)]">
+              <p className="type-card text-[var(--text)]">Institute Logo</p>
+              <p className="type-secondary text-[var(--muted)]">
                 Shown on top bar, PDF receipts, and report cards.
               </p>
             </div>
@@ -331,8 +331,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             className="pressable flex min-h-[48px] w-full items-center justify-between gap-4 rounded-[12px] px-2 py-2 text-start hover:bg-[var(--surface-subtle)]"
           >
             <div className="min-w-0 space-y-1">
-              <p className="type-body font-semibold text-[var(--text)]">Subjects Manager</p>
-              <p className="type-label text-[var(--muted)]">
+              <p className="type-card text-[var(--text)]">Subjects Manager</p>
+              <p className="type-secondary text-[var(--muted)]">
                 {db.subjects.length} configured subject(s)
               </p>
             </div>
@@ -382,14 +382,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* 5. Reports */}
       <section className="space-y-2">
         <SectionHeader title="Reports" />
-        <div className="glass-card rounded-[20px] p-2">
+        <div className="glass-card rounded-[20px] p-4">
           <button
             type="button"
             onClick={() => {
               triggerHaptic('light');
               onOpenMasterSheet();
             }}
-            className="pressable flex min-h-[56px] w-full items-center justify-between gap-4 rounded-[16px] p-2 text-start hover:bg-[var(--surface-subtle)]"
+            className="pressable flex min-h-[48px] w-full items-center justify-between gap-3 rounded-[12px] p-1 text-start hover:bg-[var(--surface-subtle)]"
           >
             <div className="flex min-w-0 items-center gap-3">
               <div
@@ -399,11 +399,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <FileSpreadsheet className="h-5 w-5" />
               </div>
               <div className="min-w-0 space-y-1">
-                <p className="type-body font-semibold text-[var(--text)]">
-                  Master Institute Sheet (Excel View)
+                <p className="type-card text-[var(--text)]">
+                  Master Institute Sheet
                 </p>
-                <p className="type-label text-[var(--muted)]">
-                  All sheets in spreadsheet grid · Landscape PDF export
+                <p className="type-secondary text-[var(--muted)]">
+                  Excel-style grid view · A4 Landscape PDF export
                 </p>
               </div>
             </div>
@@ -416,7 +416,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <section className="space-y-2">
         <SectionHeader title="Backup & Data" />
         <div className="glass-card space-y-4 rounded-[20px] p-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
               onClick={handleCreateBackup}
