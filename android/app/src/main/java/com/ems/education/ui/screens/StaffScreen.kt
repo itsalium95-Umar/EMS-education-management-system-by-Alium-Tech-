@@ -13,19 +13,24 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.ems.education.model.*
 import com.ems.education.ui.components.*
 import com.ems.education.ui.theme.EmsRadius
 import com.ems.education.ui.theme.EmsSize
 import com.ems.education.ui.theme.EmsSpacing
+import com.ems.education.ui.theme.EmsType
 import com.ems.education.ui.theme.LocalGlassPalette
+import com.ems.education.ui.theme.LocalSpecularPhase
 import com.ems.education.ui.theme.crystalGlass
 
 @Composable
@@ -39,7 +44,9 @@ fun StaffScreen(
     onShowMessage: (String) -> Unit
 ) {
     val p = LocalGlassPalette.current
+    val specularPhase = LocalSpecularPhase.current
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     var search by remember { mutableStateOf("") }
     var showForm by remember { mutableStateOf(false) }
     var editingStaff by remember { mutableStateOf<StaffEntity?>(null) }
@@ -66,14 +73,24 @@ fun StaffScreen(
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = EmsSize.fabListBottomClearance + navBottomPad),
+            modifier = Modifier
+                .fillMaxSize()
+                .emsProgressiveFadeEdges(edgeColor = p.bg, topFade = 12.dp, bottomFade = 36.dp)
+                .emsRubberBandOverscroll(),
+            contentPadding = PaddingValues(
+                start = EmsSpacing.md,
+                end = EmsSpacing.md,
+                top = EmsSpacing.xs,
+                bottom = EmsSize.fabListBottomClearance + navBottomPad
+            ),
             verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
         ) {
             item {
-                EmsSearchField(
-                    value = search,
-                    onValueChange = { search = it },
+                EmsExpandingSearchHeader(
+                    title = "Faculty & Staff",
+                    subtitle = "${filtered.size} member(s)",
+                    query = search,
+                    onQueryChange = { search = it },
                     placeholder = "Search staff by name, role, or subject"
                 )
             }
@@ -98,7 +115,7 @@ fun StaffScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .crystalGlass(p, EmsRadius.lg)
+                            .crystalGlass(p, EmsRadius.lg, specularPhase = specularPhase)
                             .padding(EmsSpacing.md),
                         verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                     ) {
@@ -114,11 +131,11 @@ fun StaffScreen(
                             )
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = member.name,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = EmsType.Title,
                                     color = p.text,
                                     textAlign = TextAlign.Start,
                                     maxLines = 1,
@@ -128,7 +145,7 @@ fun StaffScreen(
                                     text = listOf(member.designation, member.subject)
                                         .filter { it.isNotBlank() }
                                         .joinToString(" · "),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = EmsType.Body,
                                     color = p.muted,
                                     textAlign = TextAlign.Start,
                                     maxLines = 1,
@@ -136,14 +153,21 @@ fun StaffScreen(
                                 )
                                 Text(
                                     text = "Salary: Rs ${member.monthlySalary}",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
                                     color = p.accent,
                                     textAlign = TextAlign.Start
                                 )
                             }
-                            TextButton(
+                            EmsSquashToggleChip(
+                                label = if (isPaid) "Paid ✓" else "Mark Paid",
+                                selected = isPaid,
+                                activeColor = p.good,
                                 onClick = {
                                     val nextStatus = if (isPaid) "Pending" else "Paid"
+                                    haptics.performHapticFeedback(
+                                        if (nextStatus == "Paid") HapticFeedbackType.LongPress
+                                        else HapticFeedbackType.TextHandleMove
+                                    )
                                     onUpsertPayroll(
                                         PayrollEntity(
                                             id = pay?.id ?: "${month}_${member.id}",
@@ -156,15 +180,8 @@ fun StaffScreen(
                                         )
                                     )
                                     onShowMessage("${member.name}: Salary marked $nextStatus")
-                                },
-                                contentPadding = PaddingValues(horizontal = EmsSpacing.xs, vertical = EmsSpacing.xxs),
-                                modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
-                            ) {
-                                EmsStatusLabel(
-                                    text = if (isPaid) "Paid" else "Mark Paid",
-                                    color = if (isPaid) p.good else p.warn
-                                )
-                            }
+                                }
+                            )
                         }
 
                         EmsDivider()
@@ -187,8 +204,8 @@ fun StaffScreen(
                                     modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                 ) {
                                     Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                                    Spacer(Modifier.width(EmsSpacing.xxs))
-                                    Text("Call", style = MaterialTheme.typography.labelMedium)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Call", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
                                 }
                             }
                             Spacer(Modifier.weight(1f))
@@ -198,15 +215,15 @@ fun StaffScreen(
                                 modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                             ) {
                                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                                Spacer(Modifier.width(EmsSpacing.xxs))
-                                Text("Edit", style = MaterialTheme.typography.labelMedium)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Edit", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
                             }
                             TextButton(
                                 onClick = { deleteCandidate = member },
                                 contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
                                 modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                             ) {
-                                Text("Delete", style = MaterialTheme.typography.labelMedium, color = p.bad)
+                                Text("Delete", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), color = p.bad)
                             }
                         }
                     }
@@ -215,14 +232,18 @@ fun StaffScreen(
         }
 
         FloatingActionButton(
-            onClick = { editingStaff = null; showForm = true },
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                editingStaff = null
+                showForm = true
+            },
             containerColor = p.accent,
             contentColor = p.accentInk,
             shape = RoundedCornerShape(EmsRadius.md),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(bottom = EmsSize.fabBottomOffset)
+                .padding(end = EmsSpacing.md, bottom = EmsSize.fabBottomOffset)
         ) {
             Icon(Icons.Rounded.Add, contentDescription = "Add Staff")
         }
@@ -243,6 +264,7 @@ fun StaffScreen(
             onConfirm = {
                 attemptedSubmit = true
                 if (name.isBlank() || designation.isBlank()) return@EmsFormDialog
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onUpsertStaff(
                     StaffEntity(
                         id = editingStaff?.id ?: AcademicLevels.newId("stf"),
@@ -316,8 +338,10 @@ fun StaffScreen(
     deleteCandidate?.let { member ->
         EmsConfirmDialog(
             title = "Remove Staff Member?",
-            message = "Delete ${member.name} and their payroll records from this device?",
-            confirmLabel = "Delete",
+            message = "Hold below to permanently delete ${member.name} and their payroll records from this device.",
+            confirmLabel = "Delete Staff",
+            destructive = true,
+            requireHold = true,
             onDismiss = { deleteCandidate = null },
             onConfirm = {
                 onDeleteStaff(member.id)

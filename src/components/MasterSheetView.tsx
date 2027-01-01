@@ -38,6 +38,7 @@ interface MasterSheetViewProps {
   db: EMSDatabase;
   onClose: () => void;
   onPreviewPdf: (pdf: GeneratedPdf) => void;
+  onNotifyIsland?: (runningLabel: string, completedLabel: string) => void;
 }
 
 interface GridColumn {
@@ -76,6 +77,7 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
   db,
   onClose,
   onPreviewPdf,
+  onNotifyIsland,
 }) => {
   const [activeTab, setActiveTab] = useState<SheetTab>('overview');
   const [searchQuery, setSearchQuery] = useState('');
@@ -729,6 +731,7 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
     setExportMenuOpen(false);
     const tabLabel = SHEET_TABS.find((t) => t.id === activeTab)?.label || 'Sheet';
     const scopeLabel = selectedClass === 'ALL' ? 'All Classes' : selectedClass;
+    onNotifyIsland?.(`Exporting ${tabLabel} PDF…`, `${tabLabel} PDF ready`);
     const pdf = generateLandscapeMasterReportPdf({
       branding: db.settings.branding,
       reportTitle: `${tabLabel} — Master Sheet`,
@@ -742,6 +745,7 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
   const handleExportCompleteReport = () => {
     setExportMenuOpen(false);
     const scopeLabel = selectedClass === 'ALL' ? 'All Classes' : selectedClass;
+    onNotifyIsland?.('Building Master Report PDF…', 'Complete Report PDF ready');
     const allSections: PdfTableSection[] = [
       ...buildSectionForTab('overview'),
       ...buildSectionForTab('students'),
@@ -814,7 +818,7 @@ export const MasterSheetView: React.FC<MasterSheetViewProps> = ({
             </button>
 
             {exportMenuOpen && (
-              <div className="glass-strong absolute right-0 top-12 z-50 w-72 overflow-hidden rounded-[16px] p-1.5 shadow-2xl">
+              <div className="glass-strong origin-menu-surface-right absolute right-0 top-12 z-50 w-72 overflow-hidden rounded-[16px] p-1.5 shadow-2xl">
                 <button
                   type="button"
                   onClick={handleExportCurrentSheet}

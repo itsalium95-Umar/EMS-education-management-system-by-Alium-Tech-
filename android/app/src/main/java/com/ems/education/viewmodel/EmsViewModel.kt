@@ -5,11 +5,11 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ems.education.backup.EmsBackupManager
-import com.ems.education.data.DemoDataSeeder
 import com.ems.education.data.EmsDatabase
 import com.ems.education.data.SettingsDataStore
 import com.ems.education.model.*
 import com.ems.education.notifications.EmsNotificationWorker
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -19,6 +19,12 @@ data class OfflineAlert(
     val detail: String,
     val tabIndex: Int
 )
+
+sealed interface DynamicIslandTask {
+    data object Idle : DynamicIslandTask
+    data class Running(val label: String) : DynamicIslandTask
+    data class Completed(val label: String, val isError: Boolean = false) : DynamicIslandTask
+}
 
 class EmsViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = EmsDatabase.getInstance(application).emsDao()
@@ -40,6 +46,9 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+
+    private val _islandTask = MutableStateFlow<DynamicIslandTask>(DynamicIslandTask.Idle)
+    val islandTask: StateFlow<DynamicIslandTask> = _islandTask.asStateFlow()
 
     private data class AlertSnapshotA(
         val students: List<StudentEntity>,
@@ -95,31 +104,61 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
         runCatching {
             EmsNotificationWorker.schedulePeriodic(application)
         }
+        // Zero demo data on launch: never auto-seed sample students.
+    }
+
+    fun showBanner(message: String) {
+        _statusBanner.value = message
+    }
+
+    fun clearBanner() {
+        _statusBanner.value = null
+    }
+
+    fun notifyIslandEvent(runningLabel: String? = null, completedLabel: String? = null, isError: Boolean = false) {
         viewModelScope.launch {
-            runCatching {
-                val seeded = settings.demoSeededFlow.first()
-                if (!seeded) {
-                    if (dao.getAllStudents().isEmpty()) {
-                        dao.insertAllStudents(DemoDataSeeder.buildDemoStudents())
-                    }
-                    settings.setDemoSeeded(true)
+            if (!runningLabel.isNullOrBlank()) {
+                _islandTask.value = DynamicIslandTask.Running(runningLabel)
+                delay(420)
+            }
+            if (!completedLabel.isNullOrBlank()) {
+                _islandTask.value = DynamicIslandTask.Completed(completedLabel, isError)
+                delay(2200)
+                if (_islandTask.value is DynamicIslandTask.Completed) {
+                    _islandTask.value = DynamicIslandTask.Idle
                 }
+            } else {
+                _islandTask.value = DynamicIslandTask.Idle
             }
         }
     }
 
-    fun showBanner(message: String) { _statusBanner.value = message }
-    fun clearBanner() { _statusBanner.value = null }
+    fun startIslandTask(label: String) {
+        _islandTask.value = DynamicIslandTask.Running(label)
+    }
+
+    fun finishIslandTask(label: String, isError: Boolean = false) {
+        viewModelScope.launch {
+            _islandTask.value = DynamicIslandTask.Completed(label, isError)
+            delay(2200)
+            if (_islandTask.value is DynamicIslandTask.Completed) {
+                _islandTask.value = DynamicIslandTask.Idle
+            }
+        }
+    }
 
     fun setTheme(skin: ThemeSkin) {
         viewModelScope.launch { runCatching { settings.setTheme(skin) } }
     }
+
     fun setDefaultSystem(sys: EducationSystem) {
         viewModelScope.launch { runCatching { settings.setDefaultSystem(sys) } }
     }
+
     fun saveBranding(b: InstituteBranding) {
         viewModelScope.launch { runCatching { settings.setBranding(b) } }
     }
+
     fun saveNotifPrefs(p: NotificationPreferences) {
         viewModelScope.launch { runCatching { settings.setNotificationPrefs(p) } }
     }
@@ -129,6 +168,7 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { dao.upsertStudent(s) }.onFailure { _statusBanner.value = "Could not save student: ${it.message}" }
         }
     }
+
     fun deleteStudent(id: String) {
         viewModelScope.launch {
             runCatching {
@@ -145,6 +185,7 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { dao.upsertFee(fee) }.onFailure { _statusBanner.value = "Could not record fee: ${it.message}" }
         }
     }
+
     fun deleteFee(id: String) {
         viewModelScope.launch { runCatching { dao.deleteFeeById(id) } }
     }
@@ -154,6 +195,7 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { dao.upsertStaff(s) }.onFailure { _statusBanner.value = "Could not save staff: ${it.message}" }
         }
     }
+
     fun deleteStaff(id: String) {
         viewModelScope.launch {
             runCatching {
@@ -162,6 +204,7 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
     fun upsertPayroll(p: PayrollEntity) {
         viewModelScope.launch { runCatching { dao.upsertPayroll(p) } }
     }
@@ -169,9 +212,11 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
     fun upsertSubject(s: SubjectEntity) {
         viewModelScope.launch { runCatching { dao.upsertSubject(s) } }
     }
+
     fun upsertSubjectsBatch(items: List<SubjectEntity>) {
         viewModelScope.launch { runCatching { dao.insertAllSubjects(items) } }
     }
+
     fun deleteSubject(id: String) {
         viewModelScope.launch { runCatching { dao.deleteSubjectById(id) } }
     }
@@ -179,6 +224,7 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
     fun upsertSchedule(item: ExamScheduleEntity) {
         viewModelScope.launch { runCatching { dao.upsertSchedule(item) } }
     }
+
     fun deleteSchedule(id: String) {
         viewModelScope.launch { runCatching { dao.deleteScheduleById(id) } }
     }
@@ -186,9 +232,14 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
     fun setAttendance(record: AttendanceEntity) {
         viewModelScope.launch { runCatching { dao.upsertAttendance(record) } }
     }
+
     fun setAttendanceBatch(records: List<AttendanceEntity>) {
-        viewModelScope.launch { runCatching { dao.insertAllAttendance(records) } }
+        viewModelScope.launch {
+            runCatching { dao.insertAllAttendance(records) }
+                .onSuccess { finishIslandTask("Attendance Saved (${records.size})") }
+        }
     }
+
     fun deleteAttendanceForDateAndStudents(date: String, studentIds: List<String>) {
         viewModelScope.launch {
             runCatching {
@@ -198,6 +249,7 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
     fun saveReportCard(card: ReportCardEntity) {
         viewModelScope.launch {
             runCatching {
@@ -211,12 +263,14 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
             }.onFailure { _statusBanner.value = "Could not save report card: ${it.message}" }
         }
     }
+
     fun deleteReportCard(id: String) {
         viewModelScope.launch { runCatching { dao.deleteReportCardById(id) } }
     }
 
     fun exportBackup(uri: Uri) {
         viewModelScope.launch {
+            _islandTask.value = DynamicIslandTask.Running("Exporting Backup...")
             runCatching {
                 EmsBackupManager.exportToUri(
                     getApplication(), uri, dao,
@@ -224,49 +278,42 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }.onSuccess {
                 _statusBanner.value = "Backup exported successfully."
+                finishIslandTask("Backup Exported")
             }.onFailure {
                 _statusBanner.value = "Backup failed: ${it.message}"
+                finishIslandTask("Backup Failed", isError = true)
             }
         }
     }
 
     fun importBackup(uri: Uri) {
         viewModelScope.launch {
+            _islandTask.value = DynamicIslandTask.Running("Restoring Backup...")
             runCatching {
                 EmsBackupManager.importFromUri(getApplication(), uri, dao, settings)
             }.onSuccess { count ->
                 _statusBanner.value = "Backup restored ($count students)."
+                finishIslandTask("Restored $count Students")
             }.onFailure {
                 _statusBanner.value = "Restore failed: ${it.message}"
+                finishIslandTask("Restore Failed", isError = true)
             }
         }
     }
 
     fun resetAllData() {
         viewModelScope.launch {
+            _islandTask.value = DynamicIslandTask.Running("Clearing Data...")
             runCatching {
                 settings.setDemoSeeded(true)
                 dao.clearAllTablesData()
                 settings.setBranding(InstituteBranding())
             }.onSuccess {
                 _statusBanner.value = "All local data cleared."
+                finishIslandTask("Local Data Cleared")
             }.onFailure {
                 _statusBanner.value = "Reset failed: ${it.message}"
-            }
-        }
-    }
-
-    fun loadDemoStudents() {
-        viewModelScope.launch {
-            runCatching {
-                val demos = DemoDataSeeder.buildDemoStudents()
-                dao.insertAllStudents(demos)
-                settings.setDemoSeeded(true)
-                demos.size
-            }.onSuccess { count ->
-                _statusBanner.value = "Loaded $count sample students across all classes."
-            }.onFailure {
-                _statusBanner.value = "Could not load sample students: ${it.message}"
+                finishIslandTask("Reset Failed", isError = true)
             }
         }
     }
@@ -278,6 +325,7 @@ class EmsViewModel(application: Application) : AndroidViewModel(application) {
                 dao.removeDemoStudentsData()
             }.onSuccess {
                 _statusBanner.value = "Sample students removed."
+                finishIslandTask("Sample Data Cleared")
             }.onFailure {
                 _statusBanner.value = "Could not remove sample students: ${it.message}"
             }

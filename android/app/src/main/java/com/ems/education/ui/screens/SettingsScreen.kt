@@ -20,7 +20,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -29,7 +31,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ems.education.model.*
 import com.ems.education.ui.components.*
 import com.ems.education.ui.theme.*
@@ -52,18 +53,20 @@ fun SettingsScreen(
     onOpenMasterSheet: () -> Unit,
     onCreateBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
-    onLoadDemoStudents: () -> Unit,
     onRemoveDemoStudents: () -> Unit,
     onResetAll: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val p = LocalGlassPalette.current
+    val specularPhase = LocalSpecularPhase.current
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
 
     var instName by remember(branding.name) { mutableStateOf(branding.name) }
     var instTag by remember(branding.tagline) { mutableStateOf(branding.tagline) }
     var instPhone by remember(branding.phone) { mutableStateOf(branding.phone) }
     var instAddr by remember(branding.address) { mutableStateOf(branding.address) }
+    var showRestoreConfirm by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -83,10 +86,21 @@ fun SettingsScreen(
     }
 
     val navBottomPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val primaryThemes = remember {
+        listOf(ThemeSkin.AMOLED, ThemeSkin.NAVY, ThemeSkin.DAYLIGHT, ThemeSkin.EMERALD)
+    }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance + navBottomPad),
+        modifier = Modifier
+            .fillMaxSize()
+            .emsProgressiveFadeEdges(edgeColor = p.bg, topFade = 12.dp, bottomFade = 36.dp)
+            .emsRubberBandOverscroll(),
+        contentPadding = PaddingValues(
+            start = EmsSpacing.md,
+            end = EmsSpacing.md,
+            top = EmsSpacing.xs,
+            bottom = EmsSize.bottomDockClearance + navBottomPad
+        ),
         verticalArrangement = Arrangement.spacedBy(EmsSpacing.md)
     ) {
         // Appearance
@@ -96,13 +110,13 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .crystalGlass(p, EmsRadius.lg)
+                        .crystalGlass(p, EmsRadius.lg, specularPhase = specularPhase)
                         .padding(EmsSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
-                    ThemeSkin.entries.chunked(2).forEach { row ->
+                    primaryThemes.chunked(2).forEach { row ->
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
+                            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             row.forEach { skin ->
@@ -111,7 +125,7 @@ fun SettingsScreen(
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 76.dp)
+                                        .defaultMinSize(minHeight = 80.dp)
                                         .clip(RoundedCornerShape(EmsRadius.md))
                                         .background(if (active) p.accentContainer else p.surfaceSubtle)
                                         .border(
@@ -119,7 +133,10 @@ fun SettingsScreen(
                                             color = if (active) p.accent else p.borderSubtle,
                                             shape = RoundedCornerShape(EmsRadius.md)
                                         )
-                                        .clickable(role = Role.RadioButton) { onSelectTheme(skin) }
+                                        .clickable(role = Role.RadioButton) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSelectTheme(skin)
+                                        }
                                         .padding(EmsSpacing.sm),
                                     verticalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -130,16 +147,16 @@ fun SettingsScreen(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(14.dp)
+                                                .size(16.dp)
                                                 .clip(CircleShape)
                                                 .background(skinPal.bg)
                                                 .border(EmsSize.borderThin, p.border, CircleShape)
                                         )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             listOf(skinPal.accent, skinPal.tone2, skinPal.tone3).forEach { tone ->
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(10.dp)
+                                                        .size(8.dp)
                                                         .clip(CircleShape)
                                                         .background(tone)
                                                 )
@@ -149,11 +166,7 @@ fun SettingsScreen(
                                     Spacer(Modifier.height(EmsSpacing.xs))
                                     Text(
                                         text = skin.label,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontSize = 12.sp,
-                                            lineHeight = 15.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
+                                        style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
                                         color = p.text,
                                         textAlign = TextAlign.Start,
                                         maxLines = 2,
@@ -174,7 +187,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .crystalGlass(p, EmsRadius.lg)
+                        .crystalGlass(p, EmsRadius.lg, specularPhase = specularPhase)
                         .padding(EmsSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
@@ -191,32 +204,32 @@ fun SettingsScreen(
                         )
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = "Institute Logo",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = EmsType.Title,
                                 color = p.text,
                                 textAlign = TextAlign.Start
                             )
                             Text(
-                                text = "Shown on top bar, PDF receipts, and report cards.",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "Shown on hero banner, PDF receipts, and report cards.",
+                                style = EmsType.Body,
                                 color = p.muted,
                                 textAlign = TextAlign.Start
                             )
                         }
                         OutlinedButton(
                             onClick = { logoPicker.launch("image/*") },
-                            shape = RoundedCornerShape(EmsRadius.sm),
+                            shape = RoundedCornerShape(EmsRadius.xs),
                             contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
                             modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                         ) {
                             Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                            Spacer(Modifier.width(EmsSpacing.xxs))
+                            Spacer(Modifier.width(4.dp))
                             Text(
                                 text = if (branding.logoPath.isBlank()) "Upload" else "Change",
-                                style = MaterialTheme.typography.labelMedium
+                                style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold)
                             )
                         }
                     }
@@ -261,6 +274,7 @@ fun SettingsScreen(
                     )
                     Button(
                         onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             onSaveBranding(
                                 branding.copy(
                                     name = instName.trim().ifBlank { "EMS" },
@@ -274,7 +288,7 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(EmsRadius.md),
                         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = EmsSize.buttonHeight)
                     ) {
-                        Text("Save Profile", style = MaterialTheme.typography.labelLarge)
+                        Text("Save Profile", style = EmsType.Label.copy(fontWeight = FontWeight.Bold))
                     }
                 }
             }
@@ -287,7 +301,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .crystalGlass(p, EmsRadius.lg)
+                        .crystalGlass(p, EmsRadius.lg, specularPhase = specularPhase)
                         .padding(EmsSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
@@ -305,15 +319,18 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(EmsRadius.sm))
-                            .clickable(role = Role.Button, onClick = onOpenSubjectsManager)
+                            .clip(RoundedCornerShape(EmsRadius.xs))
+                            .clickable(role = Role.Button) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenSubjectsManager()
+                            }
                             .padding(vertical = EmsSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Subjects Manager", style = MaterialTheme.typography.titleSmall, color = p.text)
-                            Text("$subjectCount configured subject(s)", style = MaterialTheme.typography.bodySmall, color = p.muted)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Subjects Manager", style = EmsType.Title, color = p.text)
+                            Text("$subjectCount configured subject(s)", style = EmsType.Body, color = p.muted)
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -326,14 +343,14 @@ fun SettingsScreen(
             }
         }
 
-        // Notifications
+        // Notifications with Water-Drop Squash & Stretch Switches
         item {
             Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
                 EmsSectionHeader(title = "Notifications")
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .crystalGlass(p, EmsRadius.lg)
+                        .crystalGlass(p, EmsRadius.lg, specularPhase = specularPhase)
                         .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs)
                 ) {
                     NotifToggleRow("Fee due reminders", notifPrefs.feeDueEnabled) {
@@ -362,14 +379,17 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .crystalGlass(p, EmsRadius.lg)
+                        .crystalGlass(p, EmsRadius.lg, specularPhase = specularPhase)
                         .padding(EmsSpacing.md)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(EmsRadius.sm))
-                            .clickable(role = Role.Button, onClick = onOpenMasterSheet)
+                            .clip(RoundedCornerShape(EmsRadius.xs))
+                            .clickable(role = Role.Button) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenMasterSheet()
+                            }
                             .padding(vertical = EmsSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
@@ -382,16 +402,16 @@ fun SettingsScreen(
                         )
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Master Institute Sheet (Excel View)",
-                                style = MaterialTheme.typography.titleSmall,
+                                text = "Master Institute Sheet",
+                                style = EmsType.Title,
                                 color = p.text
                             )
                             Text(
-                                text = "Spreadsheet view of all data & Landscape PDF export",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "Excel-style grid view & A4 Landscape PDF export",
+                                style = EmsType.Body,
                                 color = p.muted
                             )
                         }
@@ -406,14 +426,14 @@ fun SettingsScreen(
             }
         }
 
-        // Backup & Data
+        // Backup & Data with Hold-to-Confirm Protection
         item {
             Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
                 EmsSectionHeader(title = "Backup & Data")
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .crystalGlass(p, EmsRadius.lg)
+                        .crystalGlass(p, EmsRadius.lg, specularPhase = specularPhase)
                         .padding(EmsSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                 ) {
@@ -422,37 +442,45 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Button(
-                            onClick = onCreateBackup,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onCreateBackup()
+                            },
                             shape = RoundedCornerShape(EmsRadius.md),
                             contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
                         ) {
-                            Text("Export Backup", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Export Backup", style = EmsType.Label.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         OutlinedButton(
-                            onClick = onRestoreBackup,
+                            onClick = { showRestoreConfirm = true },
                             shape = RoundedCornerShape(EmsRadius.md),
                             contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
                         ) {
-                            Text("Restore Backup", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Restore Backup", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    OutlinedButton(
-                        onClick = if (demoCount > 0) onRemoveDemoStudents else onLoadDemoStudents,
-                        shape = RoundedCornerShape(EmsRadius.md),
-                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
-                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = EmsSize.compactButtonHeight)
-                    ) {
-                        Text(
-                            text = if (demoCount > 0) "Remove Sample Students ($demoCount)" else "Load 50 Sample Students",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (demoCount > 0) p.bad else p.accent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+
+                    if (demoCount > 0) {
+                        OutlinedButton(
+                            onClick = onRemoveDemoStudents,
+                            shape = RoundedCornerShape(EmsRadius.md),
+                            contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                        ) {
+                            Text(
+                                text = "Remove Legacy Sample Students ($demoCount)",
+                                style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
+                                color = p.bad,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
+
                     EmsDivider()
+
                     TextButton(
                         onClick = { showResetConfirm = true },
                         modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
@@ -466,7 +494,7 @@ fun SettingsScreen(
                         Spacer(Modifier.width(EmsSpacing.xs))
                         Text(
                             text = "Reset All Data",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = EmsType.Label.copy(fontWeight = FontWeight.Bold),
                             color = p.bad
                         )
                     }
@@ -475,11 +503,28 @@ fun SettingsScreen(
         }
     }
 
+    if (showRestoreConfirm) {
+        EmsConfirmDialog(
+            title = "Restore From Backup?",
+            message = "Restoring replaces current local students, staff, fees, attendance, and exam data with your backup file. Hold below to choose a backup JSON.",
+            confirmLabel = "Select Backup File",
+            destructive = false,
+            requireHold = true,
+            onDismiss = { showRestoreConfirm = false },
+            onConfirm = {
+                showRestoreConfirm = false
+                onRestoreBackup()
+            }
+        )
+    }
+
     if (showResetConfirm) {
         EmsConfirmDialog(
             title = "Reset All Data?",
-            message = "This permanently deletes all students, staff, fees, attendance, and exam records on this device.",
-            confirmLabel = "Confirm Reset",
+            message = "Hold below to permanently erase all students, staff, fees, attendance, and exam records on this device.",
+            confirmLabel = "Reset Everything",
+            destructive = true,
+            requireHold = true,
             onDismiss = { showResetConfirm = false },
             onConfirm = {
                 showResetConfirm = false
@@ -496,17 +541,17 @@ private fun NotifToggleRow(label: String, checked: Boolean, onToggle: (Boolean) 
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = EmsSize.minTouchTarget)
-            .padding(vertical = EmsSpacing.xxs),
+            .padding(vertical = EmsSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = EmsType.Body,
             color = p.text,
             textAlign = TextAlign.Start,
             modifier = Modifier.weight(1f)
         )
-        Switch(checked = checked, onCheckedChange = onToggle)
+        EmsSquashSwitch(checked = checked, onCheckedChange = onToggle)
     }
 }

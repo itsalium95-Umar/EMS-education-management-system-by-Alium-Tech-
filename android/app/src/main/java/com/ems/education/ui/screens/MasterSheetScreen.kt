@@ -77,7 +77,8 @@ fun MasterSheetScreen(
     reportCards: List<ReportCardEntity>,
     branding: InstituteBranding,
     onClose: () -> Unit,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    onNotifyIsland: (String?, String?) -> Unit = { _, _ -> }
 ) {
     BackHandler { onClose() }
 
@@ -280,6 +281,7 @@ fun MasterSheetScreen(
                             leadingIcon = { Icon(Icons.Rounded.TableChart, contentDescription = null) },
                             onClick = {
                                 showExportMenu = false
+                                onNotifyIsland("Exporting ${activeTab.label} PDF...", "Sheet PDF Exported")
                                 runCatching {
                                     val sections = buildPdfSectionsForTab(
                                         tab = activeTab,
@@ -323,6 +325,7 @@ fun MasterSheetScreen(
                             leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
                             onClick = {
                                 showExportMenu = false
+                                onNotifyIsland("Exporting Complete Report...", "Institute PDF Exported")
                                 runCatching {
                                     val allSections = MasterSheetTab.entries.flatMap { tab ->
                                         buildPdfSectionsForTab(

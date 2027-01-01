@@ -11,14 +11,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -30,10 +34,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -49,6 +53,7 @@ import com.ems.education.data.DemoDataSeeder
 import com.ems.education.model.AcademicLevels
 import com.ems.education.ui.components.EmsAvatar
 import com.ems.education.ui.components.EmsDivider
+import com.ems.education.ui.components.EmsDynamicIsland
 import com.ems.education.ui.components.EmsFormDialog
 import com.ems.education.ui.screens.*
 import com.ems.education.ui.theme.*
@@ -74,6 +79,7 @@ class MainActivity : ComponentActivity() {
             val reportCards by vm.reportCards.collectAsState()
             val alerts by vm.alerts.collectAsState()
             val statusBanner by vm.statusBanner.collectAsState()
+            val islandTask by vm.islandTask.collectAsState()
 
             val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
             LaunchedEffect(Unit) {
@@ -107,7 +113,10 @@ class MainActivity : ComponentActivity() {
 
             EmsLiquidGlassTheme(skin = skin) {
                 val p = LocalGlassPalette.current
+                val specularPhase = LocalSpecularPhase.current
+                val haptics = LocalHapticFeedback.current
                 val view = LocalView.current
+
                 SideEffect {
                     runCatching {
                         val controller = WindowCompat.getInsetsController(window, view)
@@ -116,99 +125,130 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val today = remember { AcademicLevels.todayIso() }
+                val activePeriodText = remember(schedule, today) {
+                    schedule
+                        .firstOrNull { it.date == today && it.status == "Scheduled" }
+                        ?.let { "Today: ${it.subjectName} · ${it.time}" }
+                }
+
                 val density = LocalDensity.current
                 val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
                 Box(modifier = Modifier.fillMaxSize().background(p.bg)) {
-                    // Restrained ambient depth washes
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(p.bgGlowTopLeft, Color.Transparent),
-                                center = Offset(size.width * 0.2f, 0f),
-                                radius = size.width * 0.8f
-                            )
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(p.bgGlowTopRight, Color.Transparent),
-                                center = Offset(size.width * 0.88f, size.height * 0.14f),
-                                radius = size.width * 0.68f
-                            )
-                        )
-                    }
+                    // Ambient light backdrop (pure gradient washes, zero blur)
+                    AmbientLightBackdrop(palette = p)
 
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .statusBarsPadding()
                             .imePadding()
-                            .padding(horizontal = EmsSpacing.md)
                     ) {
-                        Spacer(Modifier.height(EmsSpacing.sm))
-
-                        // Clean Minimal Top Header
-                        Row(
+                        // Full-Bleed Institution Hero Header extending smoothly beneath status bar
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .crystalGlass(p, EmsRadius.lg, strong = true)
-                                .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.sm),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
-                        ) {
-                            EmsAvatar(
-                                name = branding.name,
-                                imagePath = branding.logoPath,
-                                size = EmsSize.avatarSm,
-                                isLogo = true,
-                                useDefaultBrandLogo = branding.name.isBlank() ||
-                                    branding.name.trim().equals("EMS", ignoreCase = true)
-                            )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = branding.name.ifBlank { "EMS" },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = p.text,
-                                    textAlign = TextAlign.Start,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(p.heroStart, p.heroEnd)
+                                    )
                                 )
-                                Text(
-                                    text = branding.tagline.ifBlank { "Education Management System" },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = p.muted,
-                                    textAlign = TextAlign.Start,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                .statusBarsPadding()
+                                .padding(
+                                    start = EmsSpacing.md,
+                                    end = EmsSpacing.md,
+                                    top = EmsSpacing.xs,
+                                    bottom = EmsSpacing.xs
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
+                        ) {
+                            // Centered Dynamic Island Morph Pill
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                EmsDynamicIsland(
+                                    task = islandTask,
+                                    activePeriodText = activePeriodText,
+                                    onClickActivePeriod = {
+                                        academicsSubTab = 0
+                                        activeTab = 3
+                                    }
                                 )
                             }
 
-                            Box(
+                            // Layered Translucent Glass Institute Brand Bar
+                            Row(
                                 modifier = Modifier
-                                    .size(EmsSize.avatarSm)
-                                    .clip(RoundedCornerShape(EmsRadius.sm))
-                                    .background(p.surfaceSubtle)
-                                    .clickable(role = Role.Button) { showNotifications = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Notifications,
-                                    contentDescription = "Notifications",
-                                    tint = p.text,
-                                    modifier = Modifier.size(EmsSize.iconMd)
-                                )
-                                if (alerts.isNotEmpty()) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(EmsSpacing.xs)
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(p.accent)
+                                    .fillMaxWidth()
+                                    .crystalGlass(
+                                        palette = p,
+                                        cornerRadius = EmsRadius.lg,
+                                        strong = true,
+                                        specularPhase = specularPhase
                                     )
+                                    .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
+                            ) {
+                                EmsAvatar(
+                                    name = branding.name,
+                                    imagePath = branding.logoPath,
+                                    size = EmsSize.avatarSm,
+                                    isLogo = true,
+                                    useDefaultBrandLogo = branding.name.isBlank() ||
+                                        branding.name.trim().equals("EMS", ignoreCase = true)
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = branding.name.ifBlank { "EMS" },
+                                        style = EmsType.Title,
+                                        color = p.text,
+                                        textAlign = TextAlign.Start,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = branding.tagline.ifBlank { "Education Management System" },
+                                        style = EmsType.Label,
+                                        color = p.muted,
+                                        textAlign = TextAlign.Start,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .size(EmsSize.avatarSm)
+                                        .clip(RoundedCornerShape(EmsRadius.xs))
+                                        .background(p.surfaceSubtle)
+                                        .border(EmsSize.borderThin, p.borderSubtle, RoundedCornerShape(EmsRadius.xs))
+                                        .clickable(role = Role.Button) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            showNotifications = true
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Notifications,
+                                        contentDescription = "Notifications",
+                                        tint = p.text,
+                                        modifier = Modifier.size(EmsSize.iconMd)
+                                    )
+                                    if (alerts.isNotEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(EmsSpacing.xs)
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(p.accent)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -223,7 +263,7 @@ class MainActivity : ComponentActivity() {
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = EmsSpacing.xs),
+                                        .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
                                     shape = RoundedCornerShape(EmsRadius.md),
                                     color = p.glassStrong,
                                     border = BorderStroke(EmsSize.borderThin, p.border)
@@ -243,7 +283,7 @@ class MainActivity : ComponentActivity() {
                                         )
                                         Text(
                                             text = msg,
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = EmsType.Body,
                                             color = p.text,
                                             textAlign = TextAlign.Start,
                                             modifier = Modifier.weight(1f)
@@ -251,19 +291,17 @@ class MainActivity : ComponentActivity() {
                                         TextButton(
                                             onClick = vm::clearBanner,
                                             contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
-                                            modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                            modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                         ) {
-                                            Text("OK", style = MaterialTheme.typography.labelMedium)
+                                            Text("OK", style = EmsType.Label.copy(fontWeight = FontWeight.Bold))
                                         }
                                     }
                                 }
                             }
                         }
 
-                        Spacer(Modifier.height(EmsSpacing.sm))
-
-                        // Active Screen Content
-                        Box(modifier = Modifier.weight(1f)) {
+                        // Active Screen Content (full-width container; each screen handles 8pt padding + fade edges cleanly)
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             Crossfade(
                                 targetState = activeTab,
                                 animationSpec = tween(durationMillis = 160),
@@ -310,7 +348,10 @@ class MainActivity : ComponentActivity() {
                                         onAddFee = vm::addFee,
                                         onDeleteFee = vm::deleteFee,
                                         onRemoveDemoStudents = vm::removeDemoStudents,
-                                        onShowMessage = vm::showBanner
+                                        onShowMessage = vm::showBanner,
+                                        onNotifyIsland = { running, done ->
+                                            vm.notifyIslandEvent(runningLabel = running, completedLabel = done)
+                                        }
                                     )
                                     2 -> StaffScreen(
                                         staff = staff,
@@ -341,7 +382,10 @@ class MainActivity : ComponentActivity() {
                                         onClearAttendanceForDate = vm::deleteAttendanceForDateAndStudents,
                                         onSaveReportCard = vm::saveReportCard,
                                         onDeleteReportCard = vm::deleteReportCard,
-                                        onShowMessage = vm::showBanner
+                                        onShowMessage = vm::showBanner,
+                                        onNotifyIsland = { running, done ->
+                                            vm.notifyIslandEvent(runningLabel = running, completedLabel = done)
+                                        }
                                     )
                                     4 -> SettingsScreen(
                                         themeSkin = skin,
@@ -367,7 +411,6 @@ class MainActivity : ComponentActivity() {
                                         onRestoreBackup = {
                                             backupImportLauncher.launch(arrayOf("application/json", "*/*"))
                                         },
-                                        onLoadDemoStudents = vm::loadDemoStudents,
                                         onRemoveDemoStudents = vm::removeDemoStudents,
                                         onResetAll = vm::resetAllData,
                                         onShowMessage = vm::showBanner
@@ -377,7 +420,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // 5-Tab Bottom Navigation Dock (auto-hides when soft keyboard opens)
+                    // 5-Tab Crystal-Clear Sliding Liquid Glass Pill Bottom Navigation Dock
                     AnimatedVisibility(
                         visible = !imeVisible,
                         enter = fadeIn(tween(150)) + slideInVertically { it },
@@ -391,59 +434,96 @@ class MainActivity : ComponentActivity() {
                             stringResource(R.string.nav_academics) to Icons.Rounded.MenuBook,
                             stringResource(R.string.nav_settings) to Icons.Rounded.Settings
                         )
-                        Surface(
+                        Box(
                             modifier = Modifier
                                 .navigationBarsPadding()
-                                .padding(horizontal = EmsSpacing.sm, vertical = EmsSpacing.xs)
-                                .fillMaxWidth(),
-                            shape = RoundedCornerShape(EmsRadius.lg),
-                            color = p.dockBg,
-                            border = BorderStroke(EmsSize.borderThin, p.border)
+                                .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs)
+                                .fillMaxWidth()
+                                .crystalGlassDock(
+                                    palette = p,
+                                    cornerRadius = EmsRadius.lg,
+                                    specularPhase = specularPhase
+                                )
                         ) {
-                            Row(
+                            BoxWithConstraints(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(EmsSpacing.xxs),
-                                horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
+                                    .padding(EmsSpacing.xs)
                             ) {
-                                tabs.forEachIndexed { idx, (label, icon) ->
-                                    val selected = activeTab == idx
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .defaultMinSize(minHeight = 56.dp)
-                                            .then(
-                                                if (selected) Modifier.toneGradientSurface(p, EmsRadius.md)
-                                                else Modifier.clip(RoundedCornerShape(EmsRadius.md))
-                                            )
-                                            .clickable(role = Role.Tab) {
-                                                activeTab = idx
-                                                if (idx == 1) studentsFeeMode = false
-                                            }
-                                            .padding(vertical = EmsSpacing.xs, horizontal = 2.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = label,
-                                            tint = if (selected) p.accentInk else p.muted,
-                                            modifier = Modifier.size(EmsSize.iconMd)
+                                val tabCount = tabs.size.coerceAtLeast(1)
+                                val tabWidth = (maxWidth / tabCount).coerceAtLeast(0.dp)
+                                val pillX by animateDpAsState(
+                                    targetValue = tabWidth * activeTab,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.74f,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    ),
+                                    label = "liquid_nav_pill"
+                                )
+
+                                // Gliding Crystal-Clear Liquid Glass Active Pill
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = pillX)
+                                        .width(tabWidth)
+                                        .height(56.dp)
+                                        .crystalGlassPill(
+                                            palette = p,
+                                            cornerRadius = EmsRadius.md,
+                                            specularPhase = specularPhase
                                         )
-                                        Spacer(Modifier.height(EmsSpacing.xxs))
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 10.5.sp,
-                                                lineHeight = 13.sp,
-                                                letterSpacing = (-0.1).sp,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                )
+
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    tabs.forEachIndexed { idx, (label, icon) ->
+                                        val selected = activeTab == idx
+                                        val iconScale by animateFloatAsState(
+                                            targetValue = if (selected) 1.12f else 0.96f,
+                                            animationSpec = spring(
+                                                dampingRatio = 0.62f,
+                                                stiffness = Spring.StiffnessMedium
                                             ),
-                                            color = if (selected) p.accentInk else p.muted,
-                                            softWrap = false,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            label = "nav_icon_scale_$idx"
                                         )
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(56.dp)
+                                                .clip(RoundedCornerShape(EmsRadius.md))
+                                                .clickable(role = Role.Tab) {
+                                                    if (activeTab != idx) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
+                                                    activeTab = idx
+                                                    if (idx == 1) studentsFeeMode = false
+                                                }
+                                                .padding(horizontal = EmsSpacing.xs / 2),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = icon,
+                                                contentDescription = label,
+                                                tint = if (selected) p.accent else p.muted,
+                                                modifier = Modifier
+                                                    .size(EmsSize.iconMd)
+                                                    .graphicsLayer {
+                                                        scaleX = iconScale
+                                                        scaleY = iconScale
+                                                    }
+                                            )
+                                            Spacer(Modifier.height(EmsSpacing.xs / 2))
+                                            Text(
+                                                text = label,
+                                                style = EmsType.Label.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                color = if (selected) p.text else p.muted,
+                                                softWrap = false,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -475,7 +555,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                     Text(
                                         text = "No pending alerts right now.",
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        style = EmsType.Body,
                                         color = p.muted,
                                         textAlign = TextAlign.Start
                                     )
@@ -485,23 +565,24 @@ class MainActivity : ComponentActivity() {
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(EmsRadius.sm))
+                                            .clip(RoundedCornerShape(EmsRadius.xs))
                                             .clickable {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 activeTab = alert.tabIndex
                                                 showNotifications = false
                                             }
                                             .padding(vertical = EmsSpacing.xs, horizontal = EmsSpacing.xs),
-                                        verticalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
                                             text = alert.title,
-                                            style = MaterialTheme.typography.titleSmall,
+                                            style = EmsType.Title,
                                             color = p.text,
                                             textAlign = TextAlign.Start
                                         )
                                         Text(
                                             text = alert.detail,
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = EmsType.Body,
                                             color = p.muted,
                                             textAlign = TextAlign.Start
                                         )
@@ -524,7 +605,10 @@ class MainActivity : ComponentActivity() {
                             reportCards = reportCards,
                             branding = branding,
                             onClose = { showMasterSheet = false },
-                            onShowMessage = vm::showBanner
+                            onShowMessage = vm::showBanner,
+                            onNotifyIsland = { running, done ->
+                                vm.notifyIslandEvent(runningLabel = running, completedLabel = done)
+                            }
                         )
                     }
                 }

@@ -21,7 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -37,7 +39,9 @@ import com.ems.education.ui.components.*
 import com.ems.education.ui.theme.EmsRadius
 import com.ems.education.ui.theme.EmsSize
 import com.ems.education.ui.theme.EmsSpacing
+import com.ems.education.ui.theme.EmsType
 import com.ems.education.ui.theme.LocalGlassPalette
+import com.ems.education.ui.theme.LocalSpecularPhase
 import com.ems.education.ui.theme.crystalGlass
 import org.json.JSONArray
 import org.json.JSONObject
@@ -76,10 +80,13 @@ fun AcademicsScreen(
     onClearAttendanceForDate: (String, List<String>) -> Unit,
     onSaveReportCard: (ReportCardEntity) -> Unit,
     onDeleteReportCard: (String) -> Unit,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    onNotifyIsland: (String?, String?) -> Unit = { _, _ -> }
 ) {
     val p = LocalGlassPalette.current
+    val specularPhase = LocalSpecularPhase.current
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val today = remember { AcademicLevels.todayIso() }
 
     var system by remember { mutableStateOf(defaultSystem) }
@@ -357,8 +364,16 @@ fun AcademicsScreen(
     val navBottomPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = EmsSize.bottomDockClearance + navBottomPad),
+        modifier = Modifier
+            .fillMaxSize()
+            .emsProgressiveFadeEdges(edgeColor = p.bg, topFade = 12.dp, bottomFade = 36.dp)
+            .emsRubberBandOverscroll(),
+        contentPadding = PaddingValues(
+            start = EmsSpacing.md,
+            end = EmsSpacing.md,
+            top = EmsSpacing.xs,
+            bottom = EmsSize.bottomDockClearance + navBottomPad
+        ),
         verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
     ) {
         // Sub-Tab Switcher (scrollable so "Attendance" never clips on narrower screens)
@@ -493,9 +508,11 @@ fun AcademicsScreen(
                             }
                         )
 
-                        EmsSearchField(
-                            value = paperSearch,
-                            onValueChange = { paperSearch = it },
+                        EmsExpandingSearchHeader(
+                            title = "Exam & Test Schedule",
+                            subtitle = "${visibleSchedule.size} paper(s)",
+                            query = paperSearch,
+                            onQueryChange = { paperSearch = it },
                             placeholder = "Search subject, class, exam title, or syllabus"
                         )
 
@@ -503,11 +520,14 @@ fun AcademicsScreen(
                             items(listOf("ALL") + PAPER_STATUSES) { st ->
                                 FilterChip(
                                     selected = paperStatusFilter == st,
-                                    onClick = { paperStatusFilter = st },
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        paperStatusFilter = st
+                                    },
                                     label = {
                                         Text(
                                             text = if (st == "ALL") "All" else st,
-                                            style = MaterialTheme.typography.labelMedium,
+                                            style = EmsType.Label,
                                             maxLines = 1
                                         )
                                     }
@@ -523,12 +543,14 @@ fun AcademicsScreen(
                                 contentPadding = PaddingValues(horizontal = EmsSpacing.sm)
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                                Spacer(Modifier.width(EmsSpacing.xxs))
-                                Text("Add Paper", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Add Paper", style = EmsType.Label.copy(fontWeight = FontWeight.Bold), maxLines = 1)
                             }
                             if (visibleSchedule.isNotEmpty()) {
                                 OutlinedButton(
                                     onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onNotifyIsland("Building Date Sheet...", "Date Sheet PDF Ready")
                                         runCatching {
                                             val lbl = if (paperAllClasses || isAllClasses) "All Classes" else "$classLevel ($groupName)"
                                             val pdf = EmsPdfGenerator.generateDateSheet(context, branding, visibleSchedule, lbl)
@@ -541,7 +563,7 @@ fun AcademicsScreen(
                                     shape = RoundedCornerShape(EmsRadius.md),
                                     contentPadding = PaddingValues(horizontal = EmsSpacing.sm)
                                 ) {
-                                    Text("Date Sheet", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                    Text("Date Sheet", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -875,6 +897,7 @@ fun AcademicsScreen(
                                 item {
                                     Button(
                                         onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                             onSetAttendanceBatch(
                                                 matchingStudents.map { stu ->
                                                     AttendanceEntity("${attDate}_${stu.id}", attDate, stu.id, "P")
@@ -882,11 +905,11 @@ fun AcademicsScreen(
                                             )
                                             onShowMessage("Marked all ${matchingStudents.size} student(s) Present on $attDate.")
                                         },
-                                        contentPadding = PaddingValues(horizontal = 14.dp),
-                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                                        shape = RoundedCornerShape(EmsRadius.xs),
                                         modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                     ) {
-                                        Text("All Present", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                                        Text("All Present", style = EmsType.Label.copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false)
                                     }
                                 }
                                 item {
@@ -896,6 +919,7 @@ fun AcademicsScreen(
                                             if (unmarked.isEmpty()) {
                                                 onShowMessage("All students already marked for $attDate.")
                                             } else {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 onSetAttendanceBatch(
                                                     unmarked.map { stu ->
                                                         AttendanceEntity("${attDate}_${stu.id}", attDate, stu.id, "P")
@@ -904,26 +928,28 @@ fun AcademicsScreen(
                                                 onShowMessage("Marked ${unmarked.size} unmarked student(s) Present.")
                                             }
                                         },
-                                        contentPadding = PaddingValues(horizontal = 14.dp),
-                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                                        shape = RoundedCornerShape(EmsRadius.xs),
                                         modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                     ) {
-                                        Text("Unmarked → P", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                                        Text("Unmarked → P", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
                                     }
                                 }
                                 item {
                                     OutlinedButton(
                                         onClick = { confirmClearAtt = true },
-                                        contentPadding = PaddingValues(horizontal = 14.dp),
-                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                                        shape = RoundedCornerShape(EmsRadius.xs),
                                         modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                     ) {
-                                        Text("Clear Day", style = MaterialTheme.typography.labelMedium, color = p.bad, maxLines = 1, softWrap = false)
+                                        Text("Clear Day", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), color = p.bad, maxLines = 1, softWrap = false)
                                     }
                                 }
                                 item {
                                     OutlinedButton(
                                         onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onNotifyIsland("Building Month PDF...", "Attendance PDF Ready")
                                             runCatching {
                                                 val scopeLabel = if (isAllClasses) "All Classes" else "$classLevel ($groupName)"
                                                 val pdf = EmsPdfGenerator.generateAttendanceReport(
@@ -939,13 +965,13 @@ fun AcademicsScreen(
                                                 onShowMessage("Could not generate Attendance Report PDF.")
                                             }
                                         },
-                                        contentPadding = PaddingValues(horizontal = 14.dp),
-                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
+                                        shape = RoundedCornerShape(EmsRadius.xs),
                                         modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                     ) {
                                         Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                                        Spacer(Modifier.width(EmsSpacing.xxs))
-                                        Text("Month PDF", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Month PDF", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
                                     }
                                 }
                                 item {
@@ -982,7 +1008,7 @@ fun AcademicsScreen(
                                             }
                                         },
                                         contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
-                                        shape = RoundedCornerShape(EmsRadius.sm),
+                                        shape = RoundedCornerShape(EmsRadius.xs),
                                         modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                     ) {
                                         Icon(Icons.Rounded.Share, contentDescription = "Share Attendance", modifier = Modifier.size(EmsSize.iconSm))
@@ -990,9 +1016,11 @@ fun AcademicsScreen(
                                 }
                             }
 
-                            EmsSearchField(
-                                value = attSearch,
-                                onValueChange = { attSearch = it },
+                            EmsExpandingSearchHeader(
+                                title = "Students List",
+                                subtitle = "${filteredAttendanceStudents.size} student(s)",
+                                query = attSearch,
+                                onQueryChange = { attSearch = it },
                                 placeholder = "Search student by name, roll #, or class"
                             )
                         }
@@ -1005,20 +1033,20 @@ fun AcademicsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .crystalGlass(p, EmsRadius.md)
+                                .crystalGlass(p, EmsRadius.md, specularPhase = specularPhase)
                                 .padding(EmsSpacing.sm),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                         ) {
                             EmsAvatar(name = stu.name, imagePath = stu.photoPath, size = EmsSize.avatarSm)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
                                 ) {
                                     Text(
                                         text = stu.name,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = EmsType.Title,
                                         color = p.text,
                                         textAlign = TextAlign.Start,
                                         maxLines = 1,
@@ -1029,13 +1057,13 @@ fun AcademicsScreen(
                                 }
                                 Text(
                                     text = "Roll #${stu.rollNo.ifBlank { "—" }} · $stuGrp",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = EmsType.Body,
                                     color = p.muted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf("P", "A", "L").forEach { code ->
                                     val selected = status == code
                                     val activeColor = when (code) {
@@ -1043,27 +1071,14 @@ fun AcademicsScreen(
                                         "A" -> p.bad
                                         else -> p.warn
                                     }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(EmsSize.compactButtonHeight)
-                                            .clip(RoundedCornerShape(EmsRadius.sm))
-                                            .background(if (selected) activeColor else p.surfaceSubtle)
-                                            .border(
-                                                width = EmsSize.borderThin,
-                                                color = if (selected) activeColor else p.borderSubtle,
-                                                shape = RoundedCornerShape(EmsRadius.sm)
-                                            )
-                                            .clickable(role = Role.RadioButton) {
-                                                onSetAttendance(AttendanceEntity("${attDate}_${stu.id}", attDate, stu.id, code))
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = code,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = if (selected) p.accentInk else p.text
-                                        )
-                                    }
+                                    EmsSquashToggleChip(
+                                        label = code,
+                                        selected = selected,
+                                        activeColor = activeColor,
+                                        onClick = {
+                                            onSetAttendance(AttendanceEntity("${attDate}_${stu.id}", attDate, stu.id, code))
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -1155,9 +1170,11 @@ fun AcademicsScreen(
                                 onSelect = { rcClassFilter = it }
                             )
 
-                            EmsSearchField(
-                                value = rcStudentSearch,
-                                onValueChange = { rcStudentSearch = it },
+                            EmsExpandingSearchHeader(
+                                title = "Select Student",
+                                subtitle = "${filteredRcStudents.size} student(s)",
+                                query = rcStudentSearch,
+                                onQueryChange = { rcStudentSearch = it },
                                 placeholder = "Search student by name, roll #, or class"
                             )
 
@@ -1300,26 +1317,16 @@ fun AcademicsScreen(
                                                 color = if (isFail) p.bad else p.good
                                             )
                                         }
-                                        Box(
-                                            modifier = Modifier
-                                                .height(40.dp)
-                                                .clip(RoundedCornerShape(EmsRadius.sm))
-                                                .background(if (isAbs) p.bad else p.surfaceSubtle)
-                                                .border(EmsSize.borderThin, if (isAbs) p.bad else p.borderSubtle, RoundedCornerShape(EmsRadius.sm))
-                                                .clickable(role = Role.Checkbox) {
-                                                    val nextAbs = !isAbs
-                                                    rcAbsentMap[sub.subjectId] = nextAbs
-                                                    if (nextAbs) rcScoreMap[sub.subjectId] = "0"
-                                                }
-                                                .padding(horizontal = EmsSpacing.xs),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = "AB",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = if (isAbs) p.accentInk else p.muted
-                                            )
-                                        }
+                                        EmsSquashToggleChip(
+                                            label = "AB",
+                                            selected = isAbs,
+                                            activeColor = p.bad,
+                                            onClick = {
+                                                val nextAbs = !isAbs
+                                                rcAbsentMap[sub.subjectId] = nextAbs
+                                                if (nextAbs) rcScoreMap[sub.subjectId] = "0"
+                                            }
+                                        )
                                         OutlinedTextField(
                                             value = if (isAbs) "0" else curStr,
                                             enabled = !isAbs,
@@ -1366,9 +1373,11 @@ fun AcademicsScreen(
                                     )
                                 }
 
-                                Button(
-                                    onClick = {
-                                        val targetStu = st ?: return@Button
+                                EmsHoldToConfirmButton(
+                                    label = "Hold to Finalize & Share PDF",
+                                    destructive = false,
+                                    onConfirmed = {
+                                        val targetStu = st ?: return@EmsHoldToConfirmButton
                                         val arr = JSONArray().apply {
                                             rcActiveRows.forEach { sub ->
                                                 val isAbs = rcAbsentMap[sub.subjectId] == true
@@ -1397,19 +1406,14 @@ fun AcademicsScreen(
                                             createdAt = System.currentTimeMillis()
                                         )
                                         onSaveReportCard(card)
-                                        onShowMessage("Report card saved for ${targetStu.name}.")
+                                        onShowMessage("Report card finalized for ${targetStu.name}.")
+                                        onNotifyIsland("Building Report Card...", "Report Card Finalized")
                                         runCatching {
                                             val pdf = EmsPdfGenerator.generateReportCard(context, branding, targetStu, card, attendance)
                                             EmsPdfGenerator.sharePdf(context, pdf, "${targetStu.name} Report Card")
                                         }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = EmsSize.buttonHeight),
-                                    shape = RoundedCornerShape(EmsRadius.md)
-                                ) {
-                                    Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                                    Spacer(Modifier.width(EmsSpacing.xs))
-                                    Text("Save & Share Report Card PDF", style = MaterialTheme.typography.labelLarge)
-                                }
+                                    }
+                                )
                             }
                         }
                     }
@@ -1522,6 +1526,7 @@ fun AcademicsScreen(
                                 }
                                 TextButton(
                                     onClick = {
+                                        onNotifyIsland("Building Report Card...", "Report Card PDF Ready")
                                         runCatching {
                                             val pdf = EmsPdfGenerator.generateReportCard(context, branding, st, rc, attendance)
                                             EmsPdfGenerator.openPdfPreview(context, pdf)
@@ -1530,9 +1535,9 @@ fun AcademicsScreen(
                                         }
                                     },
                                     contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
-                                    modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                    modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                 ) {
-                                    Text("PDF", style = MaterialTheme.typography.labelMedium)
+                                    Text("PDF", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
                                 }
                                 IconButton(
                                     onClick = { deleteReportCandidate = rc },
@@ -1578,9 +1583,11 @@ fun AcademicsScreen(
                             }
                         }
                         if (matchingSubjects.isNotEmpty()) {
-                            EmsSearchField(
-                                value = subjSearch,
-                                onValueChange = { subjSearch = it },
+                            EmsExpandingSearchHeader(
+                                title = "Configured Subjects",
+                                subtitle = "${visibleSubjects.size} subject(s)",
+                                query = subjSearch,
+                                onQueryChange = { subjSearch = it },
                                 placeholder = "Search subject, class, or stream"
                             )
                         }
@@ -2080,6 +2087,7 @@ fun AcademicsScreen(
                     onUpsertSchedule(paper.copy(status = "Completed"))
                 }
                 onShowMessage("Marks saved for ${results.size} student(s).")
+                onNotifyIsland("Building Result Sheet...", "Result PDF Ready")
                 marksEntryPaper = null
                 runCatching {
                     val pdf = EmsPdfGenerator.generateTestResultSheet(context, branding, paper, results)
@@ -2142,26 +2150,16 @@ fun AcademicsScreen(
                                 }
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .height(40.dp)
-                                .clip(RoundedCornerShape(EmsRadius.sm))
-                                .background(if (isAbs) p.warn else p.surfaceSubtle)
-                                .border(EmsSize.borderThin, if (isAbs) p.warn else p.borderSubtle, RoundedCornerShape(EmsRadius.sm))
-                                .clickable(role = Role.Checkbox) {
-                                    val nextAbs = !isAbs
-                                    absentMap[st.id] = nextAbs
-                                    if (nextAbs) scoreMap[st.id] = "0"
-                                }
-                                .padding(horizontal = EmsSpacing.xs),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "AB",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (isAbs) p.accentInk else p.muted
-                            )
-                        }
+                        EmsSquashToggleChip(
+                            label = "AB",
+                            selected = isAbs,
+                            activeColor = p.warn,
+                            onClick = {
+                                val nextAbs = !isAbs
+                                absentMap[st.id] = nextAbs
+                                if (nextAbs) scoreMap[st.id] = "0"
+                            }
+                        )
                         OutlinedTextField(
                             value = if (isAbs) "0" else curStr,
                             enabled = !isAbs,
@@ -2189,8 +2187,10 @@ fun AcademicsScreen(
     if (confirmClearAtt) {
         EmsConfirmDialog(
             title = "Clear Day Attendance?",
-            message = "Remove marked attendance on $attDate for ${if (isAllClasses) "All Classes" else "$classLevel ($groupName)"}?",
+            message = "Hold below to remove marked attendance on $attDate for ${if (isAllClasses) "All Classes" else "$classLevel ($groupName)"}?",
             confirmLabel = "Clear Day",
+            destructive = true,
+            requireHold = true,
             onDismiss = { confirmClearAtt = false },
             onConfirm = {
                 onClearAttendanceForDate(attDate, matchingStudents.map { it.id })
@@ -2203,8 +2203,10 @@ fun AcademicsScreen(
     deletePaperCandidate?.let { paper ->
         EmsConfirmDialog(
             title = "Delete Paper?",
-            message = "Remove ${paper.subjectName} (${paper.title}) from the schedule?",
-            confirmLabel = "Delete",
+            message = "Hold below to remove ${paper.subjectName} (${paper.title}) from the schedule.",
+            confirmLabel = "Delete Paper",
+            destructive = true,
+            requireHold = true,
             onDismiss = { deletePaperCandidate = null },
             onConfirm = {
                 onDeleteSchedule(paper.id)
@@ -2217,8 +2219,10 @@ fun AcademicsScreen(
     deleteSubjectCandidate?.let { sub ->
         EmsConfirmDialog(
             title = "Delete Subject?",
-            message = "Remove ${sub.name} from ${sub.classLevel} (${sub.groupName})?",
-            confirmLabel = "Delete",
+            message = "Hold below to remove ${sub.name} from ${sub.classLevel} (${sub.groupName}).",
+            confirmLabel = "Delete Subject",
+            destructive = true,
+            requireHold = true,
             onDismiss = { deleteSubjectCandidate = null },
             onConfirm = {
                 onDeleteSubject(sub.id)
@@ -2231,8 +2235,10 @@ fun AcademicsScreen(
     deleteReportCandidate?.let { rc ->
         EmsConfirmDialog(
             title = "Delete Report Card?",
-            message = "Delete \"${rc.examTitle}\" from saved results?",
-            confirmLabel = "Delete",
+            message = "Hold below to delete \"${rc.examTitle}\" from saved results.",
+            confirmLabel = "Delete Result",
+            destructive = true,
+            requireHold = true,
             onDismiss = { deleteReportCandidate = null },
             onConfirm = {
                 onDeleteReportCard(rc.id)

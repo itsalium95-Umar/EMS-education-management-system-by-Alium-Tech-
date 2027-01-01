@@ -49,10 +49,13 @@ import {
   ConfirmDialog,
   EmsAvatar,
   EmptyState,
-  SearchField,
+  ExpandingSearchHeader,
+  HoldToConfirmButton,
+  OriginSelect,
   SectionHeader,
   SegmentedControl,
   StatusLabel,
+  triggerHaptic,
 } from './EmsUi';
 
 interface AcademicsViewProps {
@@ -73,6 +76,7 @@ interface AcademicsViewProps {
   onDeleteReportCard: (id: string) => void;
   onPreviewPdf: (pdf: GeneratedPdf) => void;
   onShowMessage: (msg: string) => void;
+  onNotifyIsland?: (runningLabel: string, completedLabel: string) => void;
 }
 
 export const AcademicsView: React.FC<AcademicsViewProps> = ({
@@ -93,6 +97,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   onDeleteReportCard,
   onPreviewPdf,
   onShowMessage,
+  onNotifyIsland,
 }) => {
   const today = getTodayISO();
 
@@ -163,6 +168,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
   // Attendance State
   const [attDate, setAttDate] = useState(today);
   const [attSearch, setAttSearch] = useState('');
+  const [lastAttTapKey, setLastAttTapKey] = useState<string | null>(null);
+  const [lastAbsentTapKey, setLastAbsentTapKey] = useState<string | null>(null);
   const [calMonth, setCalMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
@@ -686,6 +693,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     }
     const paperRef = marksPaper;
     setMarksPaper(null);
+    triggerHaptic('confirm');
+    onNotifyIsland?.('Generating result sheet PDF…', 'Result sheet PDF ready');
     onShowMessage(`Marks saved & ${paperRef.subjectName} completed.`);
     onPreviewPdf(
       generateTestResultSheetPdf({
@@ -771,6 +780,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
       onShowMessage('All students are already marked for this date.');
       return;
     }
+    onNotifyIsland?.('Updating attendance…', `Marked ${targets.length} Present`);
     onSetAttendanceBatch(
       targets.map((stu) => ({
         id: `${attDate}_${stu.id}`,
@@ -779,6 +789,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
         status: 'P',
       }))
     );
+    triggerHaptic('confirm');
     onShowMessage(`Marked ${targets.length} student(s) Present for ${attDate}.`);
   };
 
@@ -867,8 +878,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     );
   };
 
-  const handleSaveAndExportReportCard = (e: React.FormEvent) => {
-    e.preventDefault();
+  const finalizeReportCard = () => {
     if (!selectedRcStudent) {
       setRcError('Please select a student.');
       return;
@@ -892,6 +902,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
     };
     onSaveReportCard(card);
     setRcError('');
+    triggerHaptic('confirm');
+    onNotifyIsland?.('Generating report card PDF…', 'Report card PDF ready');
     onShowMessage(`Report card saved for ${selectedRcStudent.name}.`);
     onPreviewPdf(
       generateReportCardPdf({
@@ -901,6 +913,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
         attendance: db.attendance,
       })
     );
+  };
+
+  const handleSaveAndExportReportCard = (e: React.FormEvent) => {
+    e.preventDefault();
+    finalizeReportCard();
   };
 
   const filteredSavedReports = useMemo(() => {
@@ -958,46 +975,26 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
           />
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
-                Class / Level
-              </label>
-              <select
-                aria-label="Class"
-                value={classLevel}
-                onChange={(e) => handleClassChange(e.target.value)}
-                className="glass-input"
-              >
-                <option value="All Classes">All Classes</option>
-                {getClassesForSystem(system).map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
-                Group / Stream
-              </label>
-              <select
-                aria-label="Group"
-                value={group}
-                disabled={isAllClasses}
-                onChange={(e) => setGroup(e.target.value)}
-                className="glass-input disabled:opacity-60"
-              >
-                {isAllClasses ? (
-                  <option value="All Streams">All Streams</option>
-                ) : (
-                  getGroupsForClass(system, classLevel).map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
+            <OriginSelect
+              label="Class / Level"
+              value={classLevel}
+              onChange={handleClassChange}
+              options={[
+                { value: 'All Classes', label: 'All Classes' },
+                ...getClassesForSystem(system).map((c) => ({ value: c, label: c })),
+              ]}
+            />
+            <OriginSelect
+              label="Group / Stream"
+              value={group}
+              disabled={isAllClasses}
+              onChange={setGroup}
+              options={
+                isAllClasses
+                  ? [{ value: 'All Streams', label: 'All Streams' }]
+                  : getGroupsForClass(system, classLevel).map((g) => ({ value: g, label: g }))
+              }
+            />
           </div>
         </div>
       )}
@@ -1047,9 +1044,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             }}
           />
 
-          <SearchField
-            value={schedSearch}
-            onChange={setSchedSearch}
+          <ExpandingSearchHeader
+            title="Date Sheet & Papers"
+            countLabel={matchingSchedule.length > 0 ? String(matchingSchedule.length) : undefined}
+            query={schedSearch}
+            onQueryChange={setSchedSearch}
             placeholder="Search subject, class, exam title, or syllabus"
           />
 
@@ -1095,7 +1094,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
               <>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    onNotifyIsland?.('Building date sheet PDF…', 'Date sheet PDF ready');
                     onPreviewPdf(
                       generateDateSheetPdf({
                         branding: db.settings.branding,
@@ -1105,8 +1105,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                             ? 'All Classes'
                             : `${classLevel} (${group})`,
                       })
-                    )
-                  }
+                    );
+                  }}
                   className="pressable min-h-[46px] rounded-[16px] border border-[var(--border)] px-3.5 text-xs font-semibold text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
                 >
                   Date Sheet
@@ -1407,7 +1407,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 <div className="ml-auto flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      onNotifyIsland?.('Building attendance PDF…', 'Attendance PDF ready');
                       onPreviewPdf(
                         generateAttendanceReportPdf({
                           branding: db.settings.branding,
@@ -1416,8 +1417,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                           students: matchingStudents,
                           attendance: db.attendance,
                         })
-                      )
-                    }
+                      );
+                    }}
                     className="pressable flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-[var(--border)] px-3 text-xs font-semibold text-[var(--accent)] whitespace-nowrap hover:bg-[var(--surface-subtle)]"
                   >
                     <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -1434,9 +1435,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 </div>
               </div>
 
-              <SearchField
-                value={attSearch}
-                onChange={setAttSearch}
+              <ExpandingSearchHeader
+                title="Attendance Roll"
+                countLabel={`${filteredAttendanceStudents.length}`}
+                query={attSearch}
+                onQueryChange={setAttSearch}
                 placeholder="Search student by name, roll #, or class"
               />
 
@@ -1461,9 +1464,10 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                         Roll #{stu.rollNo || '—'} · {stuGrp}
                       </div>
                     </div>
-                    <div className="flex shrink-0 gap-1">
+                    <div className="flex shrink-0 gap-1.5">
                       {(['P', 'A', 'L'] as const).map((code) => {
                         const selected = status === code;
+                        const tapKey = `${stu.id}_${code}`;
                         const activeColor =
                           code === 'P'
                             ? 'var(--good)'
@@ -1474,15 +1478,23 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                           <button
                             key={code}
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              triggerHaptic('medium');
+                              setLastAttTapKey(tapKey);
+                              window.setTimeout(
+                                () => setLastAttTapKey((k) => (k === tapKey ? null : k)),
+                                300
+                              );
                               onSetAttendance({
                                 id: `${attDate}_${stu.id}`,
                                 date: attDate,
                                 studentId: stu.id,
                                 status: code,
-                              })
-                            }
-                            className="pressable grid h-10 w-10 place-items-center rounded-[12px] text-sm font-semibold"
+                              });
+                            }}
+                            className={`pressable grid h-10 w-10 place-items-center rounded-[12px] text-sm font-semibold ${
+                              lastAttTapKey === tapKey ? 'squash-pop-active' : ''
+                            }`}
                             style={
                               selected
                                 ? {
@@ -1538,27 +1550,18 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                 )}
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--muted)]">
-                  Class Filter
-                </label>
-                <select
-                  aria-label="Class Filter"
-                  value={rcClassFilter}
-                  onChange={(e) => setRcClassFilter(e.target.value)}
-                  className="glass-input"
-                >
-                  {rcClassOptions.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <OriginSelect
+                label="Class Filter"
+                value={rcClassFilter}
+                onChange={setRcClassFilter}
+                options={rcClassOptions.map((c) => ({ value: c, label: c }))}
+              />
 
-              <SearchField
-                value={rcStudentSearch}
-                onChange={setRcStudentSearch}
+              <ExpandingSearchHeader
+                title="Select Student"
+                countLabel={`${filteredRcStudents.length}`}
+                query={rcStudentSearch}
+                onQueryChange={setRcStudentSearch}
                 placeholder="Search student by name, roll #, or class"
               />
 
@@ -1703,7 +1706,14 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            triggerHaptic('medium');
+                            const key = `rc_${item.subjectId}`;
+                            setLastAbsentTapKey(key);
+                            window.setTimeout(
+                              () => setLastAbsentTapKey((k) => (k === key ? null : k)),
+                              300
+                            );
                             setRcScores((prev) =>
                               prev.map((row, i) =>
                                 i === idx
@@ -1714,9 +1724,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                                     }
                                   : row
                               )
-                            )
-                          }
-                          className="pressable h-10 shrink-0 rounded-[10px] px-2.5 text-xs font-bold"
+                            );
+                          }}
+                          className={`pressable h-10 shrink-0 rounded-[10px] px-2.5 text-xs font-bold ${
+                            lastAbsentTapKey === `rc_${item.subjectId}` ? 'squash-pop-active' : ''
+                          }`}
                           style={
                             item.isAbsent
                               ? {
@@ -1774,13 +1786,13 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
                   {rcError && <p className="text-xs text-[var(--bad)]">{rcError}</p>}
 
-                  <button
-                    type="submit"
-                    className="glass-cta pressable flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[16px] text-sm font-semibold"
-                  >
-                    <FileText className="h-4 w-4 shrink-0" />
-                    <span>Save &amp; Share Report Card PDF</span>
-                  </button>
+                  <HoldToConfirmButton
+                    label="Finalize & Share Report Card PDF"
+                    holdingLabel="Hold to finalize PDF…"
+                    destructive={false}
+                    fullWidth
+                    onConfirm={finalizeReportCard}
+                  />
                 </div>
               )}
             </form>
@@ -1873,7 +1885,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            onNotifyIsland?.('Building report card PDF…', 'Report card PDF ready');
                             onPreviewPdf(
                               generateReportCardPdf({
                                 branding: db.settings.branding,
@@ -1881,8 +1894,8 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
                                 reportCard: rc,
                                 attendance: db.attendance,
                               })
-                            )
-                          }
+                            );
+                          }}
                           className="pressable min-h-[36px] rounded-[10px] px-2 font-semibold text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                         >
                           PDF
@@ -1932,9 +1945,11 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
           </div>
 
           {matchingSubjects.length > 0 && (
-            <SearchField
-              value={subjSearch}
-              onChange={setSubjSearch}
+            <ExpandingSearchHeader
+              title="Curriculum Subjects"
+              countLabel={`${visibleSubjects.length}`}
+              query={subjSearch}
+              onQueryChange={setSubjSearch}
               placeholder="Search subject, class, or stream"
             />
           )}
@@ -2610,13 +2625,22 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
 
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            triggerHaptic('medium');
+                            const key = `mp_${stu.id}`;
+                            setLastAbsentTapKey(key);
+                            window.setTimeout(
+                              () => setLastAbsentTapKey((k) => (k === key ? null : k)),
+                              300
+                            );
                             setAbsentDraft((prev) => ({
                               ...prev,
                               [stu.id]: !prev[stu.id],
-                            }))
-                          }
-                          className="pressable h-10 shrink-0 rounded-[10px] px-2.5 text-xs font-bold"
+                            }));
+                          }}
+                          className={`pressable h-10 shrink-0 rounded-[10px] px-2.5 text-xs font-bold ${
+                            lastAbsentTapKey === `mp_${stu.id}` ? 'squash-pop-active' : ''
+                          }`}
                           style={
                             isAbs
                               ? {
@@ -2681,6 +2705,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
         title="Clear Day Attendance?"
         message={`Remove marked attendance on ${attDate} for ${isAllClasses ? 'All Classes' : `${classLevel} (${group})`}?`}
         confirmLabel="Clear Day"
+        requireHold
         onDismiss={() => setConfirmClearAttOpen(false)}
         onConfirm={() => {
           onClearAttendanceForDate(
@@ -2701,6 +2726,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             : ''
         }
         confirmLabel="Delete"
+        requireHold
         onDismiss={() => setDeletePaperCandidate(null)}
         onConfirm={() => {
           if (deletePaperCandidate) {
@@ -2720,6 +2746,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             : ''
         }
         confirmLabel="Delete"
+        requireHold
         onDismiss={() => setDeleteSubjectCandidate(null)}
         onConfirm={() => {
           if (deleteSubjectCandidate) {
@@ -2739,6 +2766,7 @@ export const AcademicsView: React.FC<AcademicsViewProps> = ({
             : ''
         }
         confirmLabel="Delete"
+        requireHold
         onDismiss={() => setDeleteReportCandidate(null)}
         onConfirm={() => {
           if (deleteReportCandidate) {

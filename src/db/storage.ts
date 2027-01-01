@@ -141,17 +141,6 @@ export async function loadDatabase(): Promise<EMSDatabase> {
   }
 
   const base = loaded ?? createEmptyDatabase();
-  const alreadySeeded = localStorage.getItem(DEMO_SEEDED_KEY) === '1';
-  if (!alreadySeeded && base.students.length === 0) {
-    const seededDb: EMSDatabase = {
-      ...base,
-      students: buildDemoStudents(),
-    };
-    localStorage.setItem(DEMO_SEEDED_KEY, '1');
-    await saveDatabase(seededDb);
-    return seededDb;
-  }
-
   return base;
 }
 

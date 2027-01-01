@@ -19,13 +19,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.ems.education.data.DemoDataSeeder
 import com.ems.education.model.*
 import com.ems.education.pdf.EmsPdfGenerator
@@ -33,7 +36,9 @@ import com.ems.education.ui.components.*
 import com.ems.education.ui.theme.EmsRadius
 import com.ems.education.ui.theme.EmsSize
 import com.ems.education.ui.theme.EmsSpacing
+import com.ems.education.ui.theme.EmsType
 import com.ems.education.ui.theme.LocalGlassPalette
+import com.ems.education.ui.theme.LocalSpecularPhase
 import com.ems.education.ui.theme.crystalGlass
 import java.io.File
 import java.io.FileOutputStream
@@ -54,10 +59,13 @@ fun StudentsScreen(
     onAddFee: (FeePaymentEntity) -> Unit,
     onDeleteFee: (String) -> Unit,
     onRemoveDemoStudents: () -> Unit,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    onNotifyIsland: (String?, String?) -> Unit = { _, _ -> }
 ) {
     val p = LocalGlassPalette.current
+    val specularPhase = LocalSpecularPhase.current
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
 
     var feeMode by remember(initialFeeMode) { mutableStateOf(initialFeeMode) }
     var search by remember { mutableStateOf("") }
@@ -67,6 +75,7 @@ fun StudentsScreen(
     var editingStudent by remember { mutableStateOf<StudentEntity?>(null) }
     var selectedProfile by remember { mutableStateOf<StudentEntity?>(null) }
     var deleteCandidate by remember { mutableStateOf<StudentEntity?>(null) }
+    var voidFeeCandidate by remember { mutableStateOf<Pair<StudentEntity, FeePaymentEntity>?>(null) }
 
     var showCollectDialog by remember { mutableStateOf(false) }
     var collectForStudent by remember { mutableStateOf<StudentEntity?>(null) }
@@ -106,8 +115,14 @@ fun StudentsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .emsProgressiveFadeEdges(edgeColor = p.bg, topFade = 12.dp, bottomFade = 36.dp)
+                .emsRubberBandOverscroll(),
             contentPadding = PaddingValues(
+                start = EmsSpacing.md,
+                end = EmsSpacing.md,
+                top = EmsSpacing.xs,
                 bottom = if (feeMode) EmsSize.bottomDockClearance + navBottomPad
                 else EmsSize.fabListBottomClearance + navBottomPad
             ),
@@ -123,9 +138,11 @@ fun StudentsScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
-                    EmsSearchField(
-                        value = search,
-                        onValueChange = { search = it },
+                    EmsExpandingSearchHeader(
+                        title = if (feeMode) "Fee Ledger" else "Students",
+                        subtitle = "${filtered.size} student(s)",
+                        query = search,
+                        onQueryChange = { search = it },
                         placeholder = "Search name, roll no, or phone"
                     )
                     val filterOptions = listOf("ALL" to "All") + EducationSystem.entries.map { it.name to it.shortLabel }
@@ -136,11 +153,14 @@ fun StudentsScreen(
                         items(filterOptions) { (code, lbl) ->
                             FilterChip(
                                 selected = systemFilter == code,
-                                onClick = { systemFilter = code },
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    systemFilter = code
+                                },
                                 label = {
                                     Text(
                                         text = lbl,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = EmsType.Label,
                                         maxLines = 1
                                     )
                                 }
@@ -161,7 +181,7 @@ fun StudentsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(IntrinsicSize.Min)
-                            .crystalGlass(p, EmsRadius.md)
+                            .crystalGlass(p, EmsRadius.md, specularPhase = specularPhase)
                             .padding(vertical = EmsSpacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -179,14 +199,14 @@ fun StudentsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .crystalGlass(p, EmsRadius.md)
+                            .crystalGlass(p, EmsRadius.md, specularPhase = specularPhase)
                             .padding(horizontal = EmsSpacing.md, vertical = EmsSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs)
                     ) {
                         Text(
-                            text = "$demoCount sample students loaded",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "$demoCount sample students present",
+                            style = EmsType.Label,
                             color = p.muted,
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
@@ -195,9 +215,9 @@ fun StudentsScreen(
                         TextButton(
                             onClick = onRemoveDemoStudents,
                             contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
-                            modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                            modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                         ) {
-                            Text("Remove Sample", style = MaterialTheme.typography.labelMedium, color = p.bad)
+                            Text("Remove Sample", style = EmsType.Label.copy(fontWeight = FontWeight.Bold), color = p.bad)
                         }
                     }
                 }
@@ -225,8 +245,11 @@ fun StudentsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .crystalGlass(p, EmsRadius.lg)
-                            .clickable { selectedProfile = stu }
+                            .crystalGlass(p, EmsRadius.lg, specularPhase = specularPhase)
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedProfile = stu
+                            }
                             .padding(EmsSpacing.md),
                         verticalArrangement = Arrangement.spacedBy(EmsSpacing.sm)
                     ) {
@@ -242,11 +265,11 @@ fun StudentsScreen(
                             )
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = stu.name,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = EmsType.Title,
                                     color = p.text,
                                     textAlign = TextAlign.Start,
                                     maxLines = 1,
@@ -254,7 +277,7 @@ fun StudentsScreen(
                                 )
                                 Text(
                                     text = "Roll #${stu.rollNo.ifBlank { "—" }} · ${stu.classLevel} (${stu.groupName})",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = EmsType.Body,
                                     color = p.muted,
                                     textAlign = TextAlign.Start,
                                     maxLines = 1,
@@ -286,8 +309,8 @@ fun StudentsScreen(
                                 modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                             ) {
                                 Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                                Spacer(Modifier.width(EmsSpacing.xxs))
-                                Text("Call", style = MaterialTheme.typography.labelMedium)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Call", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
                             }
                             TextButton(
                                 onClick = {
@@ -303,13 +326,21 @@ fun StudentsScreen(
                                 modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                             ) {
                                 Icon(Icons.Rounded.Chat, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                                Spacer(Modifier.width(EmsSpacing.xxs))
-                                Text("WhatsApp", style = MaterialTheme.typography.labelMedium)
+                                Spacer(Modifier.width(4.dp))
+                                Text("WhatsApp", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
                             }
                             Spacer(Modifier.weight(1f))
                             if (feeMode && latestPayment != null) {
                                 TextButton(
+                                    onClick = { voidFeeCandidate = stu to latestPayment },
+                                    contentPadding = PaddingValues(horizontal = EmsSpacing.xs),
+                                    modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
+                                ) {
+                                    Text("Void", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), color = p.bad)
+                                }
+                                TextButton(
                                     onClick = {
+                                        onNotifyIsland("Preparing Receipt...", "Receipt PDF Ready")
                                         runCatching {
                                             val pdf = EmsPdfGenerator.generateFeeReceipt(context, branding, stu, latestPayment)
                                             EmsPdfGenerator.openPdfPreview(context, pdf)
@@ -321,26 +352,28 @@ fun StudentsScreen(
                                     modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                 ) {
                                     Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                                    Spacer(Modifier.width(EmsSpacing.xxs))
-                                    Text("Receipt", style = MaterialTheme.typography.labelMedium)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Receipt", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
                                 }
                             } else if (feeMode) {
                                 Button(
                                     onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         collectForStudent = stu
                                         showCollectDialog = true
                                     },
-                                    shape = RoundedCornerShape(EmsRadius.sm),
+                                    shape = RoundedCornerShape(EmsRadius.xs),
                                     contentPadding = PaddingValues(horizontal = EmsSpacing.sm),
                                     modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                 ) {
                                     Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                                    Spacer(Modifier.width(EmsSpacing.xxs))
-                                    Text("Collect", style = MaterialTheme.typography.labelMedium)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Collect", style = EmsType.Label.copy(fontWeight = FontWeight.Bold))
                                 }
                             } else {
                                 TextButton(
                                     onClick = {
+                                        onNotifyIsland("Building Record PDF...", "Student PDF Ready")
                                         runCatching {
                                             val pdf = EmsPdfGenerator.generateStudentFullRecord(context, branding, stu, attendance, fees, reportCards)
                                             EmsPdfGenerator.sharePdf(context, pdf, "${stu.name} Full Record (${branding.name})")
@@ -352,8 +385,8 @@ fun StudentsScreen(
                                     modifier = Modifier.defaultMinSize(minHeight = EmsSize.compactButtonHeight)
                                 ) {
                                     Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
-                                    Spacer(Modifier.width(EmsSpacing.xxs))
-                                    Text("Record PDF", style = MaterialTheme.typography.labelMedium)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Record PDF", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
                                 }
                             }
                         }
@@ -364,14 +397,18 @@ fun StudentsScreen(
 
         if (!feeMode) {
             FloatingActionButton(
-                onClick = { editingStudent = null; showStudentForm = true },
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    editingStudent = null
+                    showStudentForm = true
+                },
                 containerColor = p.accent,
                 contentColor = p.accentInk,
                 shape = RoundedCornerShape(EmsRadius.md),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(bottom = EmsSize.fabBottomOffset)
+                    .padding(end = EmsSpacing.md, bottom = EmsSize.fabBottomOffset)
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Enroll Student")
             }
@@ -384,6 +421,7 @@ fun StudentsScreen(
             defaultSystem = defaultSystem,
             onDismiss = { showStudentForm = false },
             onSave = { stu ->
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onUpsertStudent(stu)
                 onShowMessage(if (editingStudent == null) "${stu.name} enrolled." else "${stu.name} updated.")
                 showStudentForm = false
@@ -412,20 +450,39 @@ fun StudentsScreen(
                 selectedProfile = null
                 collectForStudent = stu
                 showCollectDialog = true
-            }
+            },
+            onNotifyIsland = onNotifyIsland
         )
     }
 
     deleteCandidate?.let { stu ->
         EmsConfirmDialog(
             title = "Delete Student?",
-            message = "Remove ${stu.name} along with their fee receipts, attendance, and report cards?",
-            confirmLabel = "Delete",
+            message = "Hold below to permanently remove ${stu.name} along with their fee receipts, attendance, and report cards.",
+            confirmLabel = "Delete Student",
+            destructive = true,
+            requireHold = true,
             onDismiss = { deleteCandidate = null },
             onConfirm = {
                 onDeleteStudent(stu.id)
                 onShowMessage("${stu.name} removed.")
                 deleteCandidate = null
+            }
+        )
+    }
+
+    voidFeeCandidate?.let { (stu, payment) ->
+        EmsConfirmDialog(
+            title = "Void Fee Receipt?",
+            message = "Hold below to void receipt #${payment.receiptNo} (Rs ${payment.amount}) for ${stu.name}.",
+            confirmLabel = "Void Receipt",
+            destructive = true,
+            requireHold = true,
+            onDismiss = { voidFeeCandidate = null },
+            onConfirm = {
+                onDeleteFee(payment.id)
+                onShowMessage("Fee receipt #${payment.receiptNo} voided.")
+                voidFeeCandidate = null
             }
         )
     }
@@ -436,8 +493,10 @@ fun StudentsScreen(
             student = targetStu,
             onDismiss = { showCollectDialog = false },
             onSave = { fee ->
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onAddFee(fee)
                 onShowMessage("Fee recorded: Rs ${fee.amount}")
+                onNotifyIsland("Generating Receipt...", "Fee Receipt #${fee.receiptNo}")
                 showCollectDialog = false
                 runCatching {
                     val pdf = EmsPdfGenerator.generateFeeReceipt(context, branding, targetStu, fee)
@@ -453,11 +512,11 @@ private fun FeeStatColumn(label: String, value: String, color: Color, modifier: 
     val p = LocalGlassPalette.current
     Column(
         modifier = modifier.padding(horizontal = EmsSpacing.sm),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.Start
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = p.muted, maxLines = 1)
-        Text(value, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = EmsType.Label, color = p.muted, maxLines = 1)
+        Text(value, style = EmsType.Title, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -549,12 +608,12 @@ private fun StudentFormDialog(
             )
             OutlinedButton(
                 onClick = { picker.launch("image/*") },
-                shape = RoundedCornerShape(EmsRadius.sm),
+                shape = RoundedCornerShape(EmsRadius.xs),
                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
             ) {
                 Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
                 Spacer(Modifier.width(EmsSpacing.xs))
-                Text(if (photoPath.isBlank()) "Add Student Photo" else "Change Photo", style = MaterialTheme.typography.labelLarge)
+                Text(if (photoPath.isBlank()) "Add Student Photo" else "Change Photo", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
             }
         }
 
@@ -591,14 +650,14 @@ private fun StudentFormDialog(
         }
 
         val boards = EducationSystem.entries
-        Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xs)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Education Board", style = MaterialTheme.typography.labelMedium, color = LocalGlassPalette.current.muted)
-                Text(system.label, style = MaterialTheme.typography.labelSmall, color = LocalGlassPalette.current.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Education Board", style = EmsType.Label, color = LocalGlassPalette.current.muted)
+                Text(system.label, style = EmsType.Label, color = LocalGlassPalette.current.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             EmsSegmentedControl(
                 options = listOf("Punjab", "Federal", "Cambridge"),
@@ -678,7 +737,8 @@ private fun StudentProfileDialog(
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onCollectFee: () -> Unit
+    onCollectFee: () -> Unit,
+    onNotifyIsland: (String?, String?) -> Unit
 ) {
     val p = LocalGlassPalette.current
     val context = LocalContext.current
@@ -704,21 +764,21 @@ private fun StudentProfileDialog(
                 size = EmsSize.avatarLg,
                 isLogo = false
             )
-            Column(verticalArrangement = Arrangement.spacedBy(EmsSpacing.xxs)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = student.guardianName.ifBlank { "Guardian Not Set" },
-                    style = MaterialTheme.typography.titleSmall,
+                    style = EmsType.Title,
                     color = p.text
                 )
                 Text(
                     text = student.guardianPhone,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = EmsType.Body,
                     color = p.muted
                 )
                 if (student.address.isNotBlank()) {
                     Text(
                         text = student.address,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = EmsType.Label,
                         color = p.muted,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -737,6 +797,7 @@ private fun StudentProfileDialog(
 
         Button(
             onClick = {
+                onNotifyIsland("Building Record PDF...", "Student PDF Ready")
                 runCatching {
                     val pdf = EmsPdfGenerator.generateStudentFullRecord(context, branding, student, attendance, fees, reportCards)
                     EmsPdfGenerator.sharePdf(context, pdf, "${student.name} Full Record")
@@ -747,7 +808,7 @@ private fun StudentProfileDialog(
         ) {
             Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(EmsSize.iconSm))
             Spacer(Modifier.width(EmsSpacing.xs))
-            Text("Export Full Record (PDF)", style = MaterialTheme.typography.labelLarge)
+            Text("Export Full Record (PDF)", style = EmsType.Label.copy(fontWeight = FontWeight.Bold))
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(EmsSpacing.xs), modifier = Modifier.fillMaxWidth()) {
@@ -756,13 +817,13 @@ private fun StudentProfileDialog(
                 shape = RoundedCornerShape(EmsRadius.md),
                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = EmsSize.buttonHeight)
             ) {
-                Text("Collect Fee", style = MaterialTheme.typography.labelLarge)
+                Text("Collect Fee", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold))
             }
             TextButton(
                 onClick = onDelete,
                 modifier = Modifier.defaultMinSize(minHeight = EmsSize.buttonHeight)
             ) {
-                Text("Delete", style = MaterialTheme.typography.labelLarge, color = p.bad)
+                Text("Delete", style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold), color = p.bad)
             }
         }
     }
@@ -776,10 +837,10 @@ private fun ProfileStatRow(label: String, value: String) {
         horizontalArrangement = Arrangement.spacedBy(EmsSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = p.muted)
+        Text(label, style = EmsType.Body, color = p.muted)
         Text(
             text = value,
-            style = MaterialTheme.typography.labelMedium,
+            style = EmsType.Label.copy(fontWeight = FontWeight.SemiBold),
             color = p.text,
             textAlign = TextAlign.End,
             maxLines = 2,

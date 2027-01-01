@@ -32,9 +32,11 @@ import {
   ConfirmDialog,
   EmsAvatar,
   EmptyState,
-  SearchField,
+  ExpandingSearchHeader,
+  OriginSelect,
   SegmentedControl,
   StatusLabel,
+  triggerHaptic,
 } from './EmsUi';
 
 interface StudentsViewProps {
@@ -50,6 +52,7 @@ interface StudentsViewProps {
   onRemoveDemoStudents: () => void;
   onPreviewPdf: (pdf: GeneratedPdf) => void;
   onShowMessage: (msg: string) => void;
+  onNotifyIsland?: (runningLabel: string, completedLabel: string) => void;
 }
 
 export const StudentsView: React.FC<StudentsViewProps> = ({
@@ -65,6 +68,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   onRemoveDemoStudents,
   onPreviewPdf,
   onShowMessage,
+  onNotifyIsland,
 }) => {
   const demoCount = useMemo(
     () => db.students.filter((s) => isDemoStudentId(s.id)).length,
@@ -328,11 +332,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     onShowMessage(`Fee recorded: Rs ${amt.toLocaleString()}`);
     setCollectModalOpen(false);
 
+    onNotifyIsland?.('Generating receipt PDF…', 'Receipt PDF ready');
     const pdf = generateFeeReceiptPdf({
       branding: db.settings.branding,
       student: stu,
       fee: newFee,
     });
+    triggerHaptic('confirm');
     onPreviewPdf(pdf);
   };
 
@@ -340,6 +346,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const collectTargetStudent = db.students.find((s) => s.id === feeStudentId) || null;
 
   const handleExportStudentFullPdf = (stu: Student) => {
+    onNotifyIsland?.('Building student PDF…', `${stu.name} PDF ready`);
     const pdf = generateStudentFullRecordPdf({
       branding: db.settings.branding,
       student: stu,
@@ -347,6 +354,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       fees: db.fees,
       reportCards: db.reportCards,
     });
+    triggerHaptic('confirm');
     onPreviewPdf(pdf);
   };
 
@@ -363,16 +371,18 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         onSelect={(id) => setSubMode(id as 'directory' | 'fees')}
       />
 
-      {/* Search & Filters directly on canvas */}
+      {/* Expanding Search & Origin-Aware Filters */}
       <div className="space-y-2">
-        <SearchField
-          value={search}
-          onChange={setSearch}
+        <ExpandingSearchHeader
+          title={subMode === 'fees' ? 'Fee Ledger' : 'Students'}
+          countLabel={displayedList.length > 0 ? String(displayedList.length) : undefined}
+          query={search}
+          onQueryChange={setSearch}
           placeholder="Search name, roll no, or phone"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {(
               [
                 { code: 'ALL', label: 'All' },
@@ -385,10 +395,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   key={code}
                   type="button"
                   onClick={() => {
+                    triggerHaptic('light');
                     setSystemFilter(code);
                     setClassFilter('ALL');
                   }}
-                  className="pressable min-h-[34px] rounded-[10px] px-3 text-xs font-semibold whitespace-nowrap"
+                  className="pressable type-label min-h-[36px] rounded-[12px] px-3 whitespace-nowrap"
                   style={
                     selected
                       ? {
@@ -409,19 +420,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             })}
           </div>
 
-          <select
-            aria-label="Filter by class"
+          <OriginSelect
             value={classFilter}
-            onChange={(e) => setClassFilter(e.target.value)}
-            className="glass-input min-h-[36px] w-auto py-1.5 text-xs"
-          >
-            <option value="ALL">All Classes</option>
-            {availableClassesForFilter.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+            alignRight
+            onChange={setClassFilter}
+            options={[
+              { value: 'ALL', label: 'All Classes' },
+              ...availableClassesForFilter.map((c) => ({ value: c, label: c })),
+            ]}
+            className="min-w-[144px]"
+          />
         </div>
       </div>
 
@@ -591,15 +599,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            onNotifyIsland?.('Generating receipt PDF…', 'Receipt PDF ready');
                             onPreviewPdf(
                               generateFeeReceiptPdf({
                                 branding: db.settings.branding,
                                 student: stu,
                                 fee: latestPayment,
                               })
-                            )
-                          }
+                            );
+                          }}
                           className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-subtle)]"
                         >
                           <FileText className="h-4 w-4 shrink-0" />
@@ -1259,6 +1268,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             : ''
         }
         confirmLabel="Delete"
+        requireHold
         onDismiss={() => setDeleteCandidate(null)}
         onConfirm={() => {
           if (deleteCandidate) {
@@ -1278,6 +1288,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             : ''
         }
         confirmLabel="Void Receipt"
+        requireHold
         onDismiss={() => setVoidFeeCandidate(null)}
         onConfirm={() => {
           if (voidFeeCandidate) {
